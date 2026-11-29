@@ -644,12 +644,12 @@ function planCalc(){const P=PL(),r=+P.ritmo||1,hoy=today();
   const all=Object.values(g),fijas=all.filter(x=>esFijo(x.svc)||depActivo(x.svc)),esperan=all.filter(x=>!fijas.includes(x)&&depProx(x.svc,120)),rot=all.filter(x=>!fijas.includes(x)&&!esperan.includes(x));
   const sim=+P.sim||1,rR=r,Fa=D.watch.filter(w=>w.ahora&&!w.visto&&w.svc&&esFijo(w.svc)).reduce((a,w)=>a+restEps(w).n,0);
   const price0=s=>{const x=D.subs.find(z=>z.svc===s);return x?subFinK(x):cheapest(s)};
-  rot.sort((a,b)=>(subActual(b.svc)?1:0)-(subActual(a.svc)?1:0)||(b.ahora?1:0)-(a.ahora?1:0)||a.ord-b.ord||b.it.length-a.it.length||(price0(a.svc)||9e9)-(price0(b.svc)||9e9));
+  const act0=s=>subActual(s)||D.subs.some(x=>x.svc===s&&x.rot&&!x.pausa&&!x.alta)?1:0;rot.sort((a,b)=>act0(b.svc)-act0(a.svc)||(b.ahora?1:0)-(a.ahora?1:0)||a.ord-b.ord||b.it.length-a.it.length||(price0(a.svc)||9e9)-(price0(b.svc)||9e9));
   let cur=hoy;const price=s=>{const x=D.subs.find(z=>z.svc===s);return x?subFinK(x):cheapest(s)};
-  const pasos=rot.map((G,i)=>{const sa=subActual(G.svc),start=sa?sa.alta:cur,base=sa?hoy:cur,fin1=sa?subCorte(sa):addD(start,1,-1);
+  const pasos=rot.map((G,i)=>{const sa=subActual(G.svc),xr=!sa&&D.subs.find(x=>x.svc===G.svc&&x.rot&&!x.pausa&&!x.alta&&x.renueva),R=xr?proxRenov(xr,hoy):'',start=sa?sa.alta:R?hoy:cur,base=sa||R?hoy:cur,fin1=sa?subCorte(sa):R?addD(R,0,-1):addD(start,1,-1);
     const need=Math.max(1,Math.ceil((G.eps+(i===0?Fa:0))/rR)),finish=addD(base,0,need-1),ok=finish<=fin1,dos=!!P.dos[G.svc];
     const meses=ok?1:1+Math.ceil(entreD(fin1,finish)/30);cur=addD(finish,0,1);
-    return{...G,actual:!!sa,activa:!sa&&D.subs.some(x=>x.svc===G.svc&&x.rot&&!x.pausa&&!x.alta),start,fin:fin1,need,finish,ok,dos,meses,sobra:entreD(finish,fin1),falta:entreD(fin1,finish),precio:price(G.svc),costo:price(G.svc)*meses,rAlc:Math.ceil(G.eps/Math.max(1,entreD(base,fin1)+1)*10)/10}});
+    return{...G,ren:R,actual:!!sa,activa:!sa&&D.subs.some(x=>x.svc===G.svc&&x.rot&&!x.pausa&&!x.alta),start,fin:fin1,need,finish,ok,dos,meses,sobra:entreD(finish,fin1),falta:entreD(fin1,finish),precio:price(G.svc),costo:price(G.svc)*meses,rAlc:Math.ceil(G.eps/Math.max(1,entreD(base,fin1)+1)*10)/10}});
   const span=pasos.length?Math.max(1,Math.ceil(entreD(hoy,pasos[pasos.length-1].finish)/30)):0,juntas=pasos.reduce((a,p)=>a+p.precio,0)*span,rotando=pasos.reduce((a,p)=>a+p.costo,0);
   return{r,rR,sim,pasos,fijas,esperan,juntas,rotando,span}}
 function ahoraFin(L,r){const rest=L.map(x=>restEps(x).n),fin={};let d=0;
@@ -685,7 +685,8 @@ function vPlan(){const P=PL();if(!P.cfg)return wSeg('plan')+vPlanCfg(false);
   if(dif.length)h+='<div class="card"><h3>Para otra vuelta</h3>'+dif.map(w=>'<div class="row"><span>'+esc(w.t)+' <small class="mut">· '+esc(svcName(w.svc))+'</small></span><button class="btn ghost sm" data-pdif="'+esc(w.id)+'">Volver al plan</button></div>').join('')+'</div>';
   return h}
 function actTxt(p){const N=esc(svcName(p.svc)),m=p.meses,ult=addD(p.start,m-1);
-  if(p.activa)return p.ok?'Ya tenés <b>'+N+'</b> activa: date de baja hoy, la seguís viendo hasta que se cumpla el mes y te alcanza.':'Ya tenés <b>'+N+'</b> activa. No la des de baja todavía: necesitás unos '+pl(m,'mes','meses')+'. Cargá en Plataformas cuándo la activaste y te digo el día justo.';
+  if(p.ren){const ul=addD(p.ren,m-2);return p.ok?'Ya tenés <b>'+N+'</b> activa y te alcanza: la terminás ~'+fDM(p.finish)+'. Date de baja antes del '+fDM(p.ren)+', así no te cobran otro mes.':'Ya tenés <b>'+N+'</b> activa. <b>No la des de baja todavía</b>: necesitás unos '+pl(m,'mes','meses')+'. Dejala renovar el '+fDM(p.ren)+(m>2?' y los meses siguientes hasta el '+fDMY(ul):'')+', y date de baja después de ese cobro.'}
+  if(p.activa)return p.ok?'Ya tenés <b>'+N+'</b> activa: date de baja hoy, la seguís viendo hasta que se cumpla el mes y te alcanza.':'Ya tenés <b>'+N+'</b> activa. No la des de baja todavía: necesitás unos '+pl(m,'mes','meses')+'. Cargá en Plataformas el día del mes en que se renueva y te digo cuándo darla de baja.';
   const cu=p.start<=today()?'hoy':'el '+fDM(p.start);
   return p.ok?'Activá <b>'+N+'</b> '+cu+' y dala de baja ese mismo día: la seguís viendo hasta el '+fDM(p.fin)+'.':'Activá <b>'+N+'</b> '+cu+' y <b>no la des de baja enseguida</b>: necesitás unos '+pl(m,'mes','meses')+'. Dejala renovar y date de baja el '+fDMY(ult)+', en el último mes.'}
 function planResumen(){if(!PL().cfg)return '';const pc=planCalc(),p=pc.pasos;if(!p.length)return '';const a=p[0],b=p[1];
