@@ -1,0 +1,189 @@
+package ar.seriefilos.app;
+
+import android.content.Context;
+import android.net.wifi.WifiManager;
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import java.net.DatagramPacket;
+import java.net.InetAddress;
+import java.net.MulticastSocket;
+import java.net.SocketTimeoutException;
+import java.security.SecureRandom;
+import java.security.cert.X509Certificate;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.TimeUnit;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.TrustManager;
+import javax.net.ssl.X509TrustManager;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
+import okhttp3.WebSocket;
+import okhttp3.WebSocketListener;
+
+/**
+ * Habla con los televisores de la red de casa (Samsung y LG): los busca, abre conexiones
+ * y hace consultas. Los televisores usan certificados propios, así que se aceptan solo
+ * para direcciones de la red local.
+ */
+@CapacitorPlugin(name = "Teles")
+public class TelesPlugin extends Plugin {
+    private OkHttpClient cli;
+    private final Map<String, WebSocket> socks = new HashMap<>();
+    private int nId = 0;
+
+    private static boolean local(String host) {
+        return host.startsWith("192.168.") || host.startsWith("10.") || host.matches("^172\\.(1[6-9]|2\\d|3[01])\\..*");
+    }
+
+    private OkHttpClient cliente() throws Exception {
+        if (cli != null) return cli;
+        X509TrustManager tm = new X509TrustManager() {
+            public void checkClientTrusted(X509Certificate[] c, String a) {}
+            public void checkServerTrusted(X509Certificate[] c, String a) {}
+            public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
+        };
+        SSLContext ssl = SSLContext.getInstance("TLS");
+        ssl.init(null, new TrustManager[] { tm }, new SecureRandom());
+        cli = new OkHttpClient.Builder()
+            .sslSocketFactory(ssl.getSocketFactory(), tm)
+            .hostnameVerifier((h, s) -> local(h))
+            .connectTimeout(4, TimeUnit.SECONDS)
+            .readTimeout(0, TimeUnit.SECONDS)
+            .pingInterval(20, TimeUnit.SECONDS)
+            .build();
+        return cli;
+    }
+
+    @PluginMethod
+    public void buscar(PluginCall call) {
+        final int ms = call.getInt("ms", 3500);
+        new Thread(() -> {
+            JSArray out = new JSArray();
+            WifiManager.MulticastLock lock = null;
+            try {
+                WifiManager wm = (WifiManager) getContext().getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+                if (wm != null) { lock = wm.createMulticastLock("seriefilos"); lock.acquire(); }
+                MulticastSocket s = new MulticastSocket();
+                s.setSoTimeout(400);
+                InetAddress grp = InetAddress.getByName("239.255.255.250");
+                String[] sts = { "ssdp:all", "urn:dial-multiscreen-org:service:dial:1", "urn:lge-com:service:webos-second-screen:1", "urn:samsung.com:device:RemoteControlReceiver:1" };
+                for (String st : sts) {
+                    String m = "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: " + st + "\r\n\r\n";
+                    byte[] b = m.getBytes("UTF-8");
+                    s.send(new DatagramPacket(b, b.length, grp, 1900));
+                }
+                Set<String> vistos = new HashSet<>();
+                long fin = System.currentTimeMillis() + ms;
+                byte[] buf = new byte[4096];
+                while (System.currentTimeMillis() < fin) {
+                    DatagramPacket p = new DatagramPacket(buf, buf.length);
+                    try { s.receive(p); } catch (SocketTimeoutException e) { continue; }
+                    String txt = new String(p.getData(), 0, p.getLength(), "UTF-8");
+                    String ip = p.getAddress().getHostAddress();
+                    String server = cab(txt, "SERVER"), st = cab(txt, "ST");
+                    String clave = ip + "|" + server + "|" + st;
+                    if (vistos.contains(clave)) continue;
+                    vistos.add(clave);
+                    JSObject o = new JSObject();
+                    o.put("ip", ip);
+                    o.put("server", server);
+                    o.put("st", st);
+                    o.put("location", cab(txt, "LOCATION"));
+                    out.put(o);
+                }
+                s.close();
+            } catch (Exception e) {
+                JSObject r = new JSObject();
+                r.put("tvs", out);
+                r.put("error", String.valueOf(e));
+                call.resolve(r);
+                return;
+            } finally {
+                if (lock != null && lock.isHeld()) lock.release();
+            }
+            JSObject r = new JSObject();
+            r.put("tvs", out);
+            call.resolve(r);
+        }).start();
+    }
+
+    private static String cab(String txt, String k) {
+        for (String l : txt.split("\r?\n")) {
+            int i = l.indexOf(':');
+            if (i > 0 && l.substring(0, i).trim().equalsIgnoreCase(k)) return l.substring(i + 1).trim();
+        }
+        return "";
+    }
+
+    @PluginMethod
+    public void http(PluginCall call) {
+        final String url = call.getString("url", "");
+        new Thread(() -> {
+            JSObject r = new JSObject();
+            try {
+                Request.Builder rb = new Request.Builder().url(url);
+                String m = call.getString("metodo", "GET");
+                if (!"GET".equals(m)) rb.method(m, okhttp3.RequestBody.create(new byte[0], null));
+                try (Response res = cliente().newCall(rb.build()).execute()) {
+                    r.put("status", res.code());
+                    r.put("body", res.body() != null ? res.body().string() : "");
+                }
+            } catch (Exception e) {
+                r.put("status", 0);
+                r.put("error", String.valueOf(e));
+            }
+            call.resolve(r);
+        }).start();
+    }
+
+    @PluginMethod
+    public void abrir(PluginCall call) {
+        try {
+            final String id = "w" + (++nId);
+            Request req = new Request.Builder().url(call.getString("url", "")).build();
+            WebSocket ws = cliente().newWebSocket(req, new WebSocketListener() {
+                @Override public void onOpen(WebSocket w, Response r) { ev(id, "abierto", ""); }
+                @Override public void onMessage(WebSocket w, String t) { ev(id, "msg", t); }
+                @Override public void onClosed(WebSocket w, int c, String m) { socks.remove(id); ev(id, "cerrado", m); }
+                @Override public void onFailure(WebSocket w, Throwable t, Response r) { socks.remove(id); ev(id, "error", String.valueOf(t)); }
+            });
+            socks.put(id, ws);
+            JSObject r = new JSObject();
+            r.put("id", id);
+            call.resolve(r);
+        } catch (Exception e) {
+            call.reject(String.valueOf(e));
+        }
+    }
+
+    private void ev(String id, String tipo, String data) {
+        JSObject o = new JSObject();
+        o.put("id", id);
+        o.put("tipo", tipo);
+        o.put("data", data);
+        notifyListeners("ws", o);
+    }
+
+    @PluginMethod
+    public void enviar(PluginCall call) {
+        WebSocket ws = socks.get(call.getString("id", ""));
+        if (ws == null) { call.reject("cerrado"); return; }
+        ws.send(call.getString("data", ""));
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void cerrar(PluginCall call) {
+        WebSocket ws = socks.remove(call.getString("id", ""));
+        if (ws != null) ws.close(1000, "fin");
+        call.resolve();
+    }
+}
