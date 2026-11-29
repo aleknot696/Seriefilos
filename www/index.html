@@ -406,8 +406,11 @@ function vParaver(){$('#hero').innerHTML='';if(S.det)return vDet();if(S.info)ret
   if(PL().cfg&&planResumen())h+='<div class="verd" style="margin:0 0 12px">'+planResumen()+'</div>';
   else if(sg)h+='<div class="verd" style="margin:0 0 12px">'+sg+(sin.length?'<p style="margin:6px 0 0">No tenés nada pendiente en '+sin.map(x=>'<b>'+esc(subInfo(x).n)+'</b>').join(', ')+': podés darla'+(sin.length>1?'s':'')+' de baja.</p>':'')+'</div>';
   const L=pd.filter(x=>S.wf==null||(x.svc||'')===S.wf).sort((a,b)=>{const ca=a.svc?svcCorte(a.svc):'',cb=b.svc?svcCorte(b.svc):'';return(ca?0:1)-(cb?0:1)||(ca<cb?-1:ca>cb?1:0)||svcName(a.svc).localeCompare(svcName(b.svc))});
-  h+='<header class="sh"><h2>Pendientes</h2><b>'+pl(pd.length,'título')+'</b></header>';
-  h+=L.length?'<div class="grid3">'+L.map(x=>{const cf=x.svc?svcCorte(x.svc):'';return '<a class="gi" href="#ver/'+esc(x.id)+'" aria-label="'+esc(x.t)+'">'+poster(x.img,x.t,x.svc?svcName(x.svc):'')+'<small>'+(cf?'<b class="bad">Hasta el '+fDM(cf)+'</b><br>':'')+esc(progTxt(x))+'</small>'+progBar(x)+'</a>'}).join('')+'</div>':'<p class="empty">Tu lista está vacía. Buscá una serie arriba o mirá qué se estrena en Descubrir.</p>';
+  const gi=x=>{const cf=x.svc?svcCorte(x.svc):'';return '<a class="gi" href="#ver/'+esc(x.id)+'" aria-label="'+esc(x.t)+'">'+poster(x.img,x.t,x.svc?svcName(x.svc):'')+'<small>'+(cf?'<b class="bad">Hasta el '+fDM(cf)+'</b><br>':'')+esc(progTxt(x))+'</small>'+progBar(x)+'</a>'};
+  const vie=x=>x.ahora||(x.vistos&&x.vistos.length>0),LV=L.filter(vie),LP=L.filter(x=>!vie(x));
+  if(LV.length)h+='<header class="sh"><h2>Viendo</h2><b>'+pl(LV.length,'título')+'</b></header><div class="grid3">'+LV.map(gi).join('')+'</div>';
+  if(LP.length||!LV.length)h+='<header class="sh"'+(LV.length?' style="margin-top:18px"':'')+'><h2>Pendientes</h2><b>'+pl(LP.length,'título')+'</b></header>';
+  h+=LP.length?'<div class="grid3">'+LP.map(gi).join('')+'</div>':LV.length?'':'<p class="empty">Tu lista está vacía. Buscá una serie arriba o mirá qué se estrena en Descubrir.</p>';
   if(w.some(x=>x.visto))h+='<details style="margin-top:16px"><summary>Vistos ('+w.filter(x=>x.visto).length+')</summary>'+w.filter(x=>x.visto).map(x=>'<div class="row"><span class="mut">✓ '+esc(x.t)+' · '+esc(svcName(x.svc))+'</span><button class="btn ghost sm" data-unw="'+w.indexOf(x)+'">Deshacer</button></div>').join('')+'</details>';
   return h+'<p class="foot">Carátulas y capítulos: <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVmaze</a> (CC BY-SA)</p>'}
 function vDet(){const x=D.watch.find(z=>z.id===S.det);if(!x){S.det=null;return vParaver()}
