@@ -107,6 +107,9 @@ s{color:var(--mut);font-weight:400}
 .seg button{flex:1;min-height:44px;border:0;border-radius:9px;font:inherit;font-weight:700;background:transparent;color:var(--mut)}.seg button[aria-pressed=true]{background:var(--amb);color:#111}
 .pmini{width:44px;flex:none}.pmini .pst>span{display:none}
 .pmes{padding:12px 14px}.pmes.no{border-color:#5a2a30}.pmh{display:flex;align-items:baseline;gap:8px}.pmh span{font-size:12px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;min-width:84px}.pmh b{flex:1;font:700 16px var(--disp)}.pmh em{font-style:normal;font-size:13px;font-weight:700;color:var(--ok)}.pmes.no .pmh em{color:var(--bad)}.pmes p{margin:6px 0 0;font-size:14px}
+.dlist{margin-top:6px}.drow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);background:var(--card);position:relative}.drow:first-child{border-top:0}
+.drow .dt{flex:1;min-width:0}.dh{width:44px;height:44px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--mut);touch-action:none;cursor:grab;border-radius:10px}
+.drow.drag{z-index:2;box-shadow:0 8px 24px #000c;border-radius:10px;outline:2px solid var(--amb)}.drow.drag .dh{color:var(--amb);cursor:grabbing}
 .foot{font-size:13px;color:var(--mut);text-align:center;margin:20px 0 6px}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
 </style>
@@ -571,7 +574,7 @@ function vPlan(){const P=PL();if(!P.cfg)return wSeg('plan')+vPlanCfg(false);
     if(pc.pasos.length>1||pc.juntas>pc.rotando)h+='<div class="verd">Una plataforma por vez: <b>'+fmt(pc.rotando)+'</b>'+(pc.span>1?' en '+pl(pc.span,'mes','meses'):'')+'. Todas juntas: '+fmt(pc.juntas)+'. <b style="color:var(--ok)">Ahorrás '+fmt(pc.juntas-pc.rotando)+'.</b></div>'}
   if(pc.fijas.length)h+='<p class="mut" style="font-size:14px">Ya pagás '+pc.fijas.map(g=>esc(svcName(g.svc))+' ('+pl(g.eps,'episodio')+')').join(', ')+': esas no entran en la rotación.</p>';
   const fila=D.watch.filter(w=>!w.visto&&w.svc&&!w.ahora).sort((a,b)=>(a.ord!=null?a.ord:1e9)-(b.ord!=null?b.ord:1e9)),dif=D.watch.filter(w=>!w.visto&&w.diferir);
-  if(fila.length)h+='<details class="card" style="padding:12px 14px"><summary><b>Ordenar mi fila</b> <small class="mut">('+fila.length+')</small></summary><p class="hint">Lo de arriba va primero en el plan.</p>'+fila.map((w,i)=>'<div class="row"><span><b>'+esc(w.t)+'</b><br><small class="mut">'+esc(svcName(w.svc))+'</small></span><span class="acts" style="margin:0;flex:none"><button class="btn ghost sm" data-pmov="'+esc(w.id)+'" data-d="-1" aria-label="Subir '+esc(w.t)+'"'+(i?'':' disabled')+'>↑</button><button class="btn ghost sm" data-pmov="'+esc(w.id)+'" data-d="1" aria-label="Bajar '+esc(w.t)+'"'+(i<fila.length-1?'':' disabled')+'>↓</button><button class="btn ghost sm" data-pahora="'+esc(w.id)+'">Ver ahora</button></span></div>').join('')+'</details>';
+  if(fila.length)h+='<details class="card" data-fila style="padding:12px 14px"'+(S.filaOpen?' open':'')+'><summary><b>Ordenar mi fila</b> <small class="mut">('+fila.length+')</small></summary><p class="hint">Mantené apretada la manija <b>⋮⋮</b> y arrastrá. Lo de arriba va primero en el plan.</p><div class="dlist">'+fila.map(w=>'<div class="drow" data-wid="'+esc(w.id)+'"><span class="dh" role="button" tabindex="0" aria-label="Mover '+esc(w.t)+' (flechas arriba y abajo)"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></span><span class="dt"><b>'+esc(w.t)+'</b><br><small class="mut">'+esc(svcName(w.svc))+'</small></span><button class="btn ghost sm" data-pahora="'+esc(w.id)+'">Ver ahora</button></div>').join('')+'</div></details>';
   if(dif.length)h+='<div class="card"><h3>Para otra vuelta</h3>'+dif.map(w=>'<div class="row"><span>'+esc(w.t)+' <small class="mut">· '+esc(svcName(w.svc))+'</small></span><button class="btn ghost sm" data-pdif="'+esc(w.id)+'">Volver al plan</button></div>').join('')+'</div>';
   return h}
 function planResumen(){if(!PL().cfg)return '';const pc=planCalc(),p=pc.pasos;if(!p.length)return '';const a=p[0],b=p[1];
@@ -723,6 +726,20 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     case 'borrar':if(await ask('¿Borrar todos tus datos de Seriéfilos? No se puede deshacer.','Borrar todo')){D=D0();save();render();toast('Datos borrados')}break}});
 
 /* ===== arranque ===== */
+/* Ordenar la fila arrastrando (dedo o mouse) o con las flechas del teclado */
+function filaGuardar(L){const ids=[...L.querySelectorAll('.drow')].map(r=>r.dataset.wid);ids.forEach((id,i)=>{const w=D.watch.find(z=>z.id===id);if(w)w.ord=i});save();render()}
+document.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('details[data-fila]'))S.filaOpen=e.target.open},true);
+document.addEventListener('pointerdown',e=>{const hnd=e.target.closest&&e.target.closest('.dh');if(!hnd)return;const row=hnd.closest('.drow'),L=row.parentNode;e.preventDefault();
+  row.classList.add('drag');try{hnd.setPointerCapture(e.pointerId)}catch(x){}let y0=e.clientY,sc=null;
+  const mv=ev=>{const y=ev.clientY;row.style.transform='translateY('+(y-y0)+'px)';
+    const sib=[...L.querySelectorAll('.drow')].filter(r=>r!==row);for(const r of sib){const b=r.getBoundingClientRect(),mid=b.top+b.height/2;
+      if(y<mid&&r.compareDocumentPosition(row)&Node.DOCUMENT_POSITION_FOLLOWING){const t0=row.getBoundingClientRect().top;L.insertBefore(row,r);y0+=row.getBoundingClientRect().top-t0;row.style.transform='translateY('+(y-y0)+'px)';break}
+      if(y>mid&&r.compareDocumentPosition(row)&Node.DOCUMENT_POSITION_PRECEDING){const t0=row.getBoundingClientRect().top;L.insertBefore(row,r.nextSibling);y0+=row.getBoundingClientRect().top-t0;row.style.transform='translateY('+(y-y0)+'px)'}}
+    clearInterval(sc);sc=null;const H=innerHeight;if(y<90)sc=setInterval(()=>scrollBy(0,-8),16);else if(y>H-110)sc=setInterval(()=>scrollBy(0,8),16)};
+  const up=()=>{clearInterval(sc);hnd.removeEventListener('pointermove',mv);hnd.removeEventListener('pointerup',up);hnd.removeEventListener('pointercancel',up);row.classList.remove('drag');row.style.transform='';filaGuardar(L)};
+  hnd.addEventListener('pointermove',mv);hnd.addEventListener('pointerup',up);hnd.addEventListener('pointercancel',up)});
+document.addEventListener('keydown',e=>{const hnd=e.target.closest&&e.target.closest('.dh');if(!hnd||(e.key!=='ArrowUp'&&e.key!=='ArrowDown'))return;e.preventDefault();const row=hnd.closest('.drow'),L=row.parentNode,id=row.dataset.wid;
+  if(e.key==='ArrowUp'&&row.previousElementSibling)L.insertBefore(row,row.previousElementSibling);else if(e.key==='ArrowDown'&&row.nextElementSibling)L.insertBefore(row.nextElementSibling,row);filaGuardar(L);const n=document.querySelector('.drow[data-wid="'+CSS.escape(id)+'"] .dh');if(n)n.focus()});
 /* Botón atrás de Android: cierra lo abierto, vuelve a la pantalla anterior y solo sale desde Inicio */
 const HST=[location.hash||'#inicio'];let hNav=false;
 window.addEventListener('hashchange',()=>{const h=location.hash||'#inicio';if(hNav){hNav=false;return}if(HST[HST.length-1]!==h)HST.push(h);if(HST.length>50)HST.splice(1,1)});
