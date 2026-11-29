@@ -122,8 +122,21 @@
   {
    "id": "f1",
    "n": "Fórmula 1",
-   "svc": "disney",
-   "plan": "premium",
+   "cat": "Automovilismo",
+   "alias": [
+    "f1",
+    "formula 1",
+    "formula uno",
+    "automovilismo"
+   ],
+   "op": [
+    {
+     "svc": "disney",
+     "cubre": "Todas las carreras, clasificaciones y prácticas",
+     "todo": true,
+     "plan": "premium"
+    }
+   ],
    "temp": {
     "2026": [
      "2026-03-06",
@@ -134,20 +147,366 @@
      "2027-12-12"
     ]
    },
+   "verif": "2026-11",
    "fuente": "ESPN tiene los derechos en Latinoamérica hasta 2028; en Argentina se ve en Disney+ Premium."
   },
   {
    "id": "motogp",
    "n": "MotoGP",
-   "svc": "disney",
-   "plan": "premium",
+   "cat": "Motociclismo",
+   "alias": [
+    "moto gp",
+    "motos",
+    "motociclismo"
+   ],
+   "op": [
+    {
+     "svc": "disney",
+     "cubre": "Todas las carreras",
+     "todo": true,
+     "plan": "premium"
+    }
+   ],
    "temp": {
     "2027": [
      "2027-03-05",
      "2027-11-28"
     ]
    },
+   "verif": "2026-11",
    "fuente": "ESPN tiene los derechos en Latinoamérica 2027-2028; en Argentina se ve en Disney+ Premium."
+  },
+  {
+   "id": "nba",
+   "n": "NBA",
+   "cat": "Básquet",
+   "alias": [
+    "basquet",
+    "basket",
+    "basketball",
+    "lakers",
+    "warriors"
+   ],
+   "op": [
+    {
+     "svc": "disney",
+     "cubre": "Partidos elegidos: varios por semana, Navidad y playoffs",
+     "todo": false,
+     "plan": "premium"
+    },
+    {
+     "svc": "hbo",
+     "cubre": "Partidos elegidos de TNT Sports",
+     "todo": false
+    },
+    {
+     "ext": "NBA League Pass",
+     "cubre": "Todos los partidos",
+     "todo": true,
+     "precio": 26820,
+     "url": "https://www.nba.com/watch/league-pass-stream",
+     "nota": "Se paga aparte en nba.com; el precio es aproximado"
+    }
+   ],
+   "temp": {
+    "2026-27": [
+     "2026-10-20",
+     "2027-06-20"
+    ]
+   },
+   "verif": "2026-11",
+   "fuente": "Temporada 2026-27: ESPN (Disney+) y TNT Sports (HBO Max) reparten partidos; League Pass tiene todos."
+  },
+  {
+   "id": "champions",
+   "n": "Champions League",
+   "cat": "Fútbol",
+   "alias": [
+    "champions",
+    "uefa",
+    "liga de campeones",
+    "copa de europa"
+   ],
+   "op": [
+    {
+     "svc": "disney",
+     "cubre": "Todos los partidos",
+     "todo": true,
+     "plan": "premium"
+    }
+   ],
+   "temp": {
+    "2026-27": [
+     "2026-09-08",
+     "2027-06-05"
+    ]
+   },
+   "cambio": {
+    "desde": "2027-08",
+    "txt": "Desde la temporada 2027-28 la Champions se reparte entre Disney+ (ESPN) y Paramount+."
+   },
+   "verif": "2026-11",
+   "fuente": "ESPN tiene la Champions en Sudamérica hasta 2026-27; desde 2027-28 la comparte con Paramount+."
+  },
+  {
+   "id": "lpf",
+   "n": "Liga Profesional Argentina",
+   "cat": "Fútbol",
+   "alias": [
+    "futbol argentino",
+    "primera division",
+    "lpf",
+    "liga argentina",
+    "boca",
+    "river",
+    "torneo"
+   ],
+   "op": [
+    {
+     "ext": "Pack Fútbol (ESPN Premium y TNT Sports)",
+     "cubre": "Todos los partidos: la mitad en cada señal",
+     "todo": true,
+     "nota": "Se contrata con el cable o en Flow, DGO o Telecentro Play. Con Pack Fútbol también ves TNT Sports dentro de HBO Max."
+    }
+   ],
+   "tv": "Los partidos se reparten mitad y mitad entre ESPN Premium y TNT Sports Premium.",
+   "temp": {
+    "2027": [
+     "2027-01-22",
+     "2027-12-12"
+    ]
+   },
+   "verif": "2026-11",
+   "fuente": "ESPN Premium y TNT Sports Premium reparten cada fecha; TNT tiene derechos hasta 2031."
+  },
+  {
+   "id": "libertadores",
+   "n": "Copa Libertadores",
+   "cat": "Fútbol",
+   "alias": [
+    "libertadores",
+    "conmebol"
+   ],
+   "op": [
+    {
+     "svc": "disney",
+     "cubre": "Todos los partidos",
+     "todo": true,
+     "plan": "premium"
+    },
+    {
+     "ext": "Telefe y Pluto TV",
+     "cubre": "Un partido por fecha, gratis",
+     "todo": false
+    }
+   ],
+   "temp": {
+    "2027": [
+     "2027-02-03",
+     "2027-11-27"
+    ]
+   },
+   "verif": "2026-11",
+   "fuente": "ESPN (Disney+ Premium) tiene la Libertadores 2027-2030; Telefe pasa un partido por fecha."
+  },
+  {
+   "id": "sudamericana",
+   "n": "Copa Sudamericana",
+   "cat": "Fútbol",
+   "alias": [
+    "sudamericana",
+    "conmebol"
+   ],
+   "op": [
+    {
+     "svc": "disney",
+     "cubre": "Parte de los partidos",
+     "todo": false,
+     "plan": "premium"
+    },
+    {
+     "ext": "DSports (DirecTV o DGO)",
+     "cubre": "El resto de los partidos",
+     "todo": false
+    }
+   ],
+   "temp": {
+    "2027": [
+     "2027-03-02",
+     "2027-11-20"
+    ]
+   },
+   "verif": "2026-11",
+   "fuente": "En 2027 se reparte entre DirecTV (DSports) y ESPN (Disney+)."
+  },
+  {
+   "id": "premier",
+   "n": "Premier League",
+   "cat": "Fútbol",
+   "alias": [
+    "premier",
+    "liga inglesa",
+    "inglaterra"
+   ],
+   "op": [
+    {
+     "svc": "disney",
+     "cubre": "Los 380 partidos",
+     "todo": true,
+     "plan": "premium"
+    }
+   ],
+   "temp": {
+    "2026-27": [
+     "2026-08-22",
+     "2027-05-30"
+    ]
+   },
+   "verif": "2026-11",
+   "fuente": "ESPN (Disney+ Premium) tiene la Premier en Sudamérica hasta 2027-28."
+  },
+  {
+   "id": "laliga",
+   "n": "LaLiga",
+   "cat": "Fútbol",
+   "alias": [
+    "liga española",
+    "españa",
+    "real madrid",
+    "barcelona",
+    "barça"
+   ],
+   "op": [
+    {
+     "svc": "disney",
+     "cubre": "Parte de los partidos de cada fecha",
+     "todo": false,
+     "plan": "premium"
+    },
+    {
+     "ext": "DSports (DirecTV o DGO)",
+     "cubre": "El resto de los partidos",
+     "todo": false
+    }
+   ],
+   "temp": {
+    "2026-27": [
+     "2026-08-15",
+     "2027-05-30"
+    ]
+   },
+   "verif": "2026-11",
+   "fuente": "LaLiga 2026-27 se reparte entre ESPN (Disney+ Premium) y DSports."
+  },
+  {
+   "id": "nfl",
+   "n": "NFL",
+   "cat": "Fútbol americano",
+   "alias": [
+    "futbol americano",
+    "super bowl",
+    "american football"
+   ],
+   "op": [
+    {
+     "svc": "disney",
+     "cubre": "Partidos elegidos por semana y el Super Bowl",
+     "todo": false,
+     "plan": "premium"
+    },
+    {
+     "ext": "NFL Game Pass (DAZN)",
+     "cubre": "Todos los partidos",
+     "todo": true,
+     "url": "https://www.dazn.com/es-AR/l/nfl-game-pass",
+     "nota": "Se paga aparte en DAZN, por temporada o en cuotas"
+    }
+   ],
+   "temp": {
+    "2026": [
+     "2026-09-09",
+     "2027-02-14"
+    ]
+   },
+   "verif": "2026-11",
+   "fuente": "ESPN (Disney+) pasa partidos elegidos; NFL Game Pass en DAZN tiene todos."
+  },
+  {
+   "id": "tenis",
+   "n": "Tenis: Grand Slams",
+   "cat": "Tenis",
+   "alias": [
+    "tenis",
+    "grand slam",
+    "wimbledon",
+    "roland garros",
+    "us open",
+    "australian open",
+    "abierto de australia"
+   ],
+   "op": [
+    {
+     "svc": "disney",
+     "cubre": "Los cuatro Grand Slams completos",
+     "todo": true,
+     "plan": "premium"
+    }
+   ],
+   "temp": {
+    "2027": [
+     [
+      "2027-01-17",
+      "2027-01-31",
+      "Abierto de Australia"
+     ],
+     [
+      "2027-05-23",
+      "2027-06-06",
+      "Roland Garros"
+     ],
+     [
+      "2027-06-28",
+      "2027-07-11",
+      "Wimbledon"
+     ],
+     [
+      "2027-08-30",
+      "2027-09-12",
+      "US Open"
+     ]
+    ]
+   },
+   "verif": "2026-11",
+   "fuente": "ESPN (Disney+ Premium) pasa los cuatro Grand Slams. Fechas de 2027 aproximadas."
+  },
+  {
+   "id": "ufc",
+   "n": "UFC",
+   "cat": "Artes marciales mixtas",
+   "alias": [
+    "mma",
+    "artes marciales",
+    "lucha"
+   ],
+   "op": [
+    {
+     "svc": "paramount",
+     "cubre": "Todos los eventos numerados y Fight Nights",
+     "todo": true
+    }
+   ],
+   "temp": {
+    "2026": [
+     "2026-01-10",
+     "2026-12-31"
+    ],
+    "2027": [
+     "2027-01-09",
+     "2027-12-31"
+    ]
+   },
+   "verif": "2026-11",
+   "fuente": "Paramount+ tiene la UFC en exclusiva en Latinoamérica desde 2026, sin costo extra."
   }
  ]
 }
