@@ -107,6 +107,7 @@ s{color:var(--mut);font-weight:400}
 .seg button{flex:1;min-height:44px;border:0;border-radius:9px;font:inherit;font-weight:700;background:transparent;color:var(--mut)}.seg button[aria-pressed=true]{background:var(--amb);color:#111}
 .pmini{width:44px;flex:none}.pmini .pst>span{display:none}
 .pmes{padding:12px 14px}.pmes.no{border-color:#5a2a30}.pmh{display:flex;align-items:baseline;gap:8px}.pmh span{font-size:12px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;min-width:84px}.pmh b{flex:1;font:700 16px var(--disp)}.pmh em{font-style:normal;font-size:13px;font-weight:700;color:var(--ok)}.pmes.no .pmh em{color:var(--bad)}.pmes p{margin:6px 0 0;font-size:14px}
+.preg{border-color:var(--amb)}.preg .det>.pst{width:64px}.preg .det>.pst>span{display:none}
 .dlist{margin-top:6px}.drow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);background:var(--card);position:relative}.drow:first-child{border-top:0}
 .drow .dt{flex:1;min-width:0}.dh{width:44px;height:44px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--mut);touch-action:none;cursor:grab;border-radius:10px}
 .drow.drag{z-index:2;box-shadow:0 8px 24px #000c;border-radius:10px;outline:2px solid var(--amb)}.drow.drag .dh{color:var(--amb);cursor:grabbing}
@@ -561,7 +562,7 @@ function vPlanCfg(enAjustes){const P=PL(),al=S.alarma;
   (enAjustes?'':'<button class="btn" style="width:100%;margin-top:16px;min-height:48px" data-act="pcfgok">Listo, armar mi plan</button>')+'</div>'}
 const hmMas=(hm,m)=>{const[h,mi]=hm.split(':').map(Number),t=(h*60+mi+m)%1440;return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')};
 function vPlan(){const P=PL();if(!P.cfg)return wSeg('plan')+vPlanCfg(false);
-  const pc=planCalc(),{L,auto}=ahoraList(),rv=ritmoVisto();let h=wSeg('plan');
+  const pc=planCalc(),{L,auto}=ahoraList(),rv=ritmoVisto();let h=wSeg('plan')+(S.preg?vPreg():'');
   const FF=ahoraFin(L,pc.r);
   h+='<div class="card" style="padding:4px 14px 8px"><header style="padding:8px 0 4px"><h2>Ahora</h2><a href="#ajustes" style="font-size:13px;color:var(--mut)">'+(auto?'sugeridas':L.length+' de '+pc.sim)+' · '+fmtR(pc.r)+'</a></header>'+
    (L.length?L.map((x,ix)=>{const e=restEps(x),fin=FF[ix];return '<div class="srow" style="align-items:center"><a href="#ver/'+esc(x.id)+'" class="pmini" aria-label="'+esc(x.t)+'">'+poster(x.img,x.t)+'</a><div style="flex:1;min-width:0"><b>'+esc(x.t)+'</b> <small class="mut">· '+esc(svcName(x.svc))+'</small><br><small class="mut">'+esc(progTxt(x))+(e.n&&fin?' · terminás ~'+fDM(fin):'')+(e.est?' (estimado)':'')+'</small>'+progBar(x)+'</div>'+(auto?'<button class="btn ghost sm" data-pahora="'+esc(x.id)+'">Fijar</button>':'<button class="btn ghost sm" data-pquitar="'+esc(x.id)+'">Pausar</button>')+'</div>'}).join(''):'<p class="mut">No tenés nada pendiente con plataforma. Agregá series en “Mi lista”.</p>')+'</div>';
@@ -629,6 +630,8 @@ V.addEventListener('input',e=>{const t=e.target,d=t.dataset;
   if(d.jw!=null){S.jw=t.value;const a=$('#jwA');if(a)a.href=JW(t.value);return}
   if(d.nw){S.nw[d.nw]=t.value;return}
   if(d.wq!=null){S.wq=t.value;return}
+  if(d.pgs!=null){S.pgs=+t.value;S.pge=null;render();return}
+  if(d.pge!=null){S.pge=+t.value;render();return}
   if(d.pritmo!=null){PL().ritmo=RITMOS[+d.pritmo][0];save();render();return}
   if(d.paviso!=null){PL().aviso=t.checked;save();scheduleNotifs();render();return}
   if(d.presp!=null){if(t.value)PL().resp=t.value;save();scheduleNotifs();return}
@@ -664,7 +667,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(d.lr!=null){const x=D.watch.find(z=>z.id===S.det),s=S.lres[+d.lr];if(x&&s){x.tvm=s.id;x.img=s.image&&s.image.medium||'';x.tipo='Serie';delete x.nolink;if(!x.svc)x.svc=svcFromNet((s.webChannel&&s.webChannel.name)||(s.network&&s.network.name));S.lres=null;save();render();toast('Listo: ya podés seguir los capítulos')}return}
   if(d.wf!=null){S.wf=d.wf==='*'?null:d.wf;render();return}
   if(d.psim!=null){PL().sim=+d.psim;const A=D.watch.filter(w=>w.ahora&&!w.visto);A.slice(+d.psim).forEach(w=>delete w.ahora);save();render();return}
-  if(d.pahora!=null){const w=D.watch.find(z=>z.id===d.pahora),A=D.watch.filter(z=>z.ahora&&!z.visto);if(!w)return;if(A.length>=(+PL().sim||1)){toast('Ya estás viendo '+pl(A.length,'serie')+': pausá una o cambiá cuántas ves a la vez');return}w.ahora=true;delete w.diferir;save();render();return}
+  if(d.pahora!=null){const w=D.watch.find(z=>z.id===d.pahora),A=D.watch.filter(z=>z.ahora&&!z.visto);if(!w)return;if(A.length>=(+PL().sim||1)){toast('Ya estás viendo '+pl(A.length,'serie')+': pausá una o cambiá cuántas ves a la vez');return}w.ahora=true;delete w.diferir;pregAbrir(w);save();render();if(S.preg)scrollTo(0,0);return}
   if(d.pquitar!=null){const w=D.watch.find(z=>z.id===d.pquitar);if(w)delete w.ahora;save();render();return}
   if(d.pdos!=null){const P=PL();if(P.dos[d.pdos])delete P.dos[d.pdos];else P.dos[d.pdos]=1;save();render();return}
   if(d.pdif!=null){const w=D.watch.find(z=>z.id===d.pdif);if(w){if(w.diferir)delete w.diferir;else{w.diferir=true;delete w.ahora}}save();render();return}
@@ -703,6 +706,10 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     case 'wdel':{const x=C.watch.find(z=>z.id===S.det);if(!x||!await ask('¿Quitar “'+x.t+'” de tu lista?','Quitar'))break;C.watch.splice(C.watch.indexOf(x),1);save();location.hash='paraver';break}
     case 'wlink':{const x=C.watch.find(z=>z.id===S.det);if(!x)break;S.lbusy=true;render();try{S.lres=await tvmSearch(x.t.replace(/\s*\(T\d+\)$/,''))}catch(err){S.lres=[];toast('Sin conexión')}S.lbusy=false;render();break}
     case 'topmore':{const mias=new Set(D.subs.filter(x=>x.svc).map(x=>x.svc)),tall=(S.df==='mias'&&mias.size?[...mias]:Object.keys(catS())).filter(k=>TPROV[k]);S.terr=false;topLoad(S.tsel==='all'?tall:[S.tsel],true);break}
+    case 'pgcero':{const x=C.watch.find(z=>z.id===S.preg);if(x)x.preg=1;S.preg=null;save();render();toast('Listo: arrancás desde el principio');break}
+    case 'pgno':S.preg=null;render();break;
+    case 'pgok':{const x=C.watch.find(z=>z.id===S.preg),E=x&&EPC[x.tvm];if(!E)break;const A=aired(E.e),ss=[...new Set(A.map(e=>e.s))],s0=S.pgs!=null&&ss.includes(S.pgs)?S.pgs:ss[0],es=A.filter(e=>e.s===s0),e0=es.find(e=>e.id===S.pge)||es[0],k=A.indexOf(e0);
+      x.vistos=A.slice(0,k+1).map(e=>e.id);x.preg=1;progUpd(x,E.e);x.progd=today();S.preg=null;save();render();scheduleNotifs();toast('Marqué '+pl(k+1,'episodio')+' de '+x.t);break}
     case 'pcfgok':{const P=PL();P.cfg=true;P.desde=today();save();render();toast('Listo: este es tu plan');scheduleNotifs();break}
     case 'pritmovisto':{const rv=ritmoVisto();if(rv){PL().ritmo=Math.round(rv*100)/100;save();render();toast('Tu ritmo ahora es '+fmtR(rv))}break}
     case 'infretry':if(S.info){delete INF[S.info.k+S.info.id];render()}break;
@@ -726,8 +733,19 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     case 'borrar':if(await ask('¿Borrar todos tus datos de Seriéfilos? No se puede deshacer.','Borrar todo')){D=D0();save();render();toast('Datos borrados')}break}});
 
 /* ===== arranque ===== */
+/* "¿Por dónde vas?": al poner una serie en Ahora o arriba de la fila, si todavía no marcaste nada */
+const pregNeed=x=>x&&x.tvm&&!x.visto&&!x.preg&&!(x.vistos&&x.vistos.length);
+function pregAbrir(x){if(!pregNeed(x))return;S.preg=x.id;S.pgs=null;S.pge=null;if(!EPC[x.tvm])epLoad(x.tvm).then(()=>render()).catch(()=>{S.preg=null;render()})}
+function vPreg(){const x=D.watch.find(z=>z.id===S.preg);if(!x||!pregNeed(x)){S.preg=null;return ''}const E=EPC[x.tvm]&&EPC[x.tvm].e;
+  let h='<div class="card preg"><div class="det" style="margin:0 0 10px">'+poster(x.img,x.t)+'<div><h2>¿Por dónde vas en '+esc(x.t)+'?</h2><p class="hint" style="margin:4px 0 0">Así el plan arranca desde donde estás.</p></div></div>';
+  if(!E)return h+'<p class="mut">Cargando episodios…</p></div>';const A=aired(E);if(!A.length)return h+'<p class="mut">Todavía no salió ningún episodio.</p><div class="acts"><button class="btn ghost sm" data-act="pgno">Cerrar</button></div></div>';
+  const ss=[...new Set(A.map(e=>e.s))],s0=S.pgs!=null&&ss.includes(S.pgs)?S.pgs:ss[0],es=A.filter(e=>e.s===s0),e0=es.find(e=>e.id===S.pge)||es[0];
+  h+='<button class="btn" style="width:100%;min-height:48px" data-act="pgcero">Recién la arranco</button><p class="mut" style="text-align:center;margin:10px 0 6px;font-size:13px">o elegí el último episodio que viste</p>';
+  h+='<div class="form"><label>Temporada<select data-pgs>'+ss.map(n=>'<option value="'+n+'"'+(n===s0?' selected':'')+'>Temporada '+n+'</option>').join('')+'</select></label><label>Episodio<select data-pge>'+es.map(e=>'<option value="'+e.id+'"'+(e===e0?' selected':'')+'>E'+e.n+(e.t?' · '+esc(e.t):'')+'</option>').join('')+'</select></label></div>';
+  return h+'<div class="acts"><button class="btn ghost" data-act="pgok">Vi hasta el T'+s0+'E'+e0.n+'</button><button class="btn ghost sm" data-act="pgno">Después</button></div></div>'}
 /* Ordenar la fila arrastrando (dedo o mouse) o con las flechas del teclado */
-function filaGuardar(L){const ids=[...L.querySelectorAll('.drow')].map(r=>r.dataset.wid);ids.forEach((id,i)=>{const w=D.watch.find(z=>z.id===id);if(w)w.ord=i});save();render()}
+function filaGuardar(L){const ids=[...L.querySelectorAll('.drow')].map(r=>r.dataset.wid),antes=D.watch.filter(w=>!w.visto&&w.svc&&!w.ahora).sort((a,b)=>(a.ord!=null?a.ord:1e9)-(b.ord!=null?b.ord:1e9))[0];ids.forEach((id,i)=>{const w=D.watch.find(z=>z.id===id);if(w)w.ord=i});
+  const top=D.watch.find(z=>z.id===ids[0]);if(top&&top!==antes)pregAbrir(top);save();render();if(S.preg)scrollTo(0,0)}
 document.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('details[data-fila]'))S.filaOpen=e.target.open},true);
 document.addEventListener('pointerdown',e=>{const hnd=e.target.closest&&e.target.closest('.dh');if(!hnd)return;const row=hnd.closest('.drow'),L=row.parentNode;e.preventDefault();
   row.classList.add('drag');try{hnd.setPointerCapture(e.pointerId)}catch(x){}let y0=e.clientY,sc=null;
