@@ -569,7 +569,8 @@ const depActivo=s=>depVent().find(w=>w.svc===s&&addD(w.desde,0,-3)<=today()&&tod
 const depProx=(s,n)=>depVent().find(w=>w.svc===s&&w.desde>today()&&entreD(today(),w.desde)<=n);
 const nombres=a=>a.length>1?a.slice(0,-1).join(', ')+' y '+a[a.length-1]:a[0]||'';
 const planNom=(svc,p)=>{const sv=catS()[svc];return sv&&sv.planes&&sv.planes[p]?sv.planes[p].n:p};
-const proxRenov=(x,f)=>{if(!x||!x.renueva)return '';const r=+x.renueva,d=dObj(f);let c=new Date(d.getFullYear(),d.getMonth(),Math.min(r,28));if(c<=d)c=new Date(d.getFullYear(),d.getMonth()+1,Math.min(r,28));return c.getFullYear()+'-'+String(c.getMonth()+1).padStart(2,'0')+'-'+String(c.getDate()).padStart(2,'0')};
+const diaMes=(y,m,r)=>new Date(y,m,Math.min(r,new Date(y,m+1,0).getDate()));
+const proxRenov=(x,f)=>{if(!x||!x.renueva)return '';const r=+x.renueva,d=dObj(f);let c=diaMes(d.getFullYear(),d.getMonth(),r);if(c<=d)c=diaMes(d.getFullYear(),d.getMonth()+1,r);return c.getFullYear()+'-'+String(c.getMonth()+1).padStart(2,'0')+'-'+String(c.getDate()).padStart(2,'0')};
 function depPlanMal(w){const x=D.subs.find(z=>z.svc===w.svc);if(!x||!x.plan||!w.plan||x.plan===w.plan)return '';const sv=catS()[w.svc];if(!sv||!sv.planes[x.plan]||!sv.planes[w.plan])return '';return +sv.planes[x.plan].m<+sv.planes[w.plan].m?'<p class="bad" style="margin:6px 0 0;font-size:14px;font-weight:600">'+esc(nombres(w.ns))+(w.ns.length>1?' se ven':' se ve')+' en el plan '+esc(planNom(w.svc,w.plan))+' y vos tenés '+esc(planNom(w.svc,x.plan))+'.</p>':''}
 const fDx=f=>f&&f.slice(0,4)!==today().slice(0,4)?fDMY(f):fDM(f);
 const wNom=w=>svcName(w.svc)+(w.plan?' '+planNom(w.svc,w.plan):'');
@@ -685,7 +686,7 @@ function vPlan(){const P=PL();if(!P.cfg)return wSeg('plan')+vPlanCfg(false);
   if(dif.length)h+='<div class="card"><h3>Para otra vuelta</h3>'+dif.map(w=>'<div class="row"><span>'+esc(w.t)+' <small class="mut">· '+esc(svcName(w.svc))+'</small></span><button class="btn ghost sm" data-pdif="'+esc(w.id)+'">Volver al plan</button></div>').join('')+'</div>';
   return h}
 function actTxt(p){const N=esc(svcName(p.svc)),m=p.meses,ult=addD(p.start,m-1);
-  if(p.ren){const ul=addD(p.ren,m-2);return p.ok?'Ya tenés <b>'+N+'</b> activa y te alcanza: la terminás ~'+fDM(p.finish)+'. Date de baja antes del '+fDM(p.ren)+', así no te cobran otro mes.':'Ya tenés <b>'+N+'</b> activa. <b>No la des de baja todavía</b>: necesitás unos '+pl(m,'mes','meses')+'. Dejala renovar el '+fDM(p.ren)+(m>2?' y los meses siguientes hasta el '+fDMY(ul):'')+', y date de baja después de ese cobro.'}
+  if(p.ren){const xr=D.subs.find(x=>x.svc===p.svc&&x.renueva),d0=dObj(p.ren),ul=ymd(diaMes(d0.getFullYear(),d0.getMonth()+m-2,+xr.renueva));return p.ok?'Ya tenés <b>'+N+'</b> activa y te alcanza: la terminás ~'+fDM(p.finish)+'. Date de baja antes del '+fDM(p.ren)+', así no te cobran otro mes.':'Ya tenés <b>'+N+'</b> activa. <b>No la des de baja todavía</b>: necesitás unos '+pl(m,'mes','meses')+'. Dejala renovar el '+fDM(p.ren)+(m>2?' y los meses siguientes hasta el '+fDMY(ul):'')+', y date de baja después de ese cobro.'}
   if(p.activa)return p.ok?'Ya tenés <b>'+N+'</b> activa: date de baja hoy, la seguís viendo hasta que se cumpla el mes y te alcanza.':'Ya tenés <b>'+N+'</b> activa. No la des de baja todavía: necesitás unos '+pl(m,'mes','meses')+'. Cargá en Plataformas el día del mes en que se renueva y te digo cuándo darla de baja.';
   const cu=p.start<=today()?'hoy':'el '+fDM(p.start);
   return p.ok?'Activá <b>'+N+'</b> '+cu+' y dala de baja ese mismo día: la seguís viendo hasta el '+fDM(p.fin)+'.':'Activá <b>'+N+'</b> '+cu+' y <b>no la des de baja enseguida</b>: necesitás unos '+pl(m,'mes','meses')+'. Dejala renovar y date de baja el '+fDMY(ult)+', en el último mes.'}
