@@ -643,7 +643,7 @@ function wsAbrir(url){return new Promise(async(res,rej)=>{const q=[],wait=[];let
 const tvLog=t=>{if(!S.tv.log.includes(t))S.tv.log.push(t);render()};
 function tvErr(e,tv){const m=String(e&&e.message||e);
   if(/unauthorized/.test(m))return 'La Samsung rechazó la conexión. En la tele: Configuración → General → Administrador de dispositivos externos → Administrador de conexión de dispositivos. En “Lista de dispositivos” borrá Seriefilos si aparece, y en “Notificación de acceso” elegí “Solo la primera vez”. Después probá de nuevo con la tele prendida y mirando la pantalla.';
-  if(/no respondió a tiempo/.test(m)&&tv&&tv.marca==='Samsung')return 'La Samsung no contestó el permiso en 60 segundos. Probá de nuevo mirando la tele: tiene que aparecer un cartel “Seriefilos quiere conectarse” y hay que elegir Permitir con el control. Si no aparece, en la tele andá a Configuración → General → Administrador de dispositivos externos → Administrador de conexión de dispositivos: en “Lista de dispositivos” poné Seriefilos en Permitir (o borralo) y en “Notificación de acceso” elegí “Solo la primera vez”.';
+  if(/no respondió a tiempo ·/.test(m)&&tv&&tv.marca==='Samsung')return 'La Samsung no contestó el permiso en 60 segundos. Probá de nuevo mirando la tele: tiene que aparecer un cartel “Seriefilos quiere conectarse” y hay que elegir Permitir con el control. Si no aparece, en la tele andá a Configuración → General → Administrador de dispositivos externos → Administrador de conexión de dispositivos: en “Lista de dispositivos” poné Seriefilos en Permitir (o borralo) y en “Notificación de acceso” elegí “Solo la primera vez”.';
   if(/timeOut/.test(m))return 'La tele no contestó el permiso a tiempo. Probá de nuevo y tocá Permitir en la pantalla de la tele.';
   if(/Timeout|failed to connect|ECONNREFUSED|unreachable|No route/i.test(m))return 'No llegué a la tele.'+(/from \/(?!192\.168|10\.0\.|172\.)/.test(m)?' Tu celular no está en el Wi-Fi de casa (está usando datos móviles): conectalo al Wi-Fi y probá de nuevo.':' Fijate que la tele esté prendida y el celular en el mismo Wi-Fi.')+(tv&&tv.marca==='LG'?' En la LG además tiene que estar activado: Configuración → Red → LG Connect Apps (o “Encender con Wi-Fi/móvil”).':'');
   return m}
@@ -681,12 +681,14 @@ async function samVer(tv,M){const nm=encodeURIComponent(btoa('Seriefilos'));let 
     try{s=await wsAbrir('ws://'+tv.ip+':8001/api/v2/channels/samsung.remote.control?name='+nm);c=await s.esperar(m=>/^ms\.channel\.(connect|unauthorized|timeOut|ready)$/.test(m.event),20000)}
     catch(e2){const L2=s&&s.log?s.log:[];if(s)s.cerrar();throw new Error('La tele no respondió a tiempo · 8002: '+(L1.join(' | ')||'nada')+' · 8001: '+(L2.join(' | ')||String(e2.message||e2)))}}
   if(c.event!=='ms.channel.connect'){s.cerrar();throw new Error('La tele no dio permiso ('+c.event+')')}
-  if(c.data&&c.data.token)M.token=c.data.token;
+  if(c.data&&c.data.token)M.token=c.data.token;save();
   s.send({method:'ms.channel.emit',params:{event:'ed.installedApp.get',to:'host'}});
-  const a=await s.esperar(m=>m.event==='ed.installedApp.get',10000);s.cerrar();
-  const L=((a.data&&a.data.data)||[]).filter(x=>svcFromNet(x.name));if(!L.length)return 'Conectó, pero no encontré apps de plataformas instaladas.';
-  const out=[];for(const x of L){let st='no pude saber';try{const h=await TL().http({url:'http://'+tv.ip+':8001/api/v2/applications/'+x.appId});if(h.status===200){const j=JSON.parse(h.body||'{}');st=j.visible?'<b class="ok">en pantalla</b>':j.running?'abierta atrás':'cerrada'}else st='no responde ('+esc(String(h.status||h.error||''))+')'}catch(e){}out.push(esc(x.name)+': '+st)}
-  return out.join('<br>')}
+  let L,via='lista';try{const a=await s.esperar(m=>m.event==='ed.installedApp.get',10000);L=((a.data&&a.data.data)||[]).filter(x=>svcFromNet(x.name))}
+  catch(e){via='ids';L=SAMIDS.map(([name,appId])=>({name,appId}))}
+  s.cerrar();if(!L.length)return 'Conectó, pero no encontré apps de plataformas instaladas.';
+  const out=[];for(const x of L){let st='no pude saber';try{const h=await TL().http({url:'http://'+tv.ip+':8001/api/v2/applications/'+x.appId});if(h.status===200){const j=JSON.parse(h.body||'{}');st=j.visible?'<b class="ok">en pantalla</b>':j.running?'abierta atrás':'cerrada'}else st='no responde ('+esc(String(h.status||h.error||''))+')'}catch(e){}if(via==='ids'&&/404/.test(st))continue;out.push(esc(x.name)+': '+st+(via==='ids'?' <small class="mut">('+esc(x.appId)+')</small>':''))}
+  return '<b class="ok">Conectó con la Samsung.</b>'+(via==='ids'?' <small class="mut">(la tele no pasó la lista de apps; pregunté por las conocidas)</small>':'')+'<br>'+(out.join('<br>')||'Ninguna app de plataformas respondió.')}
+const SAMIDS=[['Netflix','3201907018807'],['Netflix','11101200001'],['Prime Video','3201910019365'],['Prime Video','3201512006785'],['Disney+','3201901017640'],['Apple TV','3201807016597'],['HBO Max','3201601007230'],['HBO Max','3202301029760'],['Paramount+','3201710014981'],['Crunchyroll','3201703012079'],['YouTube','111299001912']];
 async function tvVer(ip){const tv=S.tv.tvs.find(t=>t.ip===ip);if(!tv)return;D.teles=D.teles||{};const M=D.teles[ip]=D.teles[ip]||{marca:tv.marca};
   S.tv.busy=ip;S.tv.res[ip]='';render();
   try{S.tv.res[ip]=await(tv.marca==='LG'?lgVer(tv,M):samVer(tv,M));save()}catch(e){S.tv.res[ip]='<span class="bad">'+esc(tvErr(e,tv))+'</span><br><small class="mut">'+esc(String(e&&e.message||e).slice(0,600))+'</small>'}
