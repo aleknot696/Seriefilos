@@ -15,7 +15,8 @@
     }
    },
    "baja": {
-    "nota": "Si la cancelás durante una prueba gratis, Apple puede cortarla en el momento."
+    "nota": "Si la cancelás durante una prueba gratis, Apple puede cortarla en el momento.",
+    "url": "https://tv.apple.com/settings"
    }
   },
   "crunchyroll": {
@@ -30,6 +31,9 @@
      "n": "Mega Fan",
      "m": 6099
     }
+   },
+   "baja": {
+    "url": "https://www.crunchyroll.com/account/membership"
    }
   },
   "disney": {
@@ -48,6 +52,9 @@
      "n": "Premium",
      "m": 23999
     }
+   },
+   "baja": {
+    "url": "https://www.disneyplus.com/account"
    }
   },
   "hbo": {
@@ -76,7 +83,10 @@
      "hasta": null,
      "url": "https://help.hbomax.com/ar-es/Answer/Detail/000002537"
     }
-   ]
+   ],
+   "baja": {
+    "url": "https://www.hbomax.com/subscription"
+   }
   },
   "netflix": {
    "n": "Netflix",
@@ -96,7 +106,8 @@
     }
    },
    "baja": {
-    "nota": "Netflix tiene “Pausar por 1 mes” en Cuenta → Cancelar membresía: seguís viendo hasta la fecha de cobro y no te cobra el mes siguiente. Para rotar es más cómodo que cancelar."
+    "nota": "Netflix tiene “Pausar por 1 mes” en Cuenta → Cancelar membresía: seguís viendo hasta la fecha de cobro y no te cobra el mes siguiente. Para rotar es más cómodo que cancelar.",
+    "url": "https://www.netflix.com/cancelplan"
    }
   },
   "paramount": {
@@ -111,6 +122,9 @@
      "n": "Premium",
      "m": 9555
     }
+   },
+   "baja": {
+    "url": "https://www.paramountplus.com/account/"
    }
   },
   "prime": {
@@ -123,7 +137,8 @@
     }
    },
    "baja": {
-    "nota": "Al cancelar Prime elegí terminar al final del período. Si tocás “Finalizar mis beneficios”, se corta en el momento."
+    "nota": "Al cancelar Prime elegí terminar al final del período. Si tocás “Finalizar mis beneficios”, se corta en el momento.",
+    "url": "https://www.primevideo.com/settings"
    }
   }
  },
