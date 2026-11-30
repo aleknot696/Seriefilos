@@ -564,5 +564,16 @@
    "ini": "2026-12-06T13:00:00Z",
    "fin": "2026-12-06T15:00:00Z"
   }
- ]
+ ],
+ "apps": {},
+ "tmdb": {},
+ "samsung": [],
+ "reglas": {
+  "tramoMin": 5,
+  "samMin": 15,
+  "epFrac": 0.2,
+  "samTol": 0.25,
+  "evAntes": 15,
+  "evDespues": 30
+ }
 }

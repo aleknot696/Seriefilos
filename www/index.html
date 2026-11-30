@@ -204,7 +204,8 @@ const svcName=svc=>svc&&catS()[svc]?catS()[svc].n:(svc?svc:'Otra plataforma');
 /* ===== series (TVmaze) ===== */
 const TVM='https://api.tvmaze.com';
 const NETMAP=[[/netflix/i,'netflix'],[/hbo|^max$/i,'hbo'],[/disney/i,'disney'],[/prime|amazon/i,'prime'],[/apple/i,'appletv'],[/crunchyroll/i,'crunchyroll'],[/paramount/i,'paramount'],[/star\+/i,'disney']];
-const svcFromNet=n=>{for(const[r,id] of NETMAP)if(r.test(n||''))return catS()[id]?id:'';return ''};
+const netMap=()=>{const x=[];try{Object.entries((CAT&&CAT.apps)||{}).forEach(([id,L])=>(L||[]).forEach(r=>x.push([new RegExp(r,'i'),id])))}catch(e){}return x.concat(NETMAP)};
+const svcFromNet=n=>{for(const[r,id] of netMap())if(r.test(n||''))return catS()[id]?id:'';return ''};
 /* Búsqueda por nombre en español (u otro idioma): Wikidata da el título traducido y el código de IMDb, y con ese código TVmaze devuelve la serie exacta */
 const WD='https://www.wikidata.org/w/api.php?format=json&origin=*&';
 const fetchT=(u,ms)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),ms||7000);return fetch(u,{signal:c.signal}).finally(()=>clearTimeout(t))};
@@ -483,7 +484,8 @@ function vDesc(){if(!DESC||DESC.d!==today()||DESC.n<14){if(!S.dbusy&&!S.derr)set
 /* Mejor puntuadas: TMDB (disponibilidad por plataforma en Argentina: JustWatch). Esta app usa la API de TMDB pero no está avalada ni certificada por TMDB. */
 const TMDB='https://api.themoviedb.org/3',TMDB_KEY='__TMDB_KEY__',TIMG='https://image.tmdb.org/t/p/w185';
 const TMDB_OK=!TMDB_KEY.startsWith('__');
-const TPROV={netflix:8,disney:337,prime:119,appletv:350,crunchyroll:283,paramount:531,hbo:1899};
+const TPROV0={netflix:8,disney:337,prime:119,appletv:350,crunchyroll:283,paramount:531,hbo:1899};
+const TPROV=new Proxy({},{get:(o,k)=>((CAT&&CAT.tmdb)||{})[k]??TPROV0[k],ownKeys:()=>[...new Set(Object.keys(TPROV0).concat(Object.keys((CAT&&CAT.tmdb)||{})))],getOwnPropertyDescriptor:()=>({enumerable:true,configurable:true})});
 const KTOP='seriefilos:top2';let TOP=null;try{TOP=JSON.parse(localStorage.getItem(KTOP)||'null')}catch(e){}if(!TOP||TOP.d!==today())TOP={d:today(),l:{}};
 const topKey=svcs=>svcs.map(k=>TPROV[k]).filter(Boolean).sort((a,b)=>a-b).join('|');
 const topFind=id=>{for(const k in TOP.l){const z=TOP.l[k].it.find(q=>q.id===id);if(z)return z}return null};
@@ -684,12 +686,12 @@ async function samVer(tv,M){const nm=encodeURIComponent(btoa('Seriefilos'));let 
   if(c.data&&c.data.token)M.token=c.data.token;save();
   s.send({method:'ms.channel.emit',params:{event:'ed.installedApp.get',to:'host'}});
   let L,via='lista';try{const a=await s.esperar(m=>m.event==='ed.installedApp.get',10000);L=((a.data&&a.data.data)||[]).filter(x=>svcFromNet(x.name))}
-  catch(e){via='ids';L=SAMIDS.map(([name,appId])=>({name,appId}))}
+  catch(e){via='ids';L=SAMIDS_().map(([name,appId])=>({name,appId}))}
   s.cerrar();if(!L.length)return 'Conectó, pero no encontré apps de plataformas instaladas.';
   const out=[],ok=[];for(const x of L){let st='no pude saber';try{const h=await TL().http({url:'http://'+tv.ip+':8001/api/v2/applications/'+x.appId});if(h.status===200){ok.push([x.name,x.appId]);const j=JSON.parse(h.body||'{}');st=j.visible?'<b class="ok">en pantalla</b>':j.running?'abierta atrás':'cerrada'}else st='no responde ('+esc(String(h.status||h.error||''))+')'}catch(e){}if(via==='ids'&&/404/.test(st))continue;out.push(esc(x.name)+': '+st+(via==='ids'?' <small class="mut">('+esc(x.appId)+')</small>':''))}
   if(ok.length){M.ids=ok;save()}
   return '<b class="ok">Conectó con la Samsung.</b>'+(via==='ids'?' <small class="mut">(la tele no pasó la lista de apps; pregunté por las conocidas)</small>':'')+'<br>'+(out.join('<br>')||'Ninguna app de plataformas respondió.')}
-const SAMIDS=[['Netflix','3201907018807'],['Netflix','11101200001'],['Prime Video','3201910019365'],['Prime Video','3201512006785'],['Disney+','3201901017640'],['Apple TV','3201807016597'],['HBO Max','3201601007230'],['HBO Max','3202301029760'],['Paramount+','3201710014981'],['Crunchyroll','3201703012079'],['YouTube','111299001912']];
+const SAMIDS0=[['Netflix','3201907018807'],['Netflix','11101200001'],['Prime Video','3201910019365'],['Prime Video','3201512006785'],['Disney+','3201901017640'],['Apple TV','3201807016597'],['HBO Max','3201601007230'],['HBO Max','3202301029760'],['Paramount+','3201710014981'],['Crunchyroll','3201703012079'],['YouTube','111299001912']];
 async function tvVer(ip){const tv=S.tv.tvs.find(t=>t.ip===ip);if(!tv)return;D.teles=D.teles||{};const M=D.teles[ip]=D.teles[ip]||{marca:tv.marca};
   S.tv.busy=ip;S.tv.res[ip]='';render();
   try{S.tv.res[ip]=await(tv.marca==='LG'?lgVer(tv,M):samVer(tv,M));save()}catch(e){S.tv.res[ip]='<span class="bad">'+esc(tvErr(e,tv))+'</span><br><small class="mut">'+esc(String(e&&e.message||e).slice(0,600))+'</small>'}
@@ -730,6 +732,7 @@ function vTeles(){if(!TL())return '';const T=S.tv=S.tv||{tvs:[],log:[],res:{}};O
     T.tvs.map(t=>'<div class="sep"><p style="margin:0"><b>'+esc(t.nombre)+'</b> <small class="mut">· '+esc(t.ip)+'</small></p><div class="acts"><button class="btn ghost sm" data-tvver="'+esc(t.ip)+'"'+(T.busy?' disabled':'')+'>'+(T.busy===t.ip?'Consultando…':'¿Qué tiene abierto?')+'</button></div>'+(T.res[t.ip]?'<p style="margin:6px 0 0;font-size:14px">'+T.res[t.ip]+'</p>':'')+(t.marca==='Samsung'&&D.teles&&D.teles[t.ip]&&(D.teles[t.ip].ids||[]).length&&TL().regSamsung?'<div class="acts"><button class="btn ghost sm" data-samreg="'+esc(t.ip)+'">'+(S.reg&&S.reg.samIp===t.ip?'Quitar del registro':'Sumar al registro')+'</button></div><p class="mut" style="margin:4px 0 0;font-size:12px">La Samsung no informa si algo se reproduce: cuento solo los ratos de más de 15 minutos en pantalla.</p>':'')+'</div>').join('')+
     (T.log.length?'<p class="mut" style="margin:10px 0 0;font-size:13px">'+T.log.map(esc).join('<br>')+'</p>':'')+vRegistro()+'</div>'}
 /* ===== Marcado automático: lo que la tele reprodujo → episodios (o un deporte) ===== */
+const REG=k=>(((CAT&&CAT.reglas)||{})[k])??({tramoMin:5,samMin:15,epFrac:0.2,samTol:0.25,evAntes:15,evDespues:30})[k];
 const F1N={'Practice 1':'Práctica 1','Practice 2':'Práctica 2','Practice 3':'Práctica 3','Qualifying':'Clasificación','Sprint Qualifying':'Clasificación sprint','Sprint Shootout':'Clasificación sprint','Sprint':'Sprint','Race':'Carrera'};
 let EVF1=null;
 async function evF1(){if(!(D.dep||[]).includes('f1'))return;const k='seriefilos:f1ev';try{const c=JSON.parse(localStorage.getItem(k)||'null');if(c&&Date.now()-c.t<3*864e5){EVF1=c.e;return}}catch(e){}
@@ -739,12 +742,12 @@ async function evF1(){if(!(D.dep||[]).includes('f1'))return;const k='seriefilos:
 const eventos=()=>{const L=((CAT&&CAT.eventos)||[]).slice();if(EVF1&&EVF1.length){const f=L.filter(e=>e.dep!=='f1');return f.concat(EVF1)}return L};
 /* evento de un deporte que seguís, que pasa esa plataforma y que se superpone con el tramo */
 function evDe(svc,a,b){let best=null,bo=0;eventos().forEach(e=>{if(!(D.dep||[]).includes(e.dep))return;const s=depBy(e.dep);if(!s||!depOps(s).some(o=>o.svc===svc))return;
-  const i=Date.parse(e.ini)-15*6e4,f=Date.parse(e.fin)+30*6e4,o=Math.min(b,f)-Math.max(a,i);if(o>bo){bo=o;best=e}});return bo>=Math.min(15*6e4,(b-a)/2)?best:null}
+  const i=Date.parse(e.ini)-REG('evAntes')*6e4,f=Date.parse(e.fin)+REG('evDespues')*6e4,o=Math.min(b,f)-Math.max(a,i);if(o>bo){bo=o;best=e}});return bo>=Math.min(15*6e4,(b-a)/2)?best:null}
 const fHora=t=>{const d=new Date(t),hoy=new Date();hoy.setHours(0,0,0,0);const dia=d>=hoy?'hoy':d>=hoy-864e5?'ayer':['el domingo','el lunes','el martes','el miércoles','el jueves','el viernes','el sábado'][d.getDay()];return dia+' a las '+hhmm(t)};
 async function regProcesar(){const R=S.reg;if(!R)return;if(D.regHasta==null){D.regHasta=Date.now();save();return}if(!R.L.length)return;const desde=D.regHasta||0,nuevas=R.L.filter(s=>s.hasta>desde);if(!nuevas.length)return;
   D.regHasta=Math.max(desde,...nuevas.map(s=>s.hasta));D.regPreg=D.regPreg||[];let cambio=false;
   for(const s of nuevas){const svc=svcFromNet(s.app);if(!svc)continue;const sam=s.tv==='samsung';
-    const T=sam?(s.hasta-s.desde>=15*6e4?[[s.desde,s.hasta]]:[]):(s.tramos||[]).filter(t=>t[1]-t[0]>=5*6e4);if(!T.length)continue;
+    const T=sam?(s.hasta-s.desde>=REG('samMin')*6e4?[[s.desde,s.hasta]]:[]):(s.tramos||[]).filter(t=>t[1]-t[0]>=REG('tramoMin')*6e4);if(!T.length)continue;
     let serie=0,i0=0;const TS=[];
     for(const t of T){const ev=evDe(svc,t[0],t[1]);if(ev)D.regPreg.push({id:uid(),svc,min:Math.round((t[1]-t[0])/6e4),t:t[0],T:[t],ev:{n:ev.n,dep:ev.dep}});else{if(!serie)i0=t[0];serie+=t[1]-t[0];TS.push(t)}}
     if(!serie)continue;const min=Math.round(serie/6e4),C=D.watch.filter(w=>!w.visto&&w.svc===svc&&w.ahora&&w.tvm);
@@ -752,12 +755,13 @@ async function regProcesar(){const R=S.reg;if(!R)return;if(D.regHasta==null){D.r
     if(C.length===1&&mm&&await regAsignar(C[0],mm,i0,sam)){cambio=true;habSumar(TS)}else D.regPreg.push({id:uid(),svc,min,t:i0,T:TS,sam})}
   save();render();if(cambio)scheduleNotifs()}
 /* Samsung: el tiempo en pantalla incluye menús; solo se marca si cierra con un número entero de episodios */
+const SAMIDS_=()=>((CAT&&CAT.samsung)||[]).concat(SAMIDS0);
 async function samMin(w,min){let E=null;try{E=await epLoad(w.tvm)}catch(e){}if(!E)return 0;const v=new Set(w.vistos||[]),nx=aired(E).find(e=>!v.has(e.id));if(!nx)return 0;
-  const rt=+nx.r||45,n=Math.round(min/rt);return n>=1&&Math.abs(min-n*rt)<=Math.max(10,0.25*rt)?n*rt:0}
+  const rt=+nx.r||45,n=Math.round(min/rt);return n>=1&&Math.abs(min-n*rt)<=Math.max(10,REG('samTol')*rt)?n*rt:0}
 async function regAsignar(w,min,t,sam){let E=null;try{E=await epLoad(w.tvm)}catch(e){}if(!E)return false;
   const A=aired(E),v=new Set(w.vistos||[]),pend3=A.filter(e=>!v.has(e.id));if(!pend3.length)return false;
   D.regResto=D.regResto||{};let c=(D.regResto[w.id]||0)+min;const hechos=[];
-  for(const e of pend3){const rt=+e.r||45;if(c+rt*0.2<rt)break;hechos.push(e);c=Math.max(0,c-rt)}
+  for(const e of pend3){const rt=+e.r||45;if(c+rt*REG('epFrac')<rt)break;hechos.push(e);c=Math.max(0,c-rt)}
   D.regResto[w.id]=c;if(!hechos.length){D.regHechos=(D.regHechos||[]).concat({id:uid(),wid:w.id,eps:[],min,t,resto:c});return true}
   hechos.forEach(e=>v.add(e.id));w.vistos=[...v];logVistos(hechos.length);progUpd(w,E);w.progd=today();
   D.regHechos=(D.regHechos||[]).concat({id:uid(),wid:w.id,eps:hechos.map(e=>e.id),min,t,sam,ult:'T'+hechos[hechos.length-1].s+'·E'+hechos[hechos.length-1].n});return true}
