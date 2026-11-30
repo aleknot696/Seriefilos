@@ -181,7 +181,7 @@ async function loadCat(){
   const tryJ=async u=>{const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw 0;return r.json()};
   if(!CAT){try{CAT=await tryJ('catalogo.json')}catch(e){}}
   try{const c=await tryJ(CAT_URL+'?t='+Date.now());if(c&&c.servicios&&(!CAT||!CAT.mes||String(c.mes)>=String(CAT.mes))){CAT=c;localStorage.setItem(KCAT,JSON.stringify(c))}}catch(e){}
-  render()}
+  render();if(S.reg)regProcesar()}
 
 /* ===== suscripciones ===== */
 function subInfo(x){if(x.svc){const sv=catS()[x.svc],p=sv&&sv.planes&&sv.planes[x.plan];return{n:sv?sv.n:x.svc,plan:p?p.n:x.plan,m:p?+p.m||0:0,mon:sv?sv.mon:'ARS',ok:!!p}}return{n:x.n,m:+x.m||0,mon:x.mon||'ARS',ok:true}}
@@ -745,7 +745,7 @@ const eventos=()=>{const L=((CAT&&CAT.eventos)||[]).slice();if(EVF1&&EVF1.length
 function evDe(svc,a,b){let best=null,bo=0;eventos().forEach(e=>{if(!(D.dep||[]).includes(e.dep))return;const s=depBy(e.dep);if(!s||!depOps(s).some(o=>o.svc===svc))return;
   const i=Date.parse(e.ini)-REG('evAntes')*6e4,f=Date.parse(e.fin)+REG('evDespues')*6e4,o=Math.min(b,f)-Math.max(a,i);if(o>bo){bo=o;best=e}});return bo>=Math.min(15*6e4,(b-a)/2)?best:null}
 const fHora=t=>{const d=new Date(t),hoy=new Date();hoy.setHours(0,0,0,0);const dia=d>=hoy?'hoy':d>=hoy-864e5?'ayer':['el domingo','el lunes','el martes','el miércoles','el jueves','el viernes','el sábado'][d.getDay()];return dia+' a las '+hhmm(t)};
-async function regProcesar(){const R=S.reg;if(!R)return;if(D.regHasta==null){D.regHasta=Date.now();save();return}if(!R.L.length)return;const desde=D.regHasta||0,nuevas=R.L.filter(s=>s.hasta>desde);if(!nuevas.length)return;
+async function regProcesar(){const R=S.reg;if(!R||!Object.keys(catS()).length)return;if(D.regHasta==null){D.regHasta=Date.now();save();return}if(!R.L.length)return;const desde=D.regHasta||0,nuevas=R.L.filter(s=>s.hasta>desde);if(!nuevas.length)return;
   D.regHasta=Math.max(desde,...nuevas.map(s=>s.hasta));D.regPreg=D.regPreg||[];let cambio=false;
   for(const s of nuevas){const svc=svcFromNet(s.app);if(!svc)continue;const sam=s.tv==='samsung';
     const T=sam?(s.hasta-s.desde>=REG('samMin')*6e4?[[s.desde,s.hasta]]:[]):(s.tramos||[]).filter(t=>t[1]-t[0]>=REG('tramoMin')*6e4);if(!T.length)continue;
