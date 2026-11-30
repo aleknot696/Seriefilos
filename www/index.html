@@ -251,7 +251,7 @@ function serPlan(x){const P=x.prox;if(!P||!P.f)return '';const sv=catS()[x.svc],
   return(sub?'Rotás '+esc(nm)+': <b>activala en ':'No tenés '+esc(nm)+': <b>suscribite en ')+esc(ml)+'</b>'+(cuando===P.f?' (el '+fDM(P.f)+')':' (desde el '+fDM(cuando)+')')+(!sub&&p?', desde '+fmt(p)+' por mes':'')+'.'+sem}
 function serEst(x){const P=x.prox,n=+x.ult+1,ch=x.chk?' <small class="mut">· revisado el '+fDM(x.chk)+'</small>':'';
   if(!P)return '<span class="mut">Sin novedades de la temporada '+n+' todavía.</span>'+ch;
-  if(P.estado==='terminada')return '<span class="bad">La serie terminó: no hay temporada '+n+'.</span>'+ch;
+  if(P.estado==='terminada')return '<span class="bad">'+(cancW(x)?'La cancelaron: no va a haber temporada '+n+'.':'La serie terminó: no hay temporada '+n+'.')+'</span>'+ch;
   if(P.estado==='cancelada')return '<span class="bad">Cancelada: no va a haber temporada '+n+'.</span>'+ch;
   if(P.f){const d=dias(P.f);return '<b>Temporada '+esc(P.temp||n)+'</b> '+(d>0?'sale el '+fDMY(P.f)+' (faltan '+pl(d,'día')+')':d===0?'<b>sale hoy</b>':'<b>ya salió</b> el '+fDMY(P.f))+'.'+ch}
   return 'Temporada '+esc(P.temp||n)+' confirmada, sin fecha.'+ch}
@@ -410,7 +410,7 @@ function vParaver(){$('#hero').innerHTML='';if(S.det)return vDet();if(S.info)ret
   if(PL().cfg&&planResumen())h+='<div class="verd" style="margin:0 0 12px">'+planResumen()+'</div>';
   else if(sg)h+='<div class="verd" style="margin:0 0 12px">'+sg+(sin.length?'<p style="margin:6px 0 0">No tenés nada pendiente en '+sin.map(x=>'<b>'+esc(subInfo(x).n)+'</b>').join(', ')+': podés darla'+(sin.length>1?'s':'')+' de baja.</p>':'')+'</div>';
   const L=pd.filter(x=>S.wf==null||(x.svc||'')===S.wf).sort((a,b)=>{const ca=a.svc?svcCorte(a.svc):'',cb=b.svc?svcCorte(b.svc):'';return(ca?0:1)-(cb?0:1)||(ca<cb?-1:ca>cb?1:0)||svcName(a.svc).localeCompare(svcName(b.svc))});
-  const gi=x=>{const cf=x.svc?svcCorte(x.svc):'';return '<a class="gi" href="#ver/'+esc(x.id)+'" aria-label="'+esc(x.t)+'">'+poster(x.img,x.t,x.svc?svcName(x.svc):'')+'<small>'+(cf?'<b class="bad">Hasta el '+fDM(cf)+'</b><br>':'')+esc(progTxt(x))+'</small>'+progBar(x)+'</a>'};
+  const gi=x=>{const cf=x.svc?svcCorte(x.svc):'';return '<a class="gi" href="#ver/'+esc(x.id)+'" aria-label="'+esc(x.t)+'">'+poster(x.img,x.t,x.svc?svcName(x.svc):'')+'<small>'+(cancW(x)?'<b class="bad">Cancelada</b><br>':'')+(cf?'<b class="bad">Hasta el '+fDM(cf)+'</b><br>':'')+esc(progTxt(x))+'</small>'+progBar(x)+'</a>'};
   const vie=x=>x.ahora||(x.vistos&&x.vistos.length>0),LV=L.filter(vie),LP=L.filter(x=>!vie(x));
   if(LV.length)h+='<header class="sh"><h2>Viendo</h2><b>'+pl(LV.length,'título')+'</b></header><div class="grid3">'+LV.map(gi).join('')+'</div>';
   if(LP.length||!LV.length)h+='<header class="sh"'+(LV.length?' style="margin-top:18px"':'')+'><h2>Pendientes</h2><b>'+pl(LP.length,'título')+'</b></header>';
@@ -420,7 +420,7 @@ function vParaver(){$('#hero').innerHTML='';if(S.det)return vDet();if(S.info)ret
 function vDet(){const x=D.watch.find(z=>z.id===S.det);if(!x){S.det=null;return vParaver()}
   const cs=catS(),svs=Object.keys(cs).sort((a,b)=>cs[a].n.localeCompare(cs[b].n)),i=D.watch.indexOf(x);
   const E=x.tvm&&EPC[x.tvm]?EPC[x.tvm].e:null;if(x.tvm&&!E&&!epBusy[x.tvm])detLoad(x);
-  let h='<a class="back" href="#paraver">'+ico('back')+'Para ver</a><div class="det">'+poster(x.img,x.t)+'<div style="flex:1;min-width:0"><h2 style="font-size:24px">'+esc(x.t)+'</h2><p class="mut" style="margin:4px 0 0;font-size:13px">'+esc(svcName(x.svc))+' · '+esc(x.tipo||'Serie')+(E?' · '+pl(new Set(E.map(e=>e.s)).size,'temporada'):'')+'</p>';
+  let h='<a class="back" href="#paraver">'+ico('back')+'Para ver</a><div class="det">'+poster(x.img,x.t)+'<div style="flex:1;min-width:0"><h2 style="font-size:24px">'+esc(x.t)+'</h2><p class="mut" style="margin:4px 0 0;font-size:13px">'+esc(svcName(x.svc))+' · '+esc(x.tipo||'Serie')+(E?' · '+pl(new Set(E.map(e=>e.s)).size,'temporada'):'')+'</p>'+(cancW(x)?'<p class="bad" style="margin:6px 0 0;font-size:14px;font-weight:600">'+esc(cancTxt(x.tmdb))+': la historia puede quedar sin cerrar.</p>':'');if(x.tmdb)estPedir([x.tmdb]);
   let nx=null,a=[];
   if(E){a=aired(E);const v=new Set(x.vistos||[]),w=a.filter(e=>v.has(e.id)),lw=w[w.length-1];nx=a.find(e=>!v.has(e.id));const fut=E.filter(e=>!e.f||e.f>today());
     h+='<p style="margin:10px 0 0;font-size:14px">'+(lw?'Vas por <b>T'+lw.s+' · E'+lw.n+'</b>':'Todavía no empezaste')+'</p>'+progBar(x)+'<p class="mut" style="margin:4px 0 0;font-size:12.5px">'+w.length+' de '+pl(a.length,'episodio')+(a.length>w.length?' · te faltan '+(a.length-w.length):'')+(fut.length?' · '+fut.length+' por salir':'')+'</p>'}
@@ -474,7 +474,7 @@ function vDesc(){if(!DESC||DESC.d!==today()||DESC.n<14){if(!S.dbusy&&!S.derr)set
   const tall=(solo?[...mias]:Object.keys(catS())).filter(k=>TPROV[k]).sort((a,b)=>svcName(a).localeCompare(svcName(b)));if(S.tsel!=='all'&&!tall.includes(S.tsel))S.tsel='all';
   const tsv=S.tsel==='all'?tall:[S.tsel],tk=topKey(tsv),TL=TOP.d===today()?TOP.l[tk]:null;if(TMDB_OK&&tk&&!TL&&!S.tbusy&&!S.terr)setTimeout(()=>topLoad(tsv),0);
   const tchips=tall.length>1?'<div class="chips" role="group" aria-label="Plataforma del ranking"><button class="chip" data-tp="all" aria-pressed="'+(S.tsel==='all')+'">'+(solo?'Todas las mías':'Todas')+'</button>'+tall.map(k=>'<button class="chip" data-tp="'+k+'" aria-pressed="'+(S.tsel===k)+'">'+esc(svcName(k))+'</button>').join('')+'</div>':'';
-  const enT=new Set(D.watch.map(w=>w.tmdb).filter(Boolean)),r3=(TL?TL.it:[]).map(z=>'<div><a href="#info/m'+z.id+'" aria-label="Ver ficha de '+esc(z.n)+'">'+poster(z.img,z.n,'★ '+String(z.v.toFixed(1)).replace('.',','))+'</a><div class="meta"><small>'+esc(z.y||'')+'</small>'+(enT.has(z.id)?'<button class="add" disabled aria-label="'+esc(z.n)+' ya está en tu lista">'+ico('check',16)+'</button>':'<button class="add" data-tadd="'+z.id+'" aria-label="Agregar '+esc(z.n)+' a Para ver">'+ico('plus',16)+'</button>')+'</div></div>').join('')+(TL&&TL.p<TL.tp?'<div><button class="pst more" data-act="topmore"'+(S.tbusy?' disabled':'')+'>'+(S.tbusy?'<span>Cargando…</span>':ico('plus',22)+'<span>Ver más</span>')+'</button></div>':'');
+  if(TL)estPedir(TL.it.map(z=>z.id));const enT=new Set(D.watch.map(w=>w.tmdb).filter(Boolean)),r3=(TL?TL.it:[]).map(z=>'<div><a href="#info/m'+z.id+'" aria-label="Ver ficha de '+esc(z.n)+'">'+poster(z.img,z.n,'★ '+String(z.v.toFixed(1)).replace('.',','))+'</a><div class="meta"><small>'+(cancId(z.id)?'<b class="bad">Cancelada</b><br>':'')+esc(z.y||'')+'</small>'+(enT.has(z.id)?'<button class="add" disabled aria-label="'+esc(z.n)+' ya está en tu lista">'+ico('check',16)+'</button>':'<button class="add" data-tadd="'+z.id+'" aria-label="Agregar '+esc(z.n)+' a Para ver">'+ico('plus',16)+'</button>')+'</div></div>').join('')+(TL&&TL.p<TL.tp?'<div><button class="pst more" data-act="topmore"'+(S.tbusy?' disabled':'')+'>'+(S.tbusy?'<span>Cargando…</span>':ico('plus',22)+'<span>Ver más</span>')+'</button></div>':'');
   const prog=S.dbusy?'<p class="mut" style="font-size:13px">Buscando estrenos… ('+(DESC?DESC.n:0)+' de 14 días)</p>':'';
   const row=(t,sub,html,vac)=>'<section class="dsec"><h2>'+t+'</h2><p class="hint">'+sub+'</p>'+(html?'<div class="hrow">'+html+'</div>':'<p class="mut" style="font-size:14px">'+(S.dbusy?'Buscando…':vac)+'</p>')+'</section>';
   return(mias.size?'<div class="chips" role="group" aria-label="Plataformas"><button class="chip" data-df="mias" aria-pressed="'+(S.df==='mias')+'">En mis plataformas</button><button class="chip" data-df="todas" aria-pressed="'+(S.df==='todas')+'">Todas</button></div>':'')+prog+
@@ -483,6 +483,23 @@ function vDesc(){if(!DESC||DESC.d!==today()||DESC.n<14){if(!S.dbusy&&!S.derr)set
    row('Vuelven pronto','Temporadas nuevas que se estrenan en las próximas dos semanas.',r2,'No hay temporadas nuevas en estas dos semanas.')+
    (TMDB_OK?'':'<!-- sin clave de TMDB -->')+(!TMDB_OK?'':'<section class="dsec"><h2>Mejor puntuadas</h2><p class="hint">Según los usuarios de TMDB, '+(S.tsel!=='all'?'en '+esc(svcName(S.tsel)):solo?'en tus plataformas':'en las plataformas que hay en Argentina')+(TL&&TL.it.length?' · '+TL.it.length+' series':'')+'.</p>'+tchips+(r3?'<div class="hrow">'+r3+'</div>':'<p class="mut" style="font-size:14px">'+(S.tbusy?'Buscando…':S.terr?'No pude traer la lista (¿sin conexión?).':'No encontré series.')+'</p>')+(S.terr&&r3?'<p class="mut" style="font-size:13px">No pude traer más (¿sin conexión?).</p>':'')+'</section>')+vCatalogo((solo?[...mias]:Object.keys(catS())).filter(k=>TPROV[k]).sort((a,b)=>svcName(a).localeCompare(svcName(b))))+
    '<p class="foot">Programación: <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVmaze</a> (CC BY-SA) · Mejor puntuadas: <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a> · Dónde ver: <a href="https://www.justwatch.com/ar" target="_blank" rel="noopener">JustWatch</a></p>'}
+/* ===== Estado de cada serie según TMDB (en emisión, terminada, cancelada), con caché de una semana ===== */
+const KEST='seriefilos:est';let ESTC={};try{ESTC=JSON.parse(localStorage.getItem(KEST)||'{}')}catch(e){}
+const estDe=id=>{const e=id&&ESTC[id];return e&&entreD(e.d,today())<=7?e:null};
+const cancId=id=>{const e=id&&ESTC[id];return !!(e&&e.s==='Canceled')};
+const cancW=x=>cancId(x&&x.tmdb);
+const cancTxt=id=>{const e=ESTC[id];return 'Cancelada'+(e&&e.t?' después de la temporada '+e.t:'')};
+let estQ=[],estRun=false,estT=null;
+function estPedir(ids){if(!TMDB_OK)return;ids.forEach(id=>{if(id&&!estDe(id)&&!estQ.includes(id))estQ.push(id)});if(estQ.length&&!estRun){clearTimeout(estT);estT=setTimeout(estCorrer,300)}}
+async function estCorrer(){estRun=true;let n=0;
+  while(estQ.length){const lote=estQ.splice(0,4);await Promise.all(lote.map(async id=>{try{const r=await fetchT(TMDB+'/tv/'+id+'?api_key='+TMDB_KEY,8000);if(r.ok){const x=await r.json(),c=ESTC[id]&&ESTC[id].s==='Canceled';ESTC[id]={s:x.status||'',t:+x.number_of_seasons||0,d:today()};if((x.status==='Canceled')!==c)n++}}catch(e){}}))}
+  estRun=false;try{const k=Object.keys(ESTC);if(k.length>1500)k.slice(0,k.length-1500).forEach(z=>delete ESTC[z]);localStorage.setItem(KEST,JSON.stringify(ESTC))}catch(e){}
+  if(n){if(S.route==='paraver'&&S.ptab==='desc'&&!S.det&&!S.info){const y=scrollY;render();scrollTo(0,y)}else render()}}
+/* series de tu lista y de En espera: busca su id de TMDB (una vez) y pide el estado */
+let estWBusy=false;
+async function estMias(){if(!TMDB_OK||estWBusy)return;estWBusy=true;const L=D.watch.filter(w=>!w.visto).concat(D.series);let cambio=false;
+  for(const x of L){if(!x.tmdb&&x.tvm&&!x.tmdbNo){try{const id=await tmdbIdFor(x);if(id){x.tmdb=id;cambio=true}else x.tmdbNo=today()}catch(e){}}}
+  if(cambio)save();estWBusy=false;estPedir(L.map(x=>x.tmdb).filter(Boolean))}
 /* ===== Catálogo completo de series por plataforma en Argentina (TMDB; disponibilidad de JustWatch) ===== */
 const CGEN=[['','Todos los géneros'],['18','Drama'],['35','Comedia'],['80','Policial'],['10765','Ciencia ficción y fantasía'],['9648','Misterio'],['10759','Acción y aventura'],['16','Animación'],['99','Documental'],['10751','Familia'],['10764','Reality']];
 const CORD=[['pop','Más populares'],['top','Mejor puntuadas'],['new','Más nuevas']];
@@ -502,13 +519,15 @@ async function catBuscar(q){if(!TMDB_OK)return;if(CBUS[q])return catPintar();S.c
     await Promise.all(L.map(async z=>{try{const p=await fetchT(TMDB+'/tv/'+z.id+'/watch/providers?api_key='+TMDB_KEY,8000);const j=await p.json(),F=((j.results||{}).AR||{}).flatrate||[];
       z.svc=Object.keys(TPROV0).concat(Object.keys((CAT&&CAT.tmdb)||{})).filter(s=>F.some(f=>f.provider_id===TPROV[s]))}catch(e){z.svc=[]}}));
     CBUS[q]={it:L}}catch(e){S.cerr=true}S.cbusy=false;catPintar()}
-function catItem(z,enT,badge){return '<div><a href="#info/m'+z.id+'" aria-label="Ver ficha de '+esc(z.n)+'">'+poster(z.img,z.n,badge)+'</a><div class="meta"><small>'+esc(z.y||'')+(z.v?' · ★ '+String(z.v.toFixed(1)).replace('.',','):'')+'</small>'+(enT.has(z.id)?'<button class="add" disabled aria-label="'+esc(z.n)+' ya está en tu lista">'+ico('check',16)+'</button>':'<button class="add" data-tadd="'+z.id+'" aria-label="Agregar '+esc(z.n)+' a Para ver">'+ico('plus',16)+'</button>')+'</div></div>'}
+function catItem(z,enT,badge){return '<div><a href="#info/m'+z.id+'" aria-label="Ver ficha de '+esc(z.n)+'">'+poster(z.img,z.n,badge)+'</a><div class="meta"><small>'+(cancId(z.id)?'<b class="bad">Cancelada</b><br>':'')+esc(z.y||'')+(z.v?' · ★ '+String(z.v.toFixed(1)).replace('.',','):'')+'</small>'+(enT.has(z.id)?'<button class="add" disabled aria-label="'+esc(z.n)+' ya está en tu lista">'+ico('check',16)+'</button>':'<button class="add" data-tadd="'+z.id+'" aria-label="Agregar '+esc(z.n)+' a Para ver">'+ico('plus',16)+'</button>')+'</div></div>'}
 function catHTML(){const enT=new Set(D.watch.map(w=>w.tmdb).filter(Boolean));
   if(S.cq){const B=CBUS[S.cq];if(!B)return '<p class="mut" style="font-size:14px">'+(S.cbusy?'Buscando…':S.cerr?'No pude buscar (¿sin conexión?).':'')+'</p>';
     if(!B.it.length)return '<p class="mut" style="font-size:14px">No encontré series con ese nombre.</p>';
+    estPedir(B.it.map(z=>z.id));
     return '<div class="grid3 cgrid">'+B.it.map(z=>catItem(z,enT,z.svc&&z.svc.length?svcName(z.svc[0])+(z.svc.length>1?' +'+(z.svc.length-1):''):'No está')).join('')+'</div><p class="mut" style="font-size:12px;margin-top:8px">“No está”: no aparece en ninguna plataforma de suscripción en Argentina.</p>'}
   const L=CATL[catKey()];if(!L)return '<p class="mut" style="font-size:14px">'+(S.cerr?'No pude traer el catálogo (¿sin conexión?).':'Cargando el catálogo…')+'</p>';
   if(!L.it.length)return '<p class="mut" style="font-size:14px">No encontré series con esos filtros.</p>';
+  estPedir(L.it.map(z=>z.id));
   return '<p class="mut" style="font-size:13px;margin:0 0 8px">'+L.tot.toLocaleString('es-AR')+' series en '+esc(svcName(S.csvc))+'</p><div class="grid3 cgrid">'+L.it.map(z=>catItem(z,enT,'')).join('')+'</div>'+
     (L.p<L.tp?'<div id="catmas" style="height:40px;display:flex;align-items:center;justify-content:center"><span class="mut" style="font-size:13px">'+(S.cbusy?'Cargando más…':S.cerr?'No pude traer más.':'')+'</span></div>':'<p class="mut" style="font-size:13px;text-align:center">Llegaste al final del catálogo.</p>')}
 let catObs=null;function catObservar(){const m=$('#catmas');if(catObs)catObs.disconnect();if(!m||!('IntersectionObserver' in window))return;catObs=new IntersectionObserver(E=>{if(E.some(e=>e.isIntersecting))catLoad(true)},{rootMargin:'600px'});catObs.observe(m)}
@@ -570,7 +589,7 @@ async function infoLoad(k,id){const key=k+id;if(INF[key])return;INF[key]={cargan
 function vInfo(){const{k,id}=S.info,I=INF[k+id],z=k==='m'?topFind(id):(DESC&&DESC.it.find(q=>q.sid===id));if(!I)setTimeout(()=>infoLoad(k,id),0);
   const n=(I&&(I.nes||I.n))||(z&&z.n)||'Serie',img=(z&&z.img)||(I&&I.img)||'',svc=z&&z.svc,w=D.watch.find(x=>k==='m'?x.tmdb===id:x.tvm===id);
   let h='<a class="back" href="#descubrir">'+ico('back')+'Descubrir</a><div class="det">'+poster(img,n,svc?svcName(svc):'')+'<div style="flex:1;min-width:0"><h2 style="font-size:24px">'+esc(n)+'</h2>';
-  if(I&&!I.cargando&&!I.err){const v=I.v||(z&&z.v)||0;h+='<p class="mut" style="margin:4px 0 0;font-size:13px">'+esc([I.y,I.temps?pl(I.temps,'temporada'):'',I.est].filter(Boolean).join(' · '))+'</p>'+(I.gen.length?'<p class="mut" style="margin:2px 0 0;font-size:13px">'+esc(I.gen.join(', '))+'</p>':'')+(v?'<p style="margin:8px 0 0;font-weight:700"><span style="color:var(--amb)">★</span> '+String(v.toFixed(1)).replace('.',',')+'<small class="mut" style="font-weight:400"> / 10</small></p>':'')}
+  if(I&&!I.cargando&&!I.err){const v=I.v||(z&&z.v)||0;h+='<p class="mut" style="margin:4px 0 0;font-size:13px">'+esc([I.y,I.temps?pl(I.temps,'temporada'):'',I.est].filter(Boolean).join(' · '))+'</p>'+(I.est==='Cancelada'?'<p class="bad" style="margin:6px 0 0;font-size:14px;font-weight:600">Cancelada después de la temporada '+(I.temps||'')+': la historia puede quedar sin cerrar.</p>':'')+(I.gen.length?'<p class="mut" style="margin:2px 0 0;font-size:13px">'+esc(I.gen.join(', '))+'</p>':'')+(v?'<p style="margin:8px 0 0;font-weight:700"><span style="color:var(--amb)">★</span> '+String(v.toFixed(1)).replace('.',',')+'<small class="mut" style="font-weight:400"> / 10</small></p>':'')}
   if(z&&k==='t')h+='<p style="margin:8px 0 0;font-size:14px"><b>'+esc(fSem(z.f))+'</b> · '+(z.e===1?(z.s===1?'Estreno':'Temporada '+z.s):'T'+z.s+'E'+z.e)+'</p>';
   h+='</div></div>';
   h+=w?'<a class="btn ghost" style="width:100%" href="#ver/'+esc(w.id)+'">'+ico('check',18)+'Ya está en tu lista: ver</a>':z?'<button class="btn" style="width:100%;min-height:48px" '+(k==='m'?'data-tadd="'+id+'"':'data-dadd="'+id+'"')+'>'+ico('plus',18)+'Agregar a mi lista</button>':'';
@@ -1273,7 +1292,7 @@ function atras(){
   return false}
 if(NAT&&NAT.APP)try{NAT.APP.addListener('backButton',()=>{if(!atras())NAT.APP.exitApp()})}catch(e){}
 if(obEs()&&!location.hash)location.replace('#bienvenida');
-route();loadCat();setTimeout(evF1,2500);if(NAT&&NAT.APP&&NAT.APP.addListener&&TL())NAT.APP.addListener('appStateChange',st=>{if(st&&st.isActive)regLeer()});if(TL()&&TL().regLeer)regLeer().then(()=>{if((D.teleReg||D.teleSam)&&S.reg){if(S.reg.activo){if(D.teleReg)regIniciar(D.teleReg,true);if(D.teleSam&&!S.reg.samIp)samReg(D.teleSam,true)}else{D.teleReg=null;D.teleSam=null;save()}}});setTimeout(()=>serRefresh(false),1500);setTimeout(progRefresh,4000);alarmaLeer().then(()=>{scheduleNotifs();if(S.route==='paraver'||S.route==='ajustes')render()});
+route();loadCat();setTimeout(estMias,4000);setTimeout(evF1,2500);if(NAT&&NAT.APP&&NAT.APP.addListener&&TL())NAT.APP.addListener('appStateChange',st=>{if(st&&st.isActive)regLeer()});if(TL()&&TL().regLeer)regLeer().then(()=>{if((D.teleReg||D.teleSam)&&S.reg){if(S.reg.activo){if(D.teleReg)regIniciar(D.teleReg,true);if(D.teleSam&&!S.reg.samIp)samReg(D.teleSam,true)}else{D.teleReg=null;D.teleSam=null;save()}}});setTimeout(()=>serRefresh(false),1500);setTimeout(progRefresh,4000);alarmaLeer().then(()=>{scheduleNotifs();if(S.route==='paraver'||S.route==='ajustes')render()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){subVencidas();render();serRefresh(false);progRefresh();alarmaLeer().then(scheduleNotifs)}});
 </script>
 </body>
