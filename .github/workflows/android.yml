@@ -38,6 +38,7 @@ jobs:
           TMDB_KEY: ${{ secrets.TMDB_KEY }}
         run: |
           if [ -n "$TMDB_KEY" ]; then sed -i "s/__TMDB_KEY__/${TMDB_KEY}/" www/index.html; else echo "Sin TMDB_KEY: la fila Mejor puntuadas queda desactivada"; fi
+          sed -i "s/__BUILD__/#${{ github.run_number }}/" www/index.html
 
       - name: Copiar la app web al proyecto Android
         run: npx cap sync android
