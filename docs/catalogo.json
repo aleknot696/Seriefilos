@@ -508,5 +508,37 @@
    "verif": "2026-11",
    "fuente": "Paramount+ tiene la UFC en exclusiva en Latinoamérica desde 2026, sin costo extra."
   }
+ ],
+ "eventos": [
+  {
+   "dep": "f1",
+   "n": "Fórmula 1 · Práctica 1 (Abu Dabi)",
+   "ini": "2026-12-04T09:30:00Z",
+   "fin": "2026-12-04T10:30:00Z"
+  },
+  {
+   "dep": "f1",
+   "n": "Fórmula 1 · Práctica 2 (Abu Dabi)",
+   "ini": "2026-12-04T13:00:00Z",
+   "fin": "2026-12-04T14:00:00Z"
+  },
+  {
+   "dep": "f1",
+   "n": "Fórmula 1 · Práctica 3 (Abu Dabi)",
+   "ini": "2026-12-05T10:30:00Z",
+   "fin": "2026-12-05T11:30:00Z"
+  },
+  {
+   "dep": "f1",
+   "n": "Fórmula 1 · Clasificación (Abu Dabi)",
+   "ini": "2026-12-05T14:00:00Z",
+   "fin": "2026-12-05T15:00:00Z"
+  },
+  {
+   "dep": "f1",
+   "n": "Fórmula 1 · Carrera (Abu Dabi)",
+   "ini": "2026-12-06T13:00:00Z",
+   "fin": "2026-12-06T15:00:00Z"
+  }
  ]
 }

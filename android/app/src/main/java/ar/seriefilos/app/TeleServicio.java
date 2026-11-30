@@ -224,9 +224,16 @@ public class TeleServicio extends Service {
         if (!p.getString("act_app", "").isEmpty()) {
             long rd = p.getLong("rep_desde", 0);
             if (play && rd == 0) e.putLong("rep_desde", now);
-            else if (!play && rd > 0) e.putLong("act_rep", p.getLong("act_rep", 0) + now - rd).putLong("rep_desde", 0);
+            else if (!play && rd > 0) {
+                e.putLong("act_rep", p.getLong("act_rep", 0) + now - rd).putLong("rep_desde", 0);
+                if (now - rd >= 60000) e.putString("act_tramos", tramo(p.getString("act_tramos", "[]"), rd, now));
+            }
         }
         e.apply();
+    }
+
+    private static String tramo(String js, long a, long b) {
+        try { JSONArray t = new JSONArray(js); t.put(new JSONArray().put(a).put(b)); return t.toString(); } catch (Exception x) { return js; }
     }
 
     private synchronized void registrar(String app) {
@@ -235,7 +242,7 @@ public class TeleServicio extends Service {
         String act = p.getString("act_app", "");
         if (app.equals(act)) { p.edit().putLong("act_visto", now).apply(); return; }
         cerrarSesion(now);
-        p.edit().putString("act_app", app).putLong("act_desde", now).putLong("act_visto", now).putLong("act_rep", 0).putLong("rep_desde", reproduce ? now : 0).apply();
+        p.edit().putString("act_app", app).putLong("act_desde", now).putLong("act_visto", now).putLong("act_rep", 0).putLong("rep_desde", reproduce ? now : 0).putString("act_tramos", "[]").apply();
     }
 
     private synchronized void cerrarSesion(long hasta) {
@@ -244,12 +251,14 @@ public class TeleServicio extends Service {
         if (act.isEmpty()) return;
         long desde = p.getLong("act_desde", hasta), rd = p.getLong("rep_desde", 0);
         long repro = p.getLong("act_rep", 0) + (rd > 0 && hasta > rd ? hasta - rd : 0);
-        SharedPreferences.Editor e = p.edit().remove("act_app").remove("act_desde").remove("act_visto").remove("act_rep").remove("rep_desde");
+        String tr = p.getString("act_tramos", "[]");
+        if (rd > 0 && hasta - rd >= 60000) tr = tramo(tr, rd, hasta);
+        SharedPreferences.Editor e = p.edit().remove("act_app").remove("act_desde").remove("act_visto").remove("act_rep").remove("rep_desde").remove("act_tramos");
         if (hasta - desde >= 60000) {
             try {
                 JSONArray a = new JSONArray(p.getString("sesiones", "[]"));
                 JSONObject ses = new JSONObject().put("app", act).put("desde", desde).put("hasta", hasta);
-                if (p.getBoolean("md_ok", false)) ses.put("rep", repro);
+                if (p.getBoolean("md_ok", false)) { ses.put("rep", repro); ses.put("tramos", new JSONArray(tr)); }
                 a.put(ses);
                 JSONArray b = new JSONArray();
                 for (int i = Math.max(0, a.length() - 400); i < a.length(); i++) b.put(a.get(i));
