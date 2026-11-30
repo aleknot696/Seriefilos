@@ -13,6 +13,9 @@
      "n": "Mensual",
      "m": 6.99
     }
+   },
+   "baja": {
+    "nota": "Si la cancelás durante una prueba gratis, Apple puede cortarla en el momento."
    }
   },
   "crunchyroll": {
@@ -91,6 +94,9 @@
      "n": "Premium",
      "m": 30599
     }
+   },
+   "baja": {
+    "nota": "Netflix tiene “Pausar por 1 mes” en Cuenta → Cancelar membresía: seguís viendo hasta la fecha de cobro y no te cobra el mes siguiente. Para rotar es más cómodo que cancelar."
    }
   },
   "paramount": {
@@ -115,6 +121,9 @@
      "n": "Plan único",
      "m": 7994
     }
+   },
+   "baja": {
+    "nota": "Al cancelar Prime elegí terminar al final del período. Si tocás “Finalizar mis beneficios”, se corta en el momento."
    }
   }
  },
