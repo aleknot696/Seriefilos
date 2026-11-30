@@ -132,7 +132,7 @@ body.enob nav.tabs{display:none}body.enob main{padding-bottom:24px}
  <a href="#inicio" data-r="inicio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Inicio</a>
  <a href="#plataformas" data-r="plataformas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Plataformas</a>
  <a href="#paraver" data-r="paraver"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4h14v17l-7-4-7 4z"/></svg>Para ver</a>
- <a href="#series" data-r="series"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>En espera</a>
+ <a href="#descubrir" data-r="descubrir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>Descubrir</a>
  <a href="#promos" data-r="promos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>Promos</a>
 </nav>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -395,8 +395,8 @@ function progUpd(x,eps){const a=aired(eps),v=new Set(x.vistos||[]),w=a.filter(e=
   x.prog={v:w.length,t:a.length,s:(nx||w[w.length-1]||a[0]||{s:1}).s,fut:eps.length-a.length}}
 function progTxt(x){const p=x.prog;if(p&&p.t)return p.v>=p.t?'Al día · '+pl(p.t,'episodio'):p.v?'T'+p.s+' · '+p.v+' de '+p.t:'Sin empezar · '+pl(p.t,'episodio');if(x.tipo&&x.tipo!=='Serie')return x.tipo;return x.tvm?'Sin empezar':'Sin capítulos cargados'}
 const progBar=x=>x.prog&&x.prog.t?'<div class="bar"><i style="width:'+Math.round(100*Math.min(1,x.prog.v/x.prog.t))+'%"></i></div>':'';
-function wSeg(t){return '<nav class="seg" aria-label="Para ver"><a href="#paraver"'+(t==='lista'?' aria-current="page"':'')+'>Mi lista</a><a href="#plan"'+(t==='plan'?' aria-current="page"':'')+'>Plan</a><a href="#descubrir"'+(t==='desc'?' aria-current="page"':'')+'>Descubrir</a></nav>'}
-function vParaver(){$('#hero').innerHTML='';if(S.det)return vDet();if(S.info)return vInfo();if(S.ptab==='desc')return wSeg('desc')+vDesc();if(S.ptab==='plan')return vPlan();
+function wSeg(t){return '<nav class="seg" aria-label="Para ver"><a href="#paraver"'+(t==='lista'?' aria-current="page"':'')+'>Mi lista</a><a href="#plan"'+(t==='plan'?' aria-current="page"':'')+'>Plan</a><a href="#series"'+(t==='espera'?' aria-current="page"':'')+'>En espera</a></nav>'}
+function vParaver(){$('#hero').innerHTML='';if(S.det)return vDet();if(S.info)return vInfo();if(S.ptab==='espera')return wSeg('espera')+vSeries();if(S.ptab==='plan')return vPlan();
   const w=D.watch,pd=w.filter(x=>!x.visto),cs=catS(),sg=sugerencia(),sin=D.subs.filter(x=>x.rot&&subPaga(x)&&!pend(x.svc).length);
   let h=wSeg('lista')+'<form data-wa class="addrow"><label class="srch">'+ico('search',18)+'<input data-wq value="'+esc(S.wq)+'" placeholder="Agregar un título…" aria-label="Agregar un título" enterkeyhint="search"></label><button class="btn" type="submit">Agregar</button></form>';
   if(S.wsel){const s=S.wsel,svs=Object.keys(cs).sort((a,b)=>cs[a].n.localeCompare(cs[b].n));
@@ -464,8 +464,8 @@ async function descLoad(){if(S.dbusy||(DESC&&DESC.d===today()&&DESC.n>=14))retur
       try{(await get(u)).forEach(ep=>{const sh=ep.show||(ep._embedded&&ep._embedded.show);if(!sh||ep.season==null||ep.number==null)return;const svc=svcSch((sh.webChannel&&sh.webChannel.name)||(sh.network&&sh.network.name));if(!svc||NODESC.test(sh.type||''))return;
         const k=sh.id+'-'+ep.season+'-'+ep.number;if(seen.has(k))return;seen.add(k);DESC.it.push({sid:sh.id,n:sh.name,img:sh.image&&sh.image.medium||'',svc,f:ep.airdate||f,s:+ep.season,e:+ep.number,w:+sh.weight||0})})}catch(x){err++}
       await new Promise(q=>setTimeout(q,450))}
-    if(err>=3&&!DESC.it.length)break;DESC.n=i+1;try{localStorage.setItem(KDESC,JSON.stringify(DESC))}catch(x){}if(S.route==='paraver'&&S.ptab==='desc'&&!S.det)render()}
-  S.dbusy=false;if(DESC.n<14)S.derr=true;if(S.route==='paraver'&&S.ptab==='desc')render()}
+    if(err>=3&&!DESC.it.length)break;DESC.n=i+1;try{localStorage.setItem(KDESC,JSON.stringify(DESC))}catch(x){}if(S.route==='descubrir'&&!S.det)render()}
+  S.dbusy=false;if(DESC.n<14)S.derr=true;if(S.route==='descubrir')render()}
 function vDesc(){if(!DESC||DESC.d!==today()||DESC.n<14){if(!S.dbusy&&!S.derr)setTimeout(descLoad,0)}
   const mias=new Set(D.subs.filter(x=>x.svc).map(x=>x.svc));if(S.df==null)S.df=mias.size?'mias':'todas';const solo=S.df==='mias'&&mias.size;
   const enL=new Set(D.watch.filter(w=>w.tvm).map(w=>w.tvm)),it=((DESC&&DESC.d===today())?DESC.it:[]).filter(z=>!solo||mias.has(z.svc)),hoy=today(),f7=addD(hoy,0,6);
@@ -494,7 +494,7 @@ function estPedir(ids){if(!TMDB_OK)return;ids.forEach(id=>{if(id&&!estDe(id)&&!e
 async function estCorrer(){estRun=true;let n=0;
   while(estQ.length){const lote=estQ.splice(0,4);await Promise.all(lote.map(async id=>{try{const r=await fetchT(TMDB+'/tv/'+id+'?api_key='+TMDB_KEY,8000);if(r.ok){const x=await r.json(),c=ESTC[id]&&ESTC[id].s==='Canceled';ESTC[id]={s:x.status||'',t:+x.number_of_seasons||0,d:today()};if((x.status==='Canceled')!==c)n++}}catch(e){}}))}
   estRun=false;try{const k=Object.keys(ESTC);if(k.length>1500)k.slice(0,k.length-1500).forEach(z=>delete ESTC[z]);localStorage.setItem(KEST,JSON.stringify(ESTC))}catch(e){}
-  if(n){if(S.route==='paraver'&&S.ptab==='desc'&&!S.det&&!S.info){const y=scrollY;render();scrollTo(0,y)}else render()}}
+  if(n){if(S.route==='descubrir'&&!S.det&&!S.info){const y=scrollY;render();scrollTo(0,y)}else render()}}
 /* series de tu lista y de En espera: busca su id de TMDB (una vez) y pide el estado */
 let estWBusy=false;
 async function estMias(){if(!TMDB_OK||estWBusy)return;estWBusy=true;const L=D.watch.filter(w=>!w.visto).concat(D.series);let cambio=false;
@@ -549,11 +549,11 @@ const topKey=svcs=>svcs.map(k=>TPROV[k]).filter(Boolean).sort((a,b)=>a-b).join('
 const topFind=id=>{for(const M of [TOP.l,CATL,CBUS])for(const k in M){const z=M[k].it.find(q=>q.id===id);if(z)return z}return null};
 /* rankings de TMDB por plataforma (o varias juntas), de a 20; "Ver más" trae la página siguiente (hasta 100) */
 async function topLoad(svcs,more){const key=topKey(svcs);if(!key||S.tbusy)return;if(TOP.d!==today())TOP={d:today(),l:{}};const Lx=TOP.l[key];if(Lx&&!more)return;if(more&&(!Lx||Lx.p>=Lx.tp))return;
-  S.tbusy=true;S.terr=false;if(more&&S.route==='paraver'&&S.ptab==='desc'&&!S.det)render();const pg=more?Lx.p+1:1;
+  S.tbusy=true;S.terr=false;if(more&&S.route==='descubrir'&&!S.det)render();const pg=more?Lx.p+1:1;
   try{const r=await fetchT(TMDB+'/discover/tv?api_key='+TMDB_KEY+'&language=es-AR&watch_region=AR&with_watch_monetization_types=flatrate&with_watch_providers='+encodeURIComponent(key)+'&without_genres=10763|10767&sort_by=vote_average.desc&vote_count.gte=300&page='+pg,10000);if(!r.ok)throw 0;
     const j=await r.json(),nv=(j.results||[]).map(x=>({id:x.id,n:x.name,img:x.poster_path?TIMG+x.poster_path:'',v:+x.vote_average||0,y:(x.first_air_date||'').slice(0,4)})),prev=more?Lx.it:[],ids=new Set(prev.map(z=>z.id));
     TOP.l[key]={it:prev.concat(nv.filter(z=>!ids.has(z.id))),p:pg,tp:Math.min(+j.total_pages||1,5)};try{localStorage.setItem(KTOP,JSON.stringify(TOP))}catch(e){}}
-  catch(e){S.terr=true}S.tbusy=false;if(S.route==='paraver'&&S.ptab==='desc'&&!S.det)render()}
+  catch(e){S.terr=true}S.tbusy=false;if(S.route==='descubrir'&&!S.det)render()}
 async function topAdd(z,mias){toast('Agregando “'+z.n+'”…');let tvm=null,img=z.img,svc='';
   try{const r=await fetchT(TMDB+'/tv/'+z.id+'/external_ids?api_key='+TMDB_KEY);if(r.ok){const e=await r.json();for(const u of[e.tvdb_id&&TVM+'/lookup/shows?thetvdb='+e.tvdb_id,e.imdb_id&&TVM+'/lookup/shows?imdb='+e.imdb_id].filter(Boolean)){try{const q=await fetchT(u);if(q.ok){const sh=await q.json();if(sh&&sh.id){tvm=sh.id;if(sh.image&&sh.image.medium)img=sh.image.medium;break}}}catch(x){}}}}catch(x){}
   try{const r=await fetchT(TMDB+'/tv/'+z.id+'/watch/providers?api_key='+TMDB_KEY);if(r.ok){const a=(((await r.json()).results||{}).AR||{}).flatrate||[],ks=a.map(p=>Object.keys(TPROV).find(k=>TPROV[k]===p.provider_id)).filter(Boolean);svc=ks.find(k=>mias.has(k))||ks[0]||''}}catch(x){}
@@ -1048,14 +1048,14 @@ function vAjustes(){$('#hero').innerHTML='';
    '<div class="card"><h2>Dólar</h2><p class="hint">Para las plataformas que cobran en dólares uso el dólar oficial más '+esc(rec())+'% de impuestos. Hoy: '+fmt(dolar())+'.</p><div class="form"><label>Usar otro valor (0 = automático)<input inputmode="numeric" data-cfg="dolarManual" value="'+esc(D.dolarManual||0)+'"></label></div></div>'+
    '<div class="card"><h2>Tus datos</h2><p class="hint">Todo queda guardado solo en este celular. Hacé una copia si vas a cambiar de teléfono.</p><div class="acts"><button class="btn ghost" data-act="exp">Exportar copia</button><label class="btn ghost" style="flex-direction:row;color:var(--ink);font-size:16px">Importar copia<input type="file" accept="application/json,.json,text/plain,application/octet-stream" data-imp hidden></label><button class="btn ghost" data-act="borrar" style="color:var(--bad)">Borrar todo</button></div></div>'+
    '<div class="card"><h2>Acerca de</h2><p class="hint" style="margin-top:6px">Seriéfilos '+VERSION+(BUILD.startsWith('__')?'':' (prueba '+BUILD+')')+'. Precios y promos de referencia para Argentina, revisados una vez por mes; pueden variar. Datos de series de TVmaze (CC BY-SA). “Mejor puntuadas”: datos y carátulas de TMDB; esta app usa la API de TMDB pero no está avalada ni certificada por TMDB. Disponibilidad en plataformas: JustWatch. Búsquedas en JustWatch. Seriéfilos no está afiliada a ninguna plataforma.</p><a class="btn ghost" href="https://aleknot696.github.io/Seriefilos/privacidad.html" target="_blank" rel="noopener">Política de privacidad</a></div>'}
-const VIEWS={ob:vOb,inicio:vInicio,plataformas:vPlataformas,paraver:vParaver,series:vSeries,promos:vPromos,ajustes:vAjustes};
+const VIEWS={ob:vOb,inicio:vInicio,plataformas:vPlataformas,paraver:vParaver,descubrir:()=>{$('#hero').innerHTML='';return S.info?vInfo():vDesc()},promos:vPromos,ajustes:vAjustes};
 function render(){
   $('#view').innerHTML=VIEWS[S.route]();
   document.querySelectorAll('nav.tabs a').forEach(x=>{if(x.dataset.r===S.route)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')})}
 function route(){const r=location.hash.slice(1);S.det=null;S.lres=null;S.info=null;document.body.classList.toggle('enob',r==='bienvenida');
   if(r==='bienvenida'){S.route='ob';render();window.scrollTo(0,0);return}
-  if(/^info\/[tm]\d+$/.test(r)){S.route='paraver';S.ptab='desc';S.info={k:r[5],id:+r.slice(6)};render();window.scrollTo(0,0);return}
-  if(r.startsWith('ver/')){S.route='paraver';S.det=decodeURIComponent(r.slice(4));S.dseas=null}else if(r==='descubrir'){S.route='paraver';S.ptab='desc'}else if(r==='plan'){S.route='paraver';S.ptab='plan'}else{S.route=VIEWS[r]?r:'inicio';if(r==='paraver')S.ptab='lista'}
+  if(/^info\/[tm]\d+$/.test(r)){S.route='descubrir';S.info={k:r[5],id:+r.slice(6)};render();window.scrollTo(0,0);return}
+  if(r.startsWith('ver/')){S.route='paraver';S.det=decodeURIComponent(r.slice(4));S.dseas=null}else if(r==='series'){S.route='paraver';S.ptab='espera'}else if(r==='plan'){S.route='paraver';S.ptab='plan'}else{S.route=VIEWS[r]?r:'inicio';if(r==='paraver')S.ptab='lista'}
   render();window.scrollTo(0,0)}
 window.addEventListener('hashchange',route);
 
@@ -1287,7 +1287,7 @@ function atras(){
   if(S.ssel||S.sres||(S.sadd&&D.series.length)){S.ssel=null;S.sres=null;S.sadd=false;render();return true}
   if(S.lres){S.lres=null;render();return true}
   if(HST.length>1){HST.pop();irA(HST[HST.length-1]);return true}
-  const up=S.det?'#paraver':S.info?'#descubrir':(S.route==='paraver'&&(S.ptab==='desc'||S.ptab==='plan'))?'#paraver':S.route!=='inicio'?'#inicio':null;
+  const up=S.det?'#paraver':S.info?'#descubrir':(S.route==='paraver'&&(S.ptab==='espera'||S.ptab==='plan'))?'#paraver':S.route!=='inicio'?'#inicio':null;
   if(up){HST[0]=up;irA(up);return true}
   return false}
 if(NAT&&NAT.APP)try{NAT.APP.addListener('backButton',()=>{if(!atras())NAT.APP.exitApp()})}catch(e){}
