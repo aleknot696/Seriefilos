@@ -659,11 +659,11 @@ async function lgVer(tv,M){let s;
   try{s=await wsAbrir('wss://'+tv.ip+':3001')}catch(e){tvLog('Conexión segura no disponible, pruebo la común…');s=await wsAbrir('ws://'+tv.ip+':3000')}
   const pay=JSON.parse(JSON.stringify(LGREG));if(M.key)pay['client-key']=M.key;
   s.send({type:'register',id:'reg0',payload:pay});if(!M.key)tvLog('Mirá la tele LG: si aparece un cartel pidiendo permiso, aceptalo.');
-  let r=await s.esperar(m=>m.id==='reg0'&&(m.type==='registered'||m.type==='error'),60000);
-  if(r.type==='error'&&/blacklist/i.test(r.error||'')){const u={forcePairing:false,pairingType:'PROMPT',manifest:{manifestVersion:1,appVersion:'1.1',permissions:LGREG.manifest.permissions}};if(M.key)u['client-key']=M.key;
+  let r=await s.esperar(m=>m.id==='reg0'&&(m.type==='registered'||m.type==='error'),60000),usado=pay;
+  if(r.type==='error'&&/blacklist/i.test(r.error||'')){const u=usado={forcePairing:false,pairingType:'PROMPT',manifest:{manifestVersion:1,appVersion:'1.1',permissions:LGREG.manifest.permissions}};if(M.key)u['client-key']=M.key;
     s.send({type:'register',id:'reg1',payload:u});tvLog('Mirá la tele LG: si aparece un cartel pidiendo permiso, aceptalo.');r=await s.esperar(m=>m.id==='reg1'&&(m.type==='registered'||m.type==='error'),60000)}
   if(r.type==='error'){s.cerrar();throw new Error(r.error||'La tele no dio permiso')}
-  M.key=r.payload&&r.payload['client-key'];
+  M.key=r.payload&&r.payload['client-key'];if(M.key){usado['client-key']=M.key;M.reg=JSON.stringify(usado)}
   s.send({type:'request',id:'fg',uri:'ssap://com.webos.applicationManager/getForegroundAppInfo'});
   const f=await s.esperar(m=>m.id==='fg',8000);s.cerrar();const a=(f.payload&&f.payload.appId)||'';
   return a?'Abierta ahora: '+tvApp(a):'La tele respondió, pero no dijo qué app está abierta: '+esc(JSON.stringify(f.payload||f).slice(0,200))}
@@ -681,11 +681,34 @@ async function tvVer(ip){const tv=S.tv.tvs.find(t=>t.ip===ip);if(!tv)return;D.te
   S.tv.busy=ip;S.tv.res[ip]='';render();
   try{S.tv.res[ip]=await(tv.marca==='LG'?lgVer(tv,M):samVer(tv,M));save()}catch(e){S.tv.res[ip]='<span class="bad">'+esc(tvErr(e,tv))+'</span><br><small class="mut">'+esc(String(e&&e.message||e).slice(0,160))+'</small>'}
   S.tv.busy='';render()}
-function vTeles(){if(!TL())return '';const T=S.tv||{tvs:[],log:[],res:{}};
+/* registro de la tele LG (prueba): un servicio del celular anota qué app está en pantalla */
+const hhmm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const tvNoPlat=a=>/^com\.webos\.app\.(home|homeconnect|launcher|livetv|hdmi|inputcommon|discovery|tvhotkey|channelsetting|softwareupdate)|^com\.webos\.app\.|^$/.test(a);
+const tvNom=a=>{const v=svcFromNet(a);return v?svcName(v):tvNoPlat(a)?(/home|launcher/.test(a)?'Inicio de la tele':/livetv/.test(a)?'TV en vivo':/hdmi/.test(a)?'Entrada HDMI':a):a};
+async function regLeer(){if(!TL()||!TL().regLeer)return;try{const r=await TL().regLeer();let L=[];try{L=JSON.parse(r.sesiones||'[]')}catch(e){}S.reg={activo:r.activo,L,app:r.app,desde:r.desde,visto:r.visto,error:r.error};if(S.route==='ajustes')render()}catch(e){}}
+async function regIniciar(ip,auto){const M=(D.teles||{})[ip];if(!M)return;
+  if(!M.reg){if(auto)return;const tv={ip,marca:'LG'};S.tv=S.tv||{tvs:[],log:[],res:{}};S.tv.busy=ip;render();try{S.tv.res[ip]=await lgVer(tv,M);save()}catch(e){S.tv.res[ip]='<span class="bad">'+esc(tvErr(e,tv))+'</span>';S.tv.busy='';render();return}S.tv.busy=''}
+  try{await TL().regIniciar({ip,reg:M.reg});D.teleReg=ip;save();if(!auto)toast('Listo: registro la tele LG')}catch(e){toast('No pude empezar el registro: '+(e.message||e))}
+  setTimeout(regLeer,800)}
+async function regParar(){try{await TL().regParar()}catch(e){}D.teleReg=null;save();setTimeout(regLeer,300)}
+function vRegistro(){const R=S.reg;if(!TL()||!TL().regLeer)return '';const lg=Object.entries(D.teles||{}).filter(([ip,m])=>m.marca==='LG');if(!lg.length)return '';
+  if(!R){setTimeout(regLeer,0);return ''}
+  const ip=D.teleReg||lg[0][0],hoy=new Date();hoy.setHours(0,0,0,0);const desde=hoy.getTime()-864e5*2;
+  const L=R.L.filter(s=>s.hasta>=desde).slice().reverse();
+  let h='<div class="sep" style="margin-top:14px"><p style="margin:0"><b>Registro de la LG</b> <span class="tag">'+(R.activo?'Registrando':'Parado')+'</span></p>'+
+    '<p class="mut" style="margin:4px 0 0;font-size:13px">Mientras está prendido, el celular queda conectado a la tele y anota qué plataforma está abierta y cuánto tiempo. Usá la tele normal y después comparamos con lo que viste. Gasta algo de batería; lo parás cuando quieras.</p>'+
+    (R.error?'<p class="bad" style="margin:6px 0 0;font-size:14px">La tele cortó el registro ('+esc(R.error)+'). Tocá “¿Qué tiene abierto?” para volver a emparejar y empezá de nuevo.</p>':'')+
+    '<div class="acts">'+(R.activo?'<button class="btn ghost sm" data-act="regparar">Parar el registro</button>':'<button class="btn sm" data-regini="'+esc(ip)+'">Empezar a registrar</button>')+'<button class="btn ghost sm" data-act="regleer">Actualizar</button></div>';
+  if(R.app)h+='<p style="margin:8px 0 0;font-size:14px">Ahora: <b>'+esc(tvNom(R.app))+'</b> desde las '+hhmm(R.desde)+' ('+Math.round((R.visto-R.desde)/6e4)+' min)</p>';
+  h+=L.length?'<div style="margin-top:8px;font-size:14px">'+L.map(s=>{const min=Math.round((s.hasta-s.desde)/6e4),pl2=!!svcFromNet(s.app),d=new Date(s.desde),dia=d.getTime()>=hoy.getTime()?'Hoy':d.getTime()>=hoy.getTime()-864e5?'Ayer':fDM(ymd(d));
+    return '<div class="row" style="padding:6px 0"><span'+(pl2?'':' class="mut"')+'>'+dia+' '+hhmm(s.desde)+'–'+hhmm(s.hasta)+' · '+(pl2?'<b>':'')+esc(tvNom(s.app))+(pl2?'</b>':'')+'</span><span class="mut">'+min+' min</span></div>'}).join('')+'</div>':(R.activo?'<p class="mut" style="margin:8px 0 0;font-size:14px">Todavía no hay nada anotado: se anota cada app que quede abierta más de un minuto.</p>':'');
+  return h+'</div>'}
+
+function vTeles(){if(!TL())return '';const T=S.tv=S.tv||{tvs:[],log:[],res:{}};Object.entries(D.teles||{}).forEach(([ip,m])=>{if(!T.tvs.some(t=>t.ip===ip))T.tvs.push({ip,marca:m.marca,nombre:m.marca==='LG'?'LG webOS':'Samsung'})});
   return '<div class="card"><h2>Teles (prueba)</h2><p class="hint">Probemos si tus teles Samsung y LG le dicen a la app qué está abierto. Prendé la tele, abrí una plataforma (por ejemplo Apple TV) y, con el celular en el mismo Wi-Fi, tocá Buscar.</p>'+
     '<div class="acts"><button class="btn" data-act="tvbuscar"'+(T.busy?' disabled':'')+'>'+(T.busy==='buscar'?'Buscando…':'Buscar teles')+'</button></div>'+
     T.tvs.map(t=>'<div class="sep"><p style="margin:0"><b>'+esc(t.nombre)+'</b> <small class="mut">· '+esc(t.ip)+'</small></p><div class="acts"><button class="btn ghost sm" data-tvver="'+esc(t.ip)+'"'+(T.busy?' disabled':'')+'>'+(T.busy===t.ip?'Consultando…':'¿Qué tiene abierto?')+'</button></div>'+(T.res[t.ip]?'<p style="margin:6px 0 0;font-size:14px">'+T.res[t.ip]+'</p>':'')+'</div>').join('')+
-    (T.log.length?'<p class="mut" style="margin:10px 0 0;font-size:13px">'+T.log.map(esc).join('<br>')+'</p>':'')+'</div>'}
+    (T.log.length?'<p class="mut" style="margin:10px 0 0;font-size:13px">'+T.log.map(esc).join('<br>')+'</p>':'')+vRegistro()+'</div>'}
 /* ===== Plan de rotación: una plataforma por vez, un mes cada una ===== */
 const RITMOS=[[1,'1 episodio por día'],[2,'2 por día'],[3/7,'3 por semana'],[4/7,'Solo fines de semana','unos 4 por semana']];
 const PL=()=>{if(!D.plan)D.plan={cfg:false,sim:2,ritmo:1,resp:'08:30',aviso:true,log:{},dos:{}};D.plan.log=D.plan.log||{};D.plan.dos=D.plan.dos||{};return D.plan};
@@ -851,6 +874,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(d.depsi!=null||d.depno!=null){const k=d.depsi||d.depno;D.depAns=D.depAns||{};D.depAns[k]=1;D.depNo=D.depNo||{};if(d.depno)D.depNo[k]=1;else delete D.depNo[k];save();render();scheduleNotifs();toast(d.depno?'Listo: este año no la contamos':'Listo: la sumo al plan');return}
   if(d.obdep!=null){const L=D.dep=D.dep||[];if(L.includes(d.obdep))D.dep=L.filter(z=>z!==d.obdep);else{L.push(d.obdep);S.depq='';if(S.route!=='ob')depAgregarSub()}save();render();return}
   if(d.tvver!=null){tvVer(d.tvver);return}
+  if(d.regini!=null){regIniciar(d.regini);return}
   if(d.depop!=null){const [id,k]=d.depop.split('|');D.depOp=D.depOp||{};D.depOp[id]=k;if(S.route!=='ob')depAgregarSub();save();render();return}
   if(d.wf!=null){S.wf=d.wf==='*'?null:d.wf;render();return}
   if(d.psim!=null){PL().sim=+d.psim;const A=D.watch.filter(w=>w.ahora&&!w.visto);A.slice(+d.psim).forEach(w=>delete w.ahora);save();render();return}
@@ -909,6 +933,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     case 'obavisos':await askNotifs();obFin();break;
     case 'obfin':obFin();break;
     case 'tvbuscar':tvBuscar();break;
+    case 'regparar':regParar();break;
+    case 'regleer':regLeer();break;
     case 'obrehacer':obNuevo();location.hash='bienvenida';break;
     case 'pcfgok':{const P=PL();P.cfg=true;P.desde=today();save();render();toast('Listo: este es tu plan');scheduleNotifs();break}
     case 'pritmovisto':{const rv=ritmoVisto();if(rv){PL().ritmo=Math.round(rv*100)/100;save();render();toast('Tu ritmo ahora es '+fmtR(rv))}break}
@@ -1012,7 +1038,7 @@ function atras(){
   return false}
 if(NAT&&NAT.APP)try{NAT.APP.addListener('backButton',()=>{if(!atras())NAT.APP.exitApp()})}catch(e){}
 if(obEs()&&!location.hash)location.replace('#bienvenida');
-route();loadCat();setTimeout(()=>serRefresh(false),1500);setTimeout(progRefresh,4000);alarmaLeer().then(()=>{scheduleNotifs();if(S.route==='paraver'||S.route==='ajustes')render()});
+route();loadCat();if(TL()&&TL().regLeer)regLeer().then(()=>{if(D.teleReg&&S.reg){if(S.reg.activo)regIniciar(D.teleReg,true);else{D.teleReg=null;save()}}});setTimeout(()=>serRefresh(false),1500);setTimeout(progRefresh,4000);alarmaLeer().then(()=>{scheduleNotifs();if(S.route==='paraver'||S.route==='ajustes')render()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){subVencidas();render();serRefresh(false);progRefresh();alarmaLeer().then(scheduleNotifs)}});
 </script>
 </body>

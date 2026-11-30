@@ -1,0 +1,231 @@
+package ar.seriefilos.app;
+
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.ServiceInfo;
+import android.net.wifi.WifiManager;
+import android.os.Build;
+import android.os.IBinder;
+import android.os.PowerManager;
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.ServiceCompat;
+import java.security.SecureRandom;
+import java.security.cert.X509Certificate;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.TrustManager;
+import javax.net.ssl.X509TrustManager;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
+import okhttp3.WebSocket;
+import okhttp3.WebSocketListener;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/**
+ * Prueba: mientras está activo, queda conectado a la tele LG y anota qué app está
+ * en pantalla y durante cuánto tiempo. Guarda las sesiones en SharedPreferences "tele".
+ */
+public class TeleServicio extends Service {
+    static final String PREF = "tele";
+    static final String PARAR = "ar.seriefilos.app.TELE_PARAR";
+    private static final String CANAL = "tele";
+    private volatile boolean vivo;
+    private Thread hilo;
+    private OkHttpClient cli;
+    private volatile WebSocket ws;
+    private PowerManager.WakeLock wl;
+    private WifiManager.WifiLock wfl;
+
+    static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREF, Context.MODE_PRIVATE); }
+
+    @Override public IBinder onBind(Intent i) { return null; }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && PARAR.equals(intent.getAction())) {
+            prefs(this).edit().putBoolean("activo", false).apply();
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        notificar();
+        prefs(this).edit().putBoolean("activo", true).remove("error").apply();
+        if (hilo == null) {
+            vivo = true;
+            try {
+                PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "seriefilos:tele");
+                wl.acquire();
+                WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+                wfl = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "seriefilos:tele");
+                wfl.acquire();
+            } catch (Exception e) { /* sigue sin locks */ }
+            hilo = new Thread(this::bucle, "tele");
+            hilo.start();
+        }
+        return START_STICKY;
+    }
+
+    private void notificar() {
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (Build.VERSION.SDK_INT >= 26 && nm != null) {
+            NotificationChannel ch = new NotificationChannel(CANAL, "Registro de la tele", NotificationManager.IMPORTANCE_LOW);
+            nm.createNotificationChannel(ch);
+        }
+        int fl = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
+        PendingIntent abrir = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), fl);
+        PendingIntent parar = PendingIntent.getService(this, 1, new Intent(this, TeleServicio.class).setAction(PARAR), fl);
+        android.app.Notification n = new NotificationCompat.Builder(this, CANAL)
+            .setSmallIcon(R.drawable.ic_stat_seriefilos)
+            .setContentTitle("Seriéfilos registra la tele LG")
+            .setContentText("Anoto qué plataforma está abierta y cuánto tiempo")
+            .setOngoing(true)
+            .setContentIntent(abrir)
+            .addAction(0, "Parar", parar)
+            .build();
+        ServiceCompat.startForeground(this, 7, n, Build.VERSION.SDK_INT >= 29 ? ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE : 0);
+    }
+
+    @Override
+    public void onDestroy() {
+        vivo = false;
+        WebSocket w = ws;
+        if (w != null) w.cancel();
+        if (hilo != null) hilo.interrupt();
+        cerrarSesion(System.currentTimeMillis());
+        try { if (wl != null && wl.isHeld()) wl.release(); } catch (Exception e) { }
+        try { if (wfl != null && wfl.isHeld()) wfl.release(); } catch (Exception e) { }
+        super.onDestroy();
+    }
+
+    private void bucle() {
+        while (vivo) {
+            boolean conecto = false;
+            try { conecto = sesionTv(); } catch (InterruptedException e) { return; } catch (Exception e) { /* reintenta */ }
+            SharedPreferences p = prefs(this);
+            cerrarSesion(p.getLong("act_visto", System.currentTimeMillis()));
+            try { Thread.sleep(conecto ? 5000 : 60000); } catch (InterruptedException e) { return; }
+        }
+    }
+
+    private OkHttpClient cliente() throws Exception {
+        if (cli != null) return cli;
+        X509TrustManager tm = new X509TrustManager() {
+            public void checkClientTrusted(X509Certificate[] c, String a) {}
+            public void checkServerTrusted(X509Certificate[] c, String a) {}
+            public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
+        };
+        SSLContext ssl = SSLContext.getInstance("TLS");
+        ssl.init(null, new TrustManager[] { tm }, new SecureRandom());
+        cli = new OkHttpClient.Builder()
+            .sslSocketFactory(ssl.getSocketFactory(), tm)
+            .hostnameVerifier((h, s) -> h.startsWith("192.168.") || h.startsWith("10.") || h.startsWith("172."))
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(0, TimeUnit.SECONDS)
+            .build();
+        return cli;
+    }
+
+    private WebSocket abrir(String url, BlockingQueue<String> q) throws Exception {
+        return cliente().newWebSocket(new Request.Builder().url(url).build(), new WebSocketListener() {
+            @Override public void onOpen(WebSocket w, Response r) { q.offer("@abierto"); }
+            @Override public void onMessage(WebSocket w, String t) { q.offer(t); }
+            @Override public void onClosed(WebSocket w, int c, String m) { q.offer("@cerrado"); }
+            @Override public void onFailure(WebSocket w, Throwable t, Response r) { q.offer("@cerrado"); }
+        });
+    }
+
+    /** Devuelve true si llegó a conectarse con la tele. */
+    private boolean sesionTv() throws Exception {
+        SharedPreferences p = prefs(this);
+        String ip = p.getString("ip", ""), reg = p.getString("reg", "");
+        if (ip.isEmpty() || reg.isEmpty()) { vivo = false; stopSelf(); return false; }
+        BlockingQueue<String> q = new LinkedBlockingQueue<>();
+        WebSocket w = abrir("wss://" + ip + ":3001", q);
+        String m = q.poll(6, TimeUnit.SECONDS);
+        if (!"@abierto".equals(m)) {
+            w.cancel();
+            q = new LinkedBlockingQueue<>();
+            w = abrir("ws://" + ip + ":3000", q);
+            m = q.poll(6, TimeUnit.SECONDS);
+            if (!"@abierto".equals(m)) { w.cancel(); return false; }
+        }
+        ws = w;
+        try {
+            w.send(new JSONObject().put("type", "register").put("id", "r").put("payload", new JSONObject(reg)).toString());
+            long fin = System.currentTimeMillis() + 20000;
+            boolean ok = false;
+            while (System.currentTimeMillis() < fin && !ok) {
+                m = q.poll(2, TimeUnit.SECONDS);
+                if (m == null) continue;
+                if (m.startsWith("@")) return true;
+                JSONObject j = new JSONObject(m);
+                if ("r".equals(j.optString("id"))) {
+                    if ("registered".equals(j.optString("type"))) ok = true;
+                    else if ("error".equals(j.optString("type"))) {
+                        p.edit().putString("error", j.optString("error")).apply();
+                        vivo = false;
+                        stopSelf();
+                        return true;
+                    }
+                }
+            }
+            if (!ok) return true;
+            String uri = "ssap://com.webos.applicationManager/getForegroundAppInfo";
+            w.send(new JSONObject().put("type", "subscribe").put("id", "fg").put("uri", uri).toString());
+            int sinResp = 0, n = 0;
+            while (vivo) {
+                m = q.poll(60, TimeUnit.SECONDS);
+                if (m == null) {
+                    if (++sinResp >= 2) return true;
+                    w.send(new JSONObject().put("type", "request").put("id", "hb" + (++n)).put("uri", uri).toString());
+                    continue;
+                }
+                if (m.startsWith("@")) return true;
+                sinResp = 0;
+                JSONObject j = new JSONObject(m);
+                JSONObject pl = j.optJSONObject("payload");
+                if (pl != null && pl.has("appId")) registrar(pl.optString("appId"));
+            }
+            return true;
+        } finally {
+            w.cancel();
+            ws = null;
+        }
+    }
+
+    private synchronized void registrar(String app) {
+        SharedPreferences p = prefs(this);
+        long now = System.currentTimeMillis();
+        String act = p.getString("act_app", "");
+        if (app.equals(act)) { p.edit().putLong("act_visto", now).apply(); return; }
+        cerrarSesion(now);
+        p.edit().putString("act_app", app).putLong("act_desde", now).putLong("act_visto", now).apply();
+    }
+
+    private synchronized void cerrarSesion(long hasta) {
+        SharedPreferences p = prefs(this);
+        String act = p.getString("act_app", "");
+        if (act.isEmpty()) return;
+        long desde = p.getLong("act_desde", hasta);
+        SharedPreferences.Editor e = p.edit().remove("act_app").remove("act_desde").remove("act_visto");
+        if (hasta - desde >= 60000) {
+            try {
+                JSONArray a = new JSONArray(p.getString("sesiones", "[]"));
+                a.put(new JSONObject().put("app", act).put("desde", desde).put("hasta", hasta));
+                JSONArray b = new JSONArray();
+                for (int i = Math.max(0, a.length() - 400); i < a.length(); i++) b.put(a.get(i));
+                e.putString("sesiones", b.toString());
+            } catch (Exception x) { }
+        }
+        e.apply();
+    }
+}

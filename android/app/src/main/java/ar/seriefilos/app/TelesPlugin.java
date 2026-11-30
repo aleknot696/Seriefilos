@@ -186,4 +186,42 @@ public class TelesPlugin extends Plugin {
         if (ws != null) ws.close(1000, "fin");
         call.resolve();
     }
+
+    @PluginMethod
+    public void regIniciar(PluginCall call) {
+        TeleServicio.prefs(getContext()).edit().putString("ip", call.getString("ip", "")).putString("reg", call.getString("reg", "")).apply();
+        android.content.Intent i = new android.content.Intent(getContext(), TeleServicio.class);
+        try {
+            androidx.core.content.ContextCompat.startForegroundService(getContext(), i);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject(String.valueOf(e));
+        }
+    }
+
+    @PluginMethod
+    public void regParar(PluginCall call) {
+        TeleServicio.prefs(getContext()).edit().putBoolean("activo", false).apply();
+        getContext().stopService(new android.content.Intent(getContext(), TeleServicio.class));
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void regLeer(PluginCall call) {
+        android.content.SharedPreferences p = TeleServicio.prefs(getContext());
+        JSObject r = new JSObject();
+        r.put("activo", p.getBoolean("activo", false));
+        r.put("sesiones", p.getString("sesiones", "[]"));
+        r.put("app", p.getString("act_app", ""));
+        r.put("desde", p.getLong("act_desde", 0));
+        r.put("visto", p.getLong("act_visto", 0));
+        r.put("error", p.getString("error", ""));
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void regBorrar(PluginCall call) {
+        TeleServicio.prefs(getContext()).edit().remove("sesiones").apply();
+        call.resolve();
+    }
 }
