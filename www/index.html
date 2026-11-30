@@ -665,8 +665,13 @@ async function lgVer(tv,M){let s;
   if(r.type==='error'){s.cerrar();throw new Error(r.error||'La tele no dio permiso')}
   M.key=r.payload&&r.payload['client-key'];if(M.key){usado['client-key']=M.key;M.reg=JSON.stringify(usado)}
   s.send({type:'request',id:'fg',uri:'ssap://com.webos.applicationManager/getForegroundAppInfo'});
-  const f=await s.esperar(m=>m.id==='fg',8000);s.cerrar();const a=(f.payload&&f.payload.appId)||'';
-  return a?'Abierta ahora: '+tvApp(a):'La tele respondió, pero no dijo qué app está abierta: '+esc(JSON.stringify(f.payload||f).slice(0,200))}
+  const f=await s.esperar(m=>m.id==='fg',8000);const a=(f.payload&&f.payload.appId)||'';
+  s.send({type:'request',id:'md',uri:'ssap://com.webos.media/getForegroundAppInfo'});let md='';
+  try{const r2=await s.esperar(m=>m.id==='md',6000),L=r2.payload&&r2.payload.foregroundAppInfo;
+    md=r2.type==='error'||!L?'<br>Reproducción: <span class="mut">la tele no lo informa'+(r2.error?' ('+esc(r2.error)+')':'')+'</span>':!L.length?'<br>Reproducción: <b>no hay ningún video cargado</b>':'<br>Reproducción: '+L.map(x=>'<b>'+esc(({playing:'reproduciendo',paused:'en pausa',loaded:'cargado, sin reproducir',unloaded:'cerrado'})[x.playState]||x.playState||'sin estado')+'</b> <small class="mut">('+esc(x.appId||'')+')</small>').join(', ')}
+  catch(e){md='<br>Reproducción: <span class="mut">la tele no respondió</span>'}
+  s.cerrar();
+  return a?'Abierta ahora: '+tvApp(a)+md:'La tele respondió, pero no dijo qué app está abierta: '+esc(JSON.stringify(f.payload||f).slice(0,200))}
 async function samVer(tv,M){const s=await wsAbrir('wss://'+tv.ip+':8002/api/v2/channels/samsung.remote.control?name='+btoa('Seriefilos')+(M.token?'&token='+M.token:''));
   if(!M.token)tvLog('Mirá la tele Samsung: si aparece un cartel pidiendo permiso, tocá Permitir.');
   const c=await s.esperar(m=>/^ms\.channel\.(connect|unauthorized|timeOut)$/.test(m.event),60000);
@@ -685,7 +690,7 @@ async function tvVer(ip){const tv=S.tv.tvs.find(t=>t.ip===ip);if(!tv)return;D.te
 const hhmm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 const tvNoPlat=a=>/^com\.webos\.app\.(home|homeconnect|launcher|livetv|hdmi|inputcommon|discovery|tvhotkey|channelsetting|softwareupdate)|^com\.webos\.app\.|^$/.test(a);
 const tvNom=a=>{const v=svcFromNet(a);return v?svcName(v):tvNoPlat(a)?(/home|launcher/.test(a)?'Inicio de la tele':/livetv/.test(a)?'TV en vivo':/hdmi/.test(a)?'Entrada HDMI':a):a};
-async function regLeer(){if(!TL()||!TL().regLeer)return;try{const r=await TL().regLeer();let L=[];try{L=JSON.parse(r.sesiones||'[]')}catch(e){}S.reg={activo:r.activo,L,app:r.app,desde:r.desde,visto:r.visto,error:r.error};if(S.route==='ajustes')render()}catch(e){}}
+async function regLeer(){if(!TL()||!TL().regLeer)return;try{const r=await TL().regLeer();let L=[];try{L=JSON.parse(r.sesiones||'[]')}catch(e){}S.reg={activo:r.activo,L,app:r.app,desde:r.desde,visto:r.visto,error:r.error,rep:+r.rep||0,repDesde:+r.repDesde||0,md:r.md||'',mdOk:!!r.mdOk};if(S.route==='ajustes')render()}catch(e){}}
 async function regIniciar(ip,auto){const M=(D.teles||{})[ip];if(!M)return;
   if(!M.reg){if(auto)return;const tv={ip,marca:'LG'};S.tv=S.tv||{tvs:[],log:[],res:{}};S.tv.busy=ip;render();try{S.tv.res[ip]=await lgVer(tv,M);save()}catch(e){S.tv.res[ip]='<span class="bad">'+esc(tvErr(e,tv))+'</span>';S.tv.busy='';render();return}S.tv.busy=''}
   try{await TL().regIniciar({ip,reg:M.reg});D.teleReg=ip;save();if(!auto)toast('Listo: registro la tele LG')}catch(e){toast('No pude empezar el registro: '+(e.message||e))}
@@ -699,9 +704,10 @@ function vRegistro(){const R=S.reg;if(!TL()||!TL().regLeer)return '';const lg=Ob
     '<p class="mut" style="margin:4px 0 0;font-size:13px">Mientras está prendido, el celular queda conectado a la tele y anota qué plataforma está abierta y cuánto tiempo. Usá la tele normal y después comparamos con lo que viste. Gasta algo de batería; lo parás cuando quieras.</p>'+
     (R.error?'<p class="bad" style="margin:6px 0 0;font-size:14px">La tele cortó el registro ('+esc(R.error)+'). Tocá “¿Qué tiene abierto?” para volver a emparejar y empezá de nuevo.</p>':'')+
     '<div class="acts">'+(R.activo?'<button class="btn ghost sm" data-act="regparar">Parar el registro</button>':'<button class="btn sm" data-regini="'+esc(ip)+'">Empezar a registrar</button>')+'<button class="btn ghost sm" data-act="regleer">Actualizar</button></div>';
-  if(R.app)h+='<p style="margin:8px 0 0;font-size:14px">Ahora: <b>'+esc(tvNom(R.app))+'</b> desde las '+hhmm(R.desde)+' ('+Math.round((R.visto-R.desde)/6e4)+' min)</p>';
+  if(R.app){const rp=R.rep+(R.repDesde?Date.now()-R.repDesde:0);h+='<p style="margin:8px 0 0;font-size:14px">Ahora: <b>'+esc(tvNom(R.app))+'</b> desde las '+hhmm(R.desde)+' ('+Math.round((Date.now()-R.desde)/6e4)+' min abierta'+(R.mdOk?', '+Math.round(rp/6e4)+' reproduciendo'+(R.repDesde?' · <b class="ok">reproduciendo ahora</b>':' · en pausa o en el menú'):'')+')</p>'}
+  if(R.activo)h+='<p class="mut" style="margin:6px 0 0;font-size:12px">'+(R.mdOk?'La tele informa si hay un video reproduciéndose.':R.md?'La tele no informa la reproducción: '+esc(R.md.slice(0,120)):'Todavía no sé si la tele informa la reproducción.')+'</p>';
   h+=L.length?'<div style="margin-top:8px;font-size:14px">'+L.map(s=>{const min=Math.round((s.hasta-s.desde)/6e4),pl2=!!svcFromNet(s.app),d=new Date(s.desde),dia=d.getTime()>=hoy.getTime()?'Hoy':d.getTime()>=hoy.getTime()-864e5?'Ayer':fDM(ymd(d));
-    return '<div class="row" style="padding:6px 0"><span'+(pl2?'':' class="mut"')+'>'+dia+' '+hhmm(s.desde)+'–'+hhmm(s.hasta)+' · '+(pl2?'<b>':'')+esc(tvNom(s.app))+(pl2?'</b>':'')+'</span><span class="mut">'+min+' min</span></div>'}).join('')+'</div>':(R.activo?'<p class="mut" style="margin:8px 0 0;font-size:14px">Todavía no hay nada anotado: se anota cada app que quede abierta más de un minuto.</p>':'');
+    return '<div class="row" style="padding:6px 0"><span'+(pl2?'':' class="mut"')+'>'+dia+' '+hhmm(s.desde)+'–'+hhmm(s.hasta)+' · '+(pl2?'<b>':'')+esc(tvNom(s.app))+(pl2?'</b>':'')+'</span><span class="mut">'+min+' min'+(s.rep!=null?' · <b'+(pl2?' class="ok"':'')+'>'+Math.round(s.rep/6e4)+' repr.</b>':'')+'</span></div>'}).join('')+'</div>':(R.activo?'<p class="mut" style="margin:8px 0 0;font-size:14px">Todavía no hay nada anotado: se anota cada app que quede abierta más de un minuto.</p>':'');
   return h+'</div>'}
 
 function vTeles(){if(!TL())return '';const T=S.tv=S.tv||{tvs:[],log:[],res:{}};Object.entries(D.teles||{}).forEach(([ip,m])=>{if(!T.tvs.some(t=>t.ip===ip))T.tvs.push({ip,marca:m.marca,nombre:m.marca==='LG'?'LG webOS':'Samsung'})});

@@ -181,6 +181,7 @@ public class TeleServicio extends Service {
             if (!ok) return true;
             String uri = "ssap://com.webos.applicationManager/getForegroundAppInfo";
             w.send(new JSONObject().put("type", "subscribe").put("id", "fg").put("uri", uri).toString());
+            w.send(new JSONObject().put("type", "subscribe").put("id", "md").put("uri", "ssap://com.webos.media/getForegroundAppInfo").toString());
             int sinResp = 0, n = 0;
             while (vivo) {
                 m = q.poll(60, TimeUnit.SECONDS);
@@ -193,7 +194,9 @@ public class TeleServicio extends Service {
                 sinResp = 0;
                 JSONObject j = new JSONObject(m);
                 JSONObject pl = j.optJSONObject("payload");
-                if (pl != null && pl.has("appId")) registrar(pl.optString("appId"));
+                if (pl == null) continue;
+                if ("md".equals(j.optString("id"))) medios(pl);
+                else if (pl.has("appId")) registrar(pl.optString("appId"));
             }
             return true;
         } finally {
@@ -202,25 +205,52 @@ public class TeleServicio extends Service {
         }
     }
 
+    private volatile boolean reproduce = false;
+
+    /** Estado del reproductor de la tele: si algún video está "playing". */
+    private synchronized void medios(JSONObject pl) {
+        SharedPreferences p = prefs(this);
+        long now = System.currentTimeMillis();
+        JSONArray a = pl.optJSONArray("foregroundAppInfo");
+        boolean play = false;
+        if (a != null) for (int i = 0; i < a.length(); i++) {
+            JSONObject o = a.optJSONObject(i);
+            if (o != null && "playing".equalsIgnoreCase(o.optString("playState"))) play = true;
+        }
+        String raw = pl.toString();
+        SharedPreferences.Editor e = p.edit().putString("md", raw.length() > 300 ? raw.substring(0, 300) : raw);
+        if (a != null) e.putBoolean("md_ok", true);
+        reproduce = play;
+        if (!p.getString("act_app", "").isEmpty()) {
+            long rd = p.getLong("rep_desde", 0);
+            if (play && rd == 0) e.putLong("rep_desde", now);
+            else if (!play && rd > 0) e.putLong("act_rep", p.getLong("act_rep", 0) + now - rd).putLong("rep_desde", 0);
+        }
+        e.apply();
+    }
+
     private synchronized void registrar(String app) {
         SharedPreferences p = prefs(this);
         long now = System.currentTimeMillis();
         String act = p.getString("act_app", "");
         if (app.equals(act)) { p.edit().putLong("act_visto", now).apply(); return; }
         cerrarSesion(now);
-        p.edit().putString("act_app", app).putLong("act_desde", now).putLong("act_visto", now).apply();
+        p.edit().putString("act_app", app).putLong("act_desde", now).putLong("act_visto", now).putLong("act_rep", 0).putLong("rep_desde", reproduce ? now : 0).apply();
     }
 
     private synchronized void cerrarSesion(long hasta) {
         SharedPreferences p = prefs(this);
         String act = p.getString("act_app", "");
         if (act.isEmpty()) return;
-        long desde = p.getLong("act_desde", hasta);
-        SharedPreferences.Editor e = p.edit().remove("act_app").remove("act_desde").remove("act_visto");
+        long desde = p.getLong("act_desde", hasta), rd = p.getLong("rep_desde", 0);
+        long repro = p.getLong("act_rep", 0) + (rd > 0 && hasta > rd ? hasta - rd : 0);
+        SharedPreferences.Editor e = p.edit().remove("act_app").remove("act_desde").remove("act_visto").remove("act_rep").remove("rep_desde");
         if (hasta - desde >= 60000) {
             try {
                 JSONArray a = new JSONArray(p.getString("sesiones", "[]"));
-                a.put(new JSONObject().put("app", act).put("desde", desde).put("hasta", hasta));
+                JSONObject ses = new JSONObject().put("app", act).put("desde", desde).put("hasta", hasta);
+                if (p.getBoolean("md_ok", false)) ses.put("rep", repro);
+                a.put(ses);
                 JSONArray b = new JSONArray();
                 for (int i = Math.max(0, a.length() - 400); i < a.length(); i++) b.put(a.get(i));
                 e.putString("sesiones", b.toString());

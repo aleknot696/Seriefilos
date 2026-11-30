@@ -216,6 +216,10 @@ public class TelesPlugin extends Plugin {
         r.put("desde", p.getLong("act_desde", 0));
         r.put("visto", p.getLong("act_visto", 0));
         r.put("error", p.getString("error", ""));
+        r.put("rep", p.getLong("act_rep", 0));
+        r.put("repDesde", p.getLong("rep_desde", 0));
+        r.put("md", p.getString("md", ""));
+        r.put("mdOk", p.getBoolean("md_ok", false));
         call.resolve(r);
     }
 
