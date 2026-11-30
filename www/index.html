@@ -659,7 +659,9 @@ async function lgVer(tv,M){let s;
   try{s=await wsAbrir('wss://'+tv.ip+':3001')}catch(e){tvLog('Conexión segura no disponible, pruebo la común…');s=await wsAbrir('ws://'+tv.ip+':3000')}
   const pay=JSON.parse(JSON.stringify(LGREG));if(M.key)pay['client-key']=M.key;
   s.send({type:'register',id:'reg0',payload:pay});if(!M.key)tvLog('Mirá la tele LG: si aparece un cartel pidiendo permiso, aceptalo.');
-  const r=await s.esperar(m=>m.id==='reg0'&&(m.type==='registered'||m.type==='error'),60000);
+  let r=await s.esperar(m=>m.id==='reg0'&&(m.type==='registered'||m.type==='error'),60000);
+  if(r.type==='error'&&/blacklist/i.test(r.error||'')){const u={forcePairing:false,pairingType:'PROMPT',manifest:{manifestVersion:1,appVersion:'1.1',permissions:LGREG.manifest.permissions}};if(M.key)u['client-key']=M.key;
+    s.send({type:'register',id:'reg1',payload:u});tvLog('Mirá la tele LG: si aparece un cartel pidiendo permiso, aceptalo.');r=await s.esperar(m=>m.id==='reg1'&&(m.type==='registered'||m.type==='error'),60000)}
   if(r.type==='error'){s.cerrar();throw new Error(r.error||'La tele no dio permiso')}
   M.key=r.payload&&r.payload['client-key'];
   s.send({type:'request',id:'fg',uri:'ssap://com.webos.applicationManager/getForegroundAppInfo'});
