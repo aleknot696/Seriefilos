@@ -275,7 +275,8 @@ function planNotifs(now){const P=PL(),out=[];if(!P.cfg||!P.aviso)return out;cons
   const at=f=>{const d=dObj(f);d.setHours(hm[0],hm[1],0,0);return d};
   const L=ahoraList().L.filter(x=>x.tvm&&restEps(x).n>0);
   for(let i=0;i<7&&L.length;i++){const f=addD(today(),0,i),d=at(f);if(d.getTime()<=now+60000)continue;const x=L[i%L.length],nx=i<2&&x.prog&&x.prog.t?'Ibas por el episodio '+(x.prog.v)+' de '+x.prog.t+'. ':'';
-    out.push({id:hid('am'+f),title:'¿Viste un episodio de '+x.t+'?',body:nx+'Marcalo y sigo ajustando tu plan.',actionTypeId:'ver',extra:{wid:x.id},isExactNotification:false,schedule:{at:d,allowWhileIdle:true}})}
+    if(D.teleReg)out.push({id:hid('am'+f),title:'Mirá lo que anotó la tele anoche',body:'Abrí la app: te muestro los episodios que marqué y te pregunto lo que no quedó claro.',isExactNotification:false,schedule:{at:d,allowWhileIdle:true}});
+    else out.push({id:hid('am'+f),title:'¿Viste un episodio de '+x.t+'?',body:nx+'Marcalo y sigo ajustando tu plan.',actionTypeId:'ver',extra:{wid:x.id},isExactNotification:false,schedule:{at:d,allowWhileIdle:true}})}
   const p=planCalc().pasos,a=p[0],b=p[1];
   if(a&&b&&a.ok){const f=addD(a.finish,0,-3),d=at(f);if(d.getTime()>now+60000)out.push({id:hid('pf'+a.svc+a.finish),title:'Terminás lo de '+svcName(a.svc)+' en 3 días',body:'Después sigue '+svcName(b.svc)+': activala el '+fDM(b.start)+(b.ok?' y dala de baja ese mismo día.':'; esa no la des de baja enseguida, necesitás unos '+pl(b.meses,'mes','meses')+'.'),isExactNotification:false,schedule:{at:d,allowWhileIdle:true}})}
   p.slice(0,3).forEach((q,i)=>{if(i===0&&q.actual||q.ok||q.dos)return;const f=addD(q.start,0,-2),d=at(f);if(d.getTime()>now+60000)out.push({id:hid('pn'+q.svc+q.start),title:'Con un mes de '+svcName(q.svc)+' no te alcanza',body:'Tenés '+pl(q.eps,'episodio')+' pendientes: a tu ritmo necesitás unos '+q.need+' días. Mirá las opciones en el plan.',extra:{hash:'plan'},isExactNotification:false,schedule:{at:d,allowWhileIdle:true}})});
@@ -694,9 +695,9 @@ const tvNom=a=>{const v=svcFromNet(a);return v?svcName(v):tvNoPlat(a)?(/home|lau
 async function regLeer(){if(!TL()||!TL().regLeer)return;try{const r=await TL().regLeer();let L=[];try{L=JSON.parse(r.sesiones||'[]')}catch(e){}S.reg={activo:r.activo,L,app:r.app,desde:r.desde,visto:r.visto,error:r.error,rep:+r.rep||0,repDesde:+r.repDesde||0,md:r.md||'',mdOk:!!r.mdOk};if(S.route==='ajustes')render();await regProcesar();regVentEnviar()}catch(e){}}
 async function regIniciar(ip,auto){const M=(D.teles||{})[ip];if(!M)return;
   if(!M.reg){if(auto)return;const tv={ip,marca:'LG'};S.tv=S.tv||{tvs:[],log:[],res:{}};S.tv.busy=ip;render();try{S.tv.res[ip]=await lgVer(tv,M);save()}catch(e){S.tv.res[ip]='<span class="bad">'+esc(tvErr(e,tv))+'</span>';S.tv.busy='';render();return}S.tv.busy=''}
-  try{await TL().regIniciar({ip,reg:M.reg});D.teleReg=ip;save();if(!auto)toast('Listo: registro la tele LG')}catch(e){toast('No pude empezar el registro: '+(e.message||e))}
+  try{await TL().regIniciar({ip,reg:M.reg});D.teleReg=ip;save();scheduleNotifs();if(!auto)toast('Listo: registro la tele LG')}catch(e){toast('No pude empezar el registro: '+(e.message||e))}
   setTimeout(regLeer,800)}
-async function regParar(){try{await TL().regParar()}catch(e){}D.teleReg=null;save();setTimeout(regLeer,300)}
+async function regParar(){try{await TL().regParar()}catch(e){}D.teleReg=null;save();scheduleNotifs();setTimeout(regLeer,300)}
 function vRegistro(){const R=S.reg;if(!TL()||!TL().regLeer)return '';const lg=Object.entries(D.teles||{}).filter(([ip,m])=>m.marca==='LG');if(!lg.length)return '';
   if(!R){setTimeout(regLeer,0);return ''}
   const ip=D.teleReg||lg[0][0],hoy=new Date();hoy.setHours(0,0,0,0);const desde=hoy.getTime()-864e5*2;
