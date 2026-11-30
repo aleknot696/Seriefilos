@@ -639,7 +639,12 @@ function wsAbrir(url){return new Promise(async(res,rej)=>{const q=[],wait=[];let
   try{id=(await TL().abrir({url})).id}catch(e){return rej(e)}
   WSH[id]=e=>{if(e.tipo==='abierto'){ab=true;res(api)}else if(e.tipo==='error'||e.tipo==='cerrado'){delete WSH[id];const er=new Error(e.data||'Se cortó la conexión');if(!ab)rej(er);wait.splice(0).forEach(w=>w.rj(er))}
     else{let m;try{m=JSON.parse(e.data)}catch(x){return}const w=wait.find(w=>w.f(m));if(w){wait.splice(wait.indexOf(w),1);w.rs(m)}else q.push(m)}}})}
-const tvLog=t=>{S.tv.log.push(t);render()};
+const tvLog=t=>{if(!S.tv.log.includes(t))S.tv.log.push(t);render()};
+function tvErr(e,tv){const m=String(e&&e.message||e);
+  if(/unauthorized/.test(m))return 'La Samsung rechazó la conexión. En la tele: Configuración → General → Administrador de dispositivos externos → Administrador de conexión de dispositivos. En “Lista de dispositivos” borrá Seriefilos si aparece, y en “Notificación de acceso” elegí “Solo la primera vez”. Después probá de nuevo con la tele prendida y mirando la pantalla.';
+  if(/timeOut/.test(m))return 'La tele no contestó el permiso a tiempo. Probá de nuevo y tocá Permitir en la pantalla de la tele.';
+  if(/Timeout|failed to connect|ECONNREFUSED|unreachable|No route/i.test(m))return 'No llegué a la tele.'+(/from \/(?!192\.168|10\.0\.|172\.)/.test(m)?' Tu celular no está en el Wi-Fi de casa (está usando datos móviles): conectalo al Wi-Fi y probá de nuevo.':' Fijate que la tele esté prendida y el celular en el mismo Wi-Fi.')+(tv&&tv.marca==='LG'?' En la LG además tiene que estar activado: Configuración → Red → LG Connect Apps (o “Encender con Wi-Fi/móvil”).':'');
+  return m}
 async function tvBuscar(){S.tv={busy:'buscar',tvs:[],log:[],res:{}};render();
   try{const r=await TL().buscar({ms:4000}),g={};
     (r.tvs||[]).forEach(t=>{const x=g[t.ip]=g[t.ip]||{ip:t.ip,txt:''};x.txt+=' '+t.server+' '+t.st+' '+t.location});
@@ -672,7 +677,7 @@ async function samVer(tv,M){const s=await wsAbrir('wss://'+tv.ip+':8002/api/v2/c
   return out.join('<br>')}
 async function tvVer(ip){const tv=S.tv.tvs.find(t=>t.ip===ip);if(!tv)return;D.teles=D.teles||{};const M=D.teles[ip]=D.teles[ip]||{marca:tv.marca};
   S.tv.busy=ip;S.tv.res[ip]='';render();
-  try{S.tv.res[ip]=await(tv.marca==='LG'?lgVer(tv,M):samVer(tv,M));save()}catch(e){S.tv.res[ip]='<span class="bad">'+esc(e.message||String(e))+'</span>'}
+  try{S.tv.res[ip]=await(tv.marca==='LG'?lgVer(tv,M):samVer(tv,M));save()}catch(e){S.tv.res[ip]='<span class="bad">'+esc(tvErr(e,tv))+'</span><br><small class="mut">'+esc(String(e&&e.message||e).slice(0,160))+'</small>'}
   S.tv.busy='';render()}
 function vTeles(){if(!TL())return '';const T=S.tv||{tvs:[],log:[],res:{}};
   return '<div class="card"><h2>Teles (prueba)</h2><p class="hint">Probemos si tus teles Samsung y LG le dicen a la app qué está abierto. Prendé la tele, abrí una plataforma (por ejemplo Apple TV) y, con el celular en el mismo Wi-Fi, tocá Buscar.</p>'+
