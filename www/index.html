@@ -25,6 +25,7 @@ a{color:inherit}
 .hero{background:var(--ac);color:#fff;padding:4px 18px 24px}
 .hero small{color:var(--mut)}.big{font:800 44px/1.05 var(--disp);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .hero p{margin:6px 0 0;color:var(--mut);font-size:14px}
+.gm{padding:4px 6px 18px}.gmr{display:flex;align-items:center;gap:2px}.gmc{flex:1;min-width:0;text-align:center}.gmm{display:block;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}.gmt{display:inline-block;margin-top:3px;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--mut)}.gmt.on{color:var(--amb)}.gm .big{margin-top:4px}.gmf{width:44px;height:44px;border:0;border-radius:22px;background:transparent;color:var(--mut);display:flex;align-items:center;justify-content:center;flex:none;padding:0}.gmf:disabled{opacity:.25}.gmd{display:flex;justify-content:center;gap:6px;margin-top:12px}.gmd span{width:6px;height:6px;border-radius:3px;background:#3a3a40}.gmd span.on{width:18px;background:var(--amb)}
 main{max-width:760px;margin:0 auto;padding:16px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
 .card>header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
@@ -314,7 +315,7 @@ function sugerencia(){const{by,price,ya,cand,sin}=sugOrden();if(!cand.length&&!y
   if(sin.length)h+='<p style="margin:6px 0 0">'+(sin.length===1?'<a href="#ver/'+esc(sin[0].id)+'"><b>'+esc(sin[0].t)+'</b></a> no tiene plataforma: tocala y elegila.':pl(sin.length,'título')+' no tienen plataforma: entrá a cada uno y elegila.')+'</p>';
   return h}
 function vInicio(){subVencidas();const st=subTot(),pag=D.subs.filter(x=>subPaga(x)).length,rotAh=D.subs.filter(x=>!subPaga(x)).reduce((a,x)=>a+subFin(x),0),proAh=D.subs.filter(x=>subPaga(x)&&promoAct(x,nowK())).reduce((a,x)=>a+subFin(x)-subFinK(x),0);
-  $('#hero').innerHTML='<div class="hero"><small>Este mes tus plataformas te cuestan</small><div class="big">'+fmt(st)+'</div><p>'+pl(pag,'plataforma activa','plataformas activas')+' de '+D.subs.length+(rotAh>500?' · rotando ahorrás '+fmt(rotAh):'')+(proAh>500?' · con promos ahorrás '+fmt(proAh):'')+'</p></div>';
+  gastoGuardar();$('#hero').innerHTML=vGasto();gmSwipe();
   const al=alerts(),sg=sugerencia(),nx=D.series.filter(x=>x.prox&&x.prox.f&&dias(x.prox.f)>=0).sort((a,b)=>a.prox.f<b.prox.f?-1:1).slice(0,4);
   let h='';
   if(D.intro&&!D.subs.length)h+='<div class="card"><h2>Pagá solo lo que ves</h2><p class="hint" style="margin-top:8px">Cargá tus plataformas, armá tu lista de lo que querés ver y sumá las series que esperan temporada nueva. Seriéfilos te dice qué plataforma activar cada mes, cuándo darte de baja sin quedarte a medias y si una promo te conviene.</p><div class="acts"><a class="btn" href="#plataformas">Cargar mis plataformas</a><button class="btn ghost" data-act="introx">Cerrar</button></div></div>';
@@ -834,6 +835,36 @@ function bajaNotifs(now,at){const out=[],ok=d=>d.getTime()>now+6e4,av=+D.aviso||
     add('2',addD(b.f,0,2),'Recordatorio: baja de '+N,'Te cobran de nuevo el '+fDM(b.corte)+'. Si ya la diste de baja, marcalo en la app.')});
   return out}
 function bajaDatosHTML(x,i){return '<div class="form" style="margin-top:8px"><label>La pago por<select data-subvia="'+i+'">'+VIAS.map(v=>'<option value="'+v[0]+'"'+((x.via||'directo')===v[0]?' selected':'')+'>'+esc(v[1])+'</option>').join('')+'</select></label><label>Prueba gratis hasta<input type="date" data-subprueba="'+i+'" value="'+esc(x.prueba||'')+'"></label></div>'}
+/* ===== Gasto por mes: pasado (lo que se registró), este mes y estimado de los próximos ===== */
+const MESN=k=>{const m=MESES[+k.slice(5,7)-1];return m[0].toUpperCase()+m.slice(1)+' '+k.slice(0,4)};
+function gastoGuardar(){const k=nowK(),L=D.subs.filter(x=>subPaga(x,k)),t=Math.round(subTot(k)),n=L.map(x=>subInfo(x).n);D.gastoHist=D.gastoHist||{};const o=D.gastoHist[k];
+  if(!o||o.t!==t||o.n.join()!==n.join()){D.gastoHist[k]={t,n};Object.keys(D.gastoHist).sort().slice(0,-24).forEach(z=>delete D.gastoHist[z]);save()}}
+function gastoFuturo(k){const C={},add=(svc,m,v)=>{if(m===k&&v>0)C[svc]=(C[svc]||0)+v},hoy=today();
+  D.subs.filter(x=>!x.rot&&!x.pausa).forEach(x=>{C[x.svc||subInfo(x).n]=subFinK(x,k)});
+  let pc=null;try{pc=PL().cfg?planCalc():null}catch(e){}
+  (pc?pc.pasos:[]).forEach(p=>{const x=D.subs.find(z=>z.svc===p.svc),val=m=>x?subFinK(x,m):+p.precio||0,n=Math.max(1,+p.meses||1);let F=[];
+    if(p.actual&&x&&x.alta)for(let i=0;i<n;i++)F.push(addD(x.alta,i,0));
+    else if(p.ren)for(let i=0;i<n-1;i++)F.push(addD(p.ren,i,0));
+    else if(p.activa)for(let i=0;i<n-1;i++)F.push(addD(hoy,i+1,0));
+    else for(let i=0;i<n;i++)F.push(addD(p.start,i,0));
+    F.forEach(f=>add(p.svc,f.slice(0,7),val(f.slice(0,7))))});
+  try{depVent().forEach(w=>{if(esFijo(w.svc)||C[w.svc])return;const sv=catS()[w.svc],pp=sv&&sv.planes&&sv.planes[w.plan];if(!pp)return;
+    if(w.desde.slice(0,7)<=k&&k<=w.hasta.slice(0,7))C[w.svc]=toARS(+pp.m||0,sv.mon)})}catch(e){}
+  const n=Object.keys(C);return{t:Math.round(n.reduce((a,s)=>a+C[s],0)),n:n.map(s=>catS()[s]?svcName(s):s)}}
+function gastoMeses(){const k=nowK(),H=D.gastoHist||{},L=[];
+  [-2,-1].forEach(d=>{const m=addM(k,d);if(H[m])L.push({k:m,tipo:'pasado',t:H[m].t,n:H[m].n})});
+  L.push({k,tipo:'este'});[1,2,3].forEach(d=>{const m=addM(k,d),g=gastoFuturo(m);L.push({k:m,tipo:'futuro',t:g.t,n:g.n})});return L}
+function vGasto(){const st=subTot(),pag=D.subs.filter(x=>subPaga(x)).length,rotAh=D.subs.filter(x=>!subPaga(x)).reduce((a,x)=>a+subFin(x),0),proAh=D.subs.filter(x=>subPaga(x)&&promoAct(x,nowK())).reduce((a,x)=>a+subFin(x)-subFinK(x),0);
+  const L=gastoMeses(),i0=L.findIndex(m=>m.tipo==='este');S.gm=Math.max(-i0,Math.min(L.length-1-i0,S.gm||0));const i=i0+S.gm,M=L[i];
+  const desc=M.tipo==='este'?pl(pag,'plataforma activa','plataformas activas')+' de '+D.subs.length+(rotAh>500?' · rotando ahorrás '+fmt(rotAh):'')+(proAh>500?' · con promos ahorrás '+fmt(proAh):''):
+    M.n.length?pl(M.n.length,'plataforma')+': '+nombres(M.n):'Ninguna plataforma';
+  const tag={este:'Este mes',pasado:'Lo que pagaste',futuro:'Estimado según tu plan'}[M.tipo];
+  const fl=(d,on)=>'<button class="gmf" data-act="'+(d<0?'gmprev':'gmnext')+'" aria-label="'+(d<0?'Mes anterior':'Mes siguiente')+'"'+(on?'':' disabled')+'><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(d<0?'M15 5l-7 7 7 7':'M9 5l7 7-7 7')+'"/></svg></button>';
+  return '<div class="hero gm"><div class="gmr">'+fl(-1,i>0)+'<div class="gmc"><small class="gmm">'+MESN(M.k)+'</small><span class="gmt'+(M.tipo==='este'?' on':'')+'">'+tag+'</span><div class="big">'+fmt(M.tipo==='este'?st:M.t)+'</div><p>'+desc+'</p></div>'+fl(1,i<L.length-1)+'</div>'+
+    '<div class="gmd" aria-hidden="true">'+L.map((m,j)=>'<span'+(j===i?' class="on"':'')+'></span>').join('')+'</div></div>'}
+let gmTouch=false;function gmSwipe(){if(gmTouch)return;const h=$('#hero');if(!h)return;gmTouch=true;let x0=null,y0=null;
+  h.addEventListener('touchstart',e=>{if(!h.querySelector('.gm'))return;x0=e.touches[0].clientX;y0=e.touches[0].clientY},{passive:true});
+  h.addEventListener('touchend',e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0,dy=e.changedTouches[0].clientY-y0;x0=null;if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)*1.5){S.gm=(S.gm||0)+(dx<0?1:-1);render()}},{passive:true})}
 /* ===== Plan de rotación: una plataforma por vez, un mes cada una ===== */
 const RITMOS=[[1,'1 episodio por día'],[2,'2 por día'],[3/7,'3 por semana'],[4/7,'Solo fines de semana','unos 4 por semana']];
 const PL=()=>{if(!D.plan)D.plan={cfg:false,sim:2,ritmo:1,resp:'08:30',aviso:true,log:{},dos:{}};D.plan.log=D.plan.log||{};D.plan.dos=D.plan.dos||{};return D.plan};
@@ -1010,6 +1041,7 @@ V.addEventListener('submit',async e=>{if(e.target.dataset.obf!=null){e.preventDe
   S.sbusy=true;S.sres=null;render();try{S.sres=await tvmSearch(q)}catch(x){S.sres=null;toast('Sin conexión: probá de nuevo o cargala a mano');S.sbusy=false;S.sres=[];render();return}S.sbusy=false;render()});
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.go){location.hash=d.go;return}
+  if(d.act==='gmprev'||d.act==='gmnext'){S.gm=(S.gm||0)+(d.act==='gmnext'?1:-1);render();return}
   if(!V.contains(b))return;
   if(d.delsub!=null){const x=D.subs[+d.delsub];if(!await ask('¿Quitar '+subInfo(x).n+'?','Quitar'))return;D.subs.splice(+d.delsub,1);save();render();return}
   if(d.delw!=null){D.watch.splice(+d.delw,1);save();render();return}
@@ -1085,6 +1117,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     case 'obguardar':obAgregar();break;
     case 'obavisos':await askNotifs();obFin();break;
     case 'obfin':obFin();break;
+    case 'gmprev':S.gm=(S.gm||0)-1;render();break;
+    case 'gmnext':S.gm=(S.gm||0)+1;render();break;
     case 'tvbuscar':tvBuscar();break;
     case 'regparar':regParar();break;
     case 'regleer':regLeer();break;
