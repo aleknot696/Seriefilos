@@ -39,7 +39,7 @@ public class TeleServicio extends Service {
     static final String PARAR = "ar.seriefilos.app.TELE_PARAR";
     private static final String CANAL = "tele";
     private volatile boolean vivo;
-    private Thread hilo;
+    private Thread hilo, hiloS;
     private OkHttpClient cli;
     private volatile WebSocket ws;
     private PowerManager.WakeLock wl;
@@ -128,6 +128,8 @@ public class TeleServicio extends Service {
             vivo = true;
             hilo = new Thread(this::bucle, "tele");
             hilo.start();
+            hiloS = new Thread(this::bucleSamsung, "samsung");
+            hiloS.start();
         }
         return START_STICKY;
     }
@@ -145,7 +147,7 @@ public class TeleServicio extends Service {
         PendingIntent parar = PendingIntent.getService(this, 1, new Intent(this, TeleServicio.class).setAction(PARAR), fl);
         android.app.Notification n = new NotificationCompat.Builder(this, CANAL)
             .setSmallIcon(R.drawable.ic_stat_seriefilos)
-            .setContentTitle("Seriéfilos registra la tele LG")
+            .setContentTitle("Seriéfilos registra tus teles")
             .setContentText(texto)
             .setOngoing(true)
             .setContentIntent(abrir)
@@ -165,6 +167,8 @@ public class TeleServicio extends Service {
         WebSocket w = ws;
         if (w != null) w.cancel();
         if (hilo != null) hilo.interrupt();
+        if (hiloS != null) hiloS.interrupt();
+        cerrarS(prefs(this).getLong("s_visto", System.currentTimeMillis()));
         cerrarSesion(System.currentTimeMillis());
         soltarLocks();
         super.onDestroy();
@@ -223,7 +227,10 @@ public class TeleServicio extends Service {
     private boolean sesionTv() throws Exception {
         SharedPreferences p = prefs(this);
         String ip = p.getString("ip", ""), reg = p.getString("reg", "");
-        if (ip.isEmpty() || reg.isEmpty()) { vivo = false; stopSelf(); return false; }
+        if (ip.isEmpty() || reg.isEmpty()) {
+            if (p.getString("sam_ip", "").isEmpty()) { vivo = false; stopSelf(); }
+            return false;
+        }
         BlockingQueue<String> q = new LinkedBlockingQueue<>();
         WebSocket w = abrir("wss://" + ip + ":3001", q);
         String m = q.poll(6, TimeUnit.SECONDS);
@@ -337,6 +344,61 @@ public class TeleServicio extends Service {
                 JSONObject ses = new JSONObject().put("app", act).put("desde", desde).put("hasta", hasta);
                 if (p.getBoolean("md_ok", false)) { ses.put("rep", repro); ses.put("tramos", new JSONArray(tr)); }
                 a.put(ses);
+                JSONArray b = new JSONArray();
+                for (int i = Math.max(0, a.length() - 400); i < a.length(); i++) b.put(a.get(i));
+                e.putString("sesiones", b.toString());
+            } catch (Exception x) { }
+        }
+        e.apply();
+    }
+
+    /* ===== Samsung: no informa la reproducción; se consulta cada minuto qué app está en pantalla ===== */
+    private void bucleSamsung() {
+        while (vivo) {
+            try {
+                SharedPreferences p = prefs(this);
+                String ip = p.getString("sam_ip", "");
+                long now = System.currentTimeMillis();
+                if (!ip.isEmpty() && enVentana(now)) {
+                    String vis = null;
+                    boolean alguna = false;
+                    JSONArray ids = new JSONArray(p.getString("sam_ids", "[]"));
+                    for (int i = 0; i < ids.length() && vivo; i++) {
+                        JSONArray x = ids.getJSONArray(i);
+                        try (Response r = cliente().newCall(new Request.Builder().url("http://" + ip + ":8001/api/v2/applications/" + x.getString(1)).build()).execute()) {
+                            alguna = true;
+                            if (r.code() == 200 && r.body() != null && new JSONObject(r.body().string()).optBoolean("visible", false)) { vis = x.getString(0); break; }
+                        } catch (Exception e) { /* tele apagada o sin red */ }
+                    }
+                    if (!alguna) cerrarS(p.getLong("s_visto", now));
+                    else if (vis == null) cerrarS(now);
+                    else registrarS(vis);
+                } else cerrarS(p.getLong("s_visto", now));
+                Thread.sleep(60000);
+            } catch (InterruptedException e) { return; } catch (Exception e) {
+                try { Thread.sleep(60000); } catch (InterruptedException x) { return; }
+            }
+        }
+    }
+
+    private synchronized void registrarS(String app) {
+        SharedPreferences p = prefs(this);
+        long now = System.currentTimeMillis();
+        if (app.equals(p.getString("s_app", ""))) { p.edit().putLong("s_visto", now).apply(); return; }
+        cerrarS(now);
+        p.edit().putString("s_app", app).putLong("s_desde", now).putLong("s_visto", now).apply();
+    }
+
+    private synchronized void cerrarS(long hasta) {
+        SharedPreferences p = prefs(this);
+        String act = p.getString("s_app", "");
+        if (act.isEmpty()) return;
+        long desde = p.getLong("s_desde", hasta);
+        SharedPreferences.Editor e = p.edit().remove("s_app").remove("s_desde").remove("s_visto");
+        if (hasta - desde >= 60000) {
+            try {
+                JSONArray a = new JSONArray(p.getString("sesiones", "[]"));
+                a.put(new JSONObject().put("app", act).put("desde", desde).put("hasta", hasta).put("tv", "samsung"));
                 JSONArray b = new JSONArray();
                 for (int i = Math.max(0, a.length() - 400); i < a.length(); i++) b.put(a.get(i));
                 e.putString("sesiones", b.toString());

@@ -216,6 +216,9 @@ public class TelesPlugin extends Plugin {
         r.put("desde", p.getLong("act_desde", 0));
         r.put("visto", p.getLong("act_visto", 0));
         r.put("error", p.getString("error", ""));
+        r.put("samIp", p.getString("sam_ip", ""));
+        r.put("sApp", p.getString("s_app", ""));
+        r.put("sDesde", p.getLong("s_desde", 0));
         r.put("rep", p.getLong("act_rep", 0));
         r.put("repDesde", p.getLong("rep_desde", 0));
         r.put("md", p.getString("md", ""));
@@ -228,6 +231,19 @@ public class TelesPlugin extends Plugin {
         TeleServicio.prefs(getContext()).edit().putString("ventanas", call.getString("v", "[]")).apply();
         TeleServicio s = TeleServicio.inst;
         if (s != null) s.despertar();
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void regSamsung(PluginCall call) {
+        android.content.SharedPreferences.Editor e = TeleServicio.prefs(getContext()).edit();
+        String ip = call.getString("ip", "");
+        if (ip.isEmpty()) e.remove("sam_ip").remove("sam_ids"); else e.putString("sam_ip", ip).putString("sam_ids", call.getString("ids", "[]"));
+        e.apply();
+        if (!ip.isEmpty()) {
+            try { androidx.core.content.ContextCompat.startForegroundService(getContext(), new android.content.Intent(getContext(), TeleServicio.class)); }
+            catch (Exception x) { call.reject(String.valueOf(x)); return; }
+        }
         call.resolve();
     }
 
