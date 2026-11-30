@@ -634,11 +634,11 @@ function depAgregarSub(){(D.dep||[]).forEach(id=>{const s=depBy(id);if(!s)return
 const LGREG={"forcePairing":false,"pairingType":"PROMPT","manifest":{"appVersion":"1.1","manifestVersion":1,"permissions":["LAUNCH","LAUNCH_WEBAPP","APP_TO_APP","CLOSE","TEST_OPEN","TEST_PROTECTED","CONTROL_AUDIO","CONTROL_DISPLAY","CONTROL_INPUT_JOYSTICK","CONTROL_INPUT_MEDIA_RECORDING","CONTROL_INPUT_MEDIA_PLAYBACK","CONTROL_INPUT_TV","CONTROL_POWER","CONTROL_TV_SCREEN","READ_APP_STATUS","READ_CURRENT_CHANNEL","READ_INPUT_DEVICE_LIST","READ_NETWORK_STATE","READ_RUNNING_APPS","READ_TV_CHANNEL_LIST","WRITE_NOTIFICATION_TOAST","READ_POWER_STATE","READ_COUNTRY_INFO","CONTROL_INPUT_TEXT","CONTROL_MOUSE_AND_KEYBOARD","READ_INSTALLED_APPS","READ_SETTINGS"],"signatures":[{"signature":"eyJhbGdvcml0aG0iOiJSU0EtU0hBMjU2Iiwia2V5SWQiOiJ0ZXN0LXNpZ25pbmctY2VydCIsInNpZ25hdHVyZVZlcnNpb24iOjF9.hrVRgjCwXVvE2OOSpDZ58hR+59aFNwYDyjQgKk3auukd7pcegmE2CzPCa0bJ0ZsRAcKkCTJrWo5iDzNhMBWRyaMOv5zWSrthlf7G128qvIlpMT0YNY+n/FaOHE73uLrS/g7swl3/qH/BGFG2Hu4RlL48eb3lLKqTt2xKHdCs6Cd4RMfJPYnzgvI4BNrFUKsjkcu+WD4OO2A27Pq1n50cMchmcaXadJhGrOqH5YmHdOCj5NSHzJYrsW0HPlpuAx/ECMeIZYDh6RMqaFM2DXzdKX9NmmyqzJ3o/0lkk/N97gfVRLW5hA29yeAwaCViZNCP8iC9aO0q9fQojoa7NQnAtw==","signatureVersion":1}],"signed":{"appId":"com.lge.test","created":"20140509","localizedAppNames":{"":"LG Remote App","ko-KR":"리모컨 앱","zxx-XX":"ЛГ Rэмotэ AПП"},"localizedVendorNames":{"":"LG Electronics"},"permissions":["TEST_SECURE","CONTROL_INPUT_TEXT","CONTROL_MOUSE_AND_KEYBOARD","READ_INSTALLED_APPS","READ_LGE_SDX","READ_NOTIFICATIONS","SEARCH","WRITE_SETTINGS","WRITE_NOTIFICATION_ALERT","CONTROL_POWER","READ_CURRENT_CHANNEL","READ_RUNNING_APPS","READ_UPDATE_INFO","UPDATE_FROM_REMOTE_APP","READ_LGE_TV_INPUT_EVENTS","READ_TV_CURRENT_TIME"],"serial":"2f930e2d2cfe083771f68e4fe7bb07","vendorId":"com.lge"}}};
 const TL=()=>NAT&&NAT.TL,WSH={};let tvLis=false;
 function wsAbrir(url){return new Promise(async(res,rej)=>{const q=[],wait=[];let id,ab=false;
-  const api={send:o=>TL().enviar({id,data:JSON.stringify(o)}),cerrar:()=>{Promise.resolve(TL().cerrar({id})).catch(()=>{});delete WSH[id]},
+  const api={log:[],send:o=>TL().enviar({id,data:JSON.stringify(o)}),cerrar:()=>{Promise.resolve(TL().cerrar({id})).catch(()=>{});delete WSH[id]},
     esperar:(f,ms)=>new Promise((rs,rj)=>{const i=q.findIndex(f);if(i>=0)return rs(q.splice(i,1)[0]);const w={f,rs,rj};wait.push(w);setTimeout(()=>{const k=wait.indexOf(w);if(k>=0){wait.splice(k,1);rj(new Error('La tele no respondió a tiempo'))}},ms)})};
   if(!tvLis){tvLis=true;TL().addListener('ws',e=>{const h=WSH[e.id];if(h)h(e)})}
   try{id=(await TL().abrir({url})).id}catch(e){return rej(e)}
-  WSH[id]=e=>{if(e.tipo==='abierto'){ab=true;res(api)}else if(e.tipo==='error'||e.tipo==='cerrado'){delete WSH[id];const er=new Error(e.data||'Se cortó la conexión');if(!ab)rej(er);wait.splice(0).forEach(w=>w.rj(er))}
+  WSH[id]=e=>{api.log.push(e.tipo+(e.data?': '+String(e.data).slice(0,160):''));if(e.tipo==='abierto'){ab=true;res(api)}else if(e.tipo==='error'||e.tipo==='cerrado'){delete WSH[id];const er=new Error(e.data||'Se cortó la conexión');if(!ab)rej(er);wait.splice(0).forEach(w=>w.rj(er))}
     else{let m;try{m=JSON.parse(e.data)}catch(x){return}const w=wait.find(w=>w.f(m));if(w){wait.splice(wait.indexOf(w),1);w.rs(m)}else q.push(m)}}})}
 const tvLog=t=>{if(!S.tv.log.includes(t))S.tv.log.push(t);render()};
 function tvErr(e,tv){const m=String(e&&e.message||e);
@@ -674,9 +674,12 @@ async function lgVer(tv,M){let s;
   catch(e){md='<br>Reproducción: <span class="mut">la tele no respondió</span>'}
   s.cerrar();
   return a?'Abierta ahora: '+tvApp(a)+md:'La tele respondió, pero no dijo qué app está abierta: '+esc(JSON.stringify(f.payload||f).slice(0,200))}
-async function samVer(tv,M){const s=await wsAbrir('wss://'+tv.ip+':8002/api/v2/channels/samsung.remote.control?name='+btoa('Seriefilos')+(M.token?'&token='+M.token:''));
+async function samVer(tv,M){const nm=encodeURIComponent(btoa('Seriefilos'));let s=await wsAbrir('wss://'+tv.ip+':8002/api/v2/channels/samsung.remote.control?name='+nm+(M.token?'&token='+M.token:''));
   if(!M.token)tvLog('Mirá la tele Samsung: si aparece un cartel pidiendo permiso, tocá Permitir.');
-  const c=await s.esperar(m=>/^ms\.channel\.(connect|unauthorized|timeOut)$/.test(m.event),60000);
+  let c;try{c=await s.esperar(m=>/^ms\.channel\.(connect|unauthorized|timeOut|ready)$/.test(m.event),45000)}
+  catch(e){const L1=s.log.slice();s.cerrar();tvLog('Pruebo la conexión sin cifrar…');
+    try{s=await wsAbrir('ws://'+tv.ip+':8001/api/v2/channels/samsung.remote.control?name='+nm);c=await s.esperar(m=>/^ms\.channel\.(connect|unauthorized|timeOut|ready)$/.test(m.event),20000)}
+    catch(e2){const L2=s&&s.log?s.log:[];if(s)s.cerrar();throw new Error('La tele no respondió a tiempo · 8002: '+(L1.join(' | ')||'nada')+' · 8001: '+(L2.join(' | ')||String(e2.message||e2)))}}
   if(c.event!=='ms.channel.connect'){s.cerrar();throw new Error('La tele no dio permiso ('+c.event+')')}
   if(c.data&&c.data.token)M.token=c.data.token;
   s.send({method:'ms.channel.emit',params:{event:'ed.installedApp.get',to:'host'}});
@@ -686,7 +689,7 @@ async function samVer(tv,M){const s=await wsAbrir('wss://'+tv.ip+':8002/api/v2/c
   return out.join('<br>')}
 async function tvVer(ip){const tv=S.tv.tvs.find(t=>t.ip===ip);if(!tv)return;D.teles=D.teles||{};const M=D.teles[ip]=D.teles[ip]||{marca:tv.marca};
   S.tv.busy=ip;S.tv.res[ip]='';render();
-  try{S.tv.res[ip]=await(tv.marca==='LG'?lgVer(tv,M):samVer(tv,M));save()}catch(e){S.tv.res[ip]='<span class="bad">'+esc(tvErr(e,tv))+'</span><br><small class="mut">'+esc(String(e&&e.message||e).slice(0,160))+'</small>'}
+  try{S.tv.res[ip]=await(tv.marca==='LG'?lgVer(tv,M):samVer(tv,M));save()}catch(e){S.tv.res[ip]='<span class="bad">'+esc(tvErr(e,tv))+'</span><br><small class="mut">'+esc(String(e&&e.message||e).slice(0,600))+'</small>'}
   S.tv.busy='';render()}
 /* registro de la tele LG (prueba): un servicio del celular anota qué app está en pantalla */
 const hhmm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
