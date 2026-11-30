@@ -44,6 +44,71 @@ public class TeleServicio extends Service {
     private volatile WebSocket ws;
     private PowerManager.WakeLock wl;
     private WifiManager.WifiLock wfl;
+    private final Object mon = new Object();
+    static volatile TeleServicio inst;
+
+    /** Lo llama la alarma al empezar una ventana horaria (o el plugin cuando cambian las ventanas). */
+    void despertar() { synchronized (mon) { mon.notifyAll(); } }
+
+    private void esperar(long ms) throws InterruptedException {
+        if (ms <= 0) return;
+        synchronized (mon) { mon.wait(ms); }
+    }
+
+    /** Ventanas [desde, hasta] en ms en las que conviene registrar. Sin ventanas: siempre. */
+    private long[][] ventanas() {
+        try {
+            JSONArray a = new JSONArray(prefs(this).getString("ventanas", "[]"));
+            long[][] v = new long[a.length()][2];
+            for (int i = 0; i < a.length(); i++) { JSONArray x = a.getJSONArray(i); v[i][0] = x.getLong(0); v[i][1] = x.getLong(1); }
+            return v;
+        } catch (Exception e) { return new long[0][2]; }
+    }
+
+    private boolean enVentana(long now) {
+        long[][] v = ventanas();
+        if (v.length == 0) return true;
+        for (long[] x : v) if (now >= x[0] && now <= x[1]) return true;
+        return false;
+    }
+
+    private long proxVentana(long now) {
+        long m = 0;
+        for (long[] x : ventanas()) if (x[0] > now && (m == 0 || x[0] < m)) m = x[0];
+        return m;
+    }
+
+    private void tomarLocks() {
+        try {
+            if (wl == null) {
+                PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "seriefilos:tele");
+                wl.setReferenceCounted(false);
+            }
+            if (!wl.isHeld()) wl.acquire();
+            if (wfl == null) {
+                WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+                wfl = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "seriefilos:tele");
+                wfl.setReferenceCounted(false);
+            }
+            if (!wfl.isHeld()) wfl.acquire();
+        } catch (Exception e) { /* sigue sin locks */ }
+    }
+
+    private void soltarLocks() {
+        try { if (wl != null && wl.isHeld()) wl.release(); } catch (Exception e) { }
+        try { if (wfl != null && wfl.isHeld()) wfl.release(); } catch (Exception e) { }
+    }
+
+    private void alarma(long t) {
+        try {
+            android.app.AlarmManager am = (android.app.AlarmManager) getSystemService(Context.ALARM_SERVICE);
+            int fl = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
+            PendingIntent pi = PendingIntent.getBroadcast(this, 2, new Intent(this, TeleDespertar.class), fl);
+            if (Build.VERSION.SDK_INT >= 23) am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, t, pi);
+            else am.set(android.app.AlarmManager.RTC_WAKEUP, t, pi);
+        } catch (Exception e) { }
+    }
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREF, Context.MODE_PRIVATE); }
 
@@ -56,25 +121,20 @@ public class TeleServicio extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
-        notificar();
+        notificar("Anoto qué plataforma está abierta y cuánto tiempo");
         prefs(this).edit().putBoolean("activo", true).remove("error").apply();
+        inst = this;
         if (hilo == null) {
             vivo = true;
-            try {
-                PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
-                wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "seriefilos:tele");
-                wl.acquire();
-                WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
-                wfl = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "seriefilos:tele");
-                wfl.acquire();
-            } catch (Exception e) { /* sigue sin locks */ }
             hilo = new Thread(this::bucle, "tele");
             hilo.start();
         }
         return START_STICKY;
     }
 
-    private void notificar() {
+    private String ultTexto = "";
+
+    private void notificar(String texto) {
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= 26 && nm != null) {
             NotificationChannel ch = new NotificationChannel(CANAL, "Registro de la tele", NotificationManager.IMPORTANCE_LOW);
@@ -86,33 +146,49 @@ public class TeleServicio extends Service {
         android.app.Notification n = new NotificationCompat.Builder(this, CANAL)
             .setSmallIcon(R.drawable.ic_stat_seriefilos)
             .setContentTitle("Seriéfilos registra la tele LG")
-            .setContentText("Anoto qué plataforma está abierta y cuánto tiempo")
+            .setContentText(texto)
             .setOngoing(true)
             .setContentIntent(abrir)
             .addAction(0, "Parar", parar)
             .build();
-        ServiceCompat.startForeground(this, 7, n, Build.VERSION.SDK_INT >= 29 ? ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE : 0);
+        if (texto.equals(ultTexto) && hilo != null) return;
+        ultTexto = texto;
+        if (hilo == null) ServiceCompat.startForeground(this, 7, n, Build.VERSION.SDK_INT >= 29 ? ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE : 0);
+        else if (nm != null) nm.notify(7, n);
     }
 
     @Override
     public void onDestroy() {
         vivo = false;
+        inst = null;
+        despertar();
         WebSocket w = ws;
         if (w != null) w.cancel();
         if (hilo != null) hilo.interrupt();
         cerrarSesion(System.currentTimeMillis());
-        try { if (wl != null && wl.isHeld()) wl.release(); } catch (Exception e) { }
-        try { if (wfl != null && wfl.isHeld()) wfl.release(); } catch (Exception e) { }
+        soltarLocks();
         super.onDestroy();
     }
 
     private void bucle() {
         while (vivo) {
+            long now = System.currentTimeMillis();
+            if (!enVentana(now)) {
+                soltarLocks();
+                long nx = proxVentana(now);
+                if (nx > 0) alarma(nx);
+                java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("EEE HH:mm", new java.util.Locale("es", "AR"));
+                notificar(nx > 0 ? "En pausa hasta " + f.format(new java.util.Date(nx)) + ": fuera de tu horario de tele" : "En pausa: fuera de tu horario de tele");
+                try { esperar(nx > 0 ? Math.min(nx - now, 30 * 60000L) : 30 * 60000L); } catch (InterruptedException e) { return; }
+                continue;
+            }
+            tomarLocks();
+            notificar("Anoto qué plataforma está abierta y cuánto tiempo");
             boolean conecto = false;
             try { conecto = sesionTv(); } catch (InterruptedException e) { return; } catch (Exception e) { /* reintenta */ }
             SharedPreferences p = prefs(this);
             cerrarSesion(p.getLong("act_visto", System.currentTimeMillis()));
-            try { Thread.sleep(conecto ? 5000 : 60000); } catch (InterruptedException e) { return; }
+            try { esperar(conecto ? 5000 : 60000); } catch (InterruptedException e) { return; }
         }
     }
 
@@ -184,6 +260,7 @@ public class TeleServicio extends Service {
             w.send(new JSONObject().put("type", "subscribe").put("id", "md").put("uri", "ssap://com.webos.media/getForegroundAppInfo").toString());
             int sinResp = 0, n = 0;
             while (vivo) {
+                if (!enVentana(System.currentTimeMillis()) && prefs(this).getString("act_app", "").isEmpty()) return true;
                 m = q.poll(60, TimeUnit.SECONDS);
                 if (m == null) {
                     if (++sinResp >= 2) return true;

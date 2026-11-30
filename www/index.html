@@ -267,6 +267,7 @@ function notifPlan(){const out=[],now=Date.now(),at=(f,h)=>{const d=dObj(f);d.se
     if(x.rot&&x.alta&&!x.baja)add('b'+nm+x.alta,addD(x.alta,0,1),'¿Te diste de baja de '+nm+'?','Si la cancelás ahora, la seguís viendo hasta el '+fDM(subHasta(x))+'.');
     if(x.promo){const fk=promoFin(x);add('p'+nm+fk,fk+'-01','Termina tu promo de '+nm,'Desde '+lab(addM(fk,1))+' vuelve a '+fmt(subFin(x))+' por mes.')}});
   {const hm=horaAviso().split(':').map(Number);out.unshift(...depNotifs(now,f=>{const d=dObj(f);d.setHours(hm[0],hm[1],0,0);return d}))}
+  out.push(...habNotifs(now));
   return planNotifs(now).concat(out).slice(0,60)}
 /* Avisos del plan: a la mañana (media hora después de la alarma, o a la hora de respaldo) */
 function horaAviso(){const P=PL();return S.alarma?hmMas(S.alarma,30):(P.resp||'08:30')}
@@ -690,7 +691,7 @@ async function tvVer(ip){const tv=S.tv.tvs.find(t=>t.ip===ip);if(!tv)return;D.te
 const hhmm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 const tvNoPlat=a=>/^com\.webos\.app\.(home|homeconnect|launcher|livetv|hdmi|inputcommon|discovery|tvhotkey|channelsetting|softwareupdate)|^com\.webos\.app\.|^$/.test(a);
 const tvNom=a=>{const v=svcFromNet(a);return v?svcName(v):tvNoPlat(a)?(/home|launcher/.test(a)?'Inicio de la tele':/livetv/.test(a)?'TV en vivo':/hdmi/.test(a)?'Entrada HDMI':a):a};
-async function regLeer(){if(!TL()||!TL().regLeer)return;try{const r=await TL().regLeer();let L=[];try{L=JSON.parse(r.sesiones||'[]')}catch(e){}S.reg={activo:r.activo,L,app:r.app,desde:r.desde,visto:r.visto,error:r.error,rep:+r.rep||0,repDesde:+r.repDesde||0,md:r.md||'',mdOk:!!r.mdOk};if(S.route==='ajustes')render();regProcesar()}catch(e){}}
+async function regLeer(){if(!TL()||!TL().regLeer)return;try{const r=await TL().regLeer();let L=[];try{L=JSON.parse(r.sesiones||'[]')}catch(e){}S.reg={activo:r.activo,L,app:r.app,desde:r.desde,visto:r.visto,error:r.error,rep:+r.rep||0,repDesde:+r.repDesde||0,md:r.md||'',mdOk:!!r.mdOk};if(S.route==='ajustes')render();await regProcesar();regVentEnviar()}catch(e){}}
 async function regIniciar(ip,auto){const M=(D.teles||{})[ip];if(!M)return;
   if(!M.reg){if(auto)return;const tv={ip,marca:'LG'};S.tv=S.tv||{tvs:[],log:[],res:{}};S.tv.busy=ip;render();try{S.tv.res[ip]=await lgVer(tv,M);save()}catch(e){S.tv.res[ip]='<span class="bad">'+esc(tvErr(e,tv))+'</span>';S.tv.busy='';render();return}S.tv.busy=''}
   try{await TL().regIniciar({ip,reg:M.reg});D.teleReg=ip;save();if(!auto)toast('Listo: registro la tele LG')}catch(e){toast('No pude empezar el registro: '+(e.message||e))}
@@ -702,6 +703,8 @@ function vRegistro(){const R=S.reg;if(!TL()||!TL().regLeer)return '';const lg=Ob
   const L=R.L.filter(s=>s.hasta>=desde).slice().reverse();
   let h='<div class="sep" style="margin-top:14px"><p style="margin:0"><b>Registro de la LG</b> <span class="tag">'+(R.activo?'Registrando':'Parado')+'</span></p>'+
     '<p class="mut" style="margin:4px 0 0;font-size:13px">Mientras está prendido, el celular queda conectado a la tele y anota qué plataforma está abierta y cuánto tiempo. Usá la tele normal y después comparamos con lo que viste. Gasta algo de batería; lo parás cuando quieras.</p>'+
+    '<p style="margin:6px 0 0;font-size:13px">'+(habHoras()?'Tu horario de series: <b>'+esc(habTxt())+'</b>. El registro se activa en ese horario y en los de los deportes que seguís; el resto del día queda en pausa.':'Todavía estoy aprendiendo tu horario de series (necesito unos 4 días con algo visto). Mientras tanto registro todo el día.')+'</p>'+
+    (habHoras()?'<label style="flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:14px;margin-top:6px"><input type="checkbox" data-habav'+(D.habAviso===false?'':' checked')+' style="width:20px;height:20px;min-height:0;margin:0"> Avisarme un rato antes de mi horario de series</label>':'')+
     (R.error?'<p class="bad" style="margin:6px 0 0;font-size:14px">La tele cortó el registro ('+esc(R.error)+'). Tocá “¿Qué tiene abierto?” para volver a emparejar y empezá de nuevo.</p>':'')+
     '<div class="acts">'+(R.activo?'<button class="btn ghost sm" data-act="regparar">Parar el registro</button>':'<button class="btn sm" data-regini="'+esc(ip)+'">Empezar a registrar</button>')+'<button class="btn ghost sm" data-act="regleer">Actualizar</button></div>';
   if(R.app){const rp=R.rep+(R.repDesde?Date.now()-R.repDesde:0);h+='<p style="margin:8px 0 0;font-size:14px">Ahora: <b>'+esc(tvNom(R.app))+'</b> desde las '+hhmm(R.desde)+' ('+Math.round((Date.now()-R.desde)/6e4)+' min abierta'+(R.mdOk?', '+Math.round(rp/6e4)+' reproduciendo'+(R.repDesde?' · <b class="ok">reproduciendo ahora</b>':' · en pausa o en el menú'):'')+')</p>'}
@@ -731,10 +734,10 @@ async function regProcesar(){const R=S.reg;if(!R)return;if(D.regHasta==null){D.r
   D.regHasta=Math.max(desde,...nuevas.map(s=>s.hasta));D.regPreg=D.regPreg||[];let cambio=false;
   for(const s of nuevas){const svc=svcFromNet(s.app);if(!svc)continue;
     const T=(s.tramos||[]).filter(t=>t[1]-t[0]>=5*6e4);if(!T.length)continue;
-    let serie=0,i0=0;
-    for(const t of T){const ev=evDe(svc,t[0],t[1]);if(ev)D.regPreg.push({id:uid(),svc,min:Math.round((t[1]-t[0])/6e4),t:t[0],ev:{n:ev.n,dep:ev.dep}});else{if(!serie)i0=t[0];serie+=t[1]-t[0]}}
+    let serie=0,i0=0;const TS=[];
+    for(const t of T){const ev=evDe(svc,t[0],t[1]);if(ev)D.regPreg.push({id:uid(),svc,min:Math.round((t[1]-t[0])/6e4),t:t[0],T:[t],ev:{n:ev.n,dep:ev.dep}});else{if(!serie)i0=t[0];serie+=t[1]-t[0];TS.push(t)}}
     if(!serie)continue;const min=Math.round(serie/6e4),C=D.watch.filter(w=>!w.visto&&w.svc===svc&&w.ahora&&w.tvm);
-    if(C.length===1&&await regAsignar(C[0],min,i0))cambio=true;else D.regPreg.push({id:uid(),svc,min,t:i0})}
+    if(C.length===1&&await regAsignar(C[0],min,i0)){cambio=true;habSumar(TS)}else D.regPreg.push({id:uid(),svc,min,t:i0,T:TS})}
   save();render();if(cambio)scheduleNotifs()}
 async function regAsignar(w,min,t){let E=null;try{E=await epLoad(w.tvm)}catch(e){}if(!E)return false;
   const A=aired(E),v=new Set(w.vistos||[]),pend3=A.filter(e=>!v.has(e.id));if(!pend3.length)return false;
@@ -746,16 +749,34 @@ async function regAsignar(w,min,t){let E=null;try{E=await epLoad(w.tvm)}catch(e)
 function regAlerts(){const out=[];
   (D.regHechos||[]).forEach(h=>{const w=D.watch.find(z=>z.id===h.wid);if(!w)return;
     out.push('<div class="alert"><p>'+(h.eps.length?'<b>Marqué '+pl(h.eps.length,'episodio')+' de '+esc(w.t)+'</b> por lo que se reprodujo en la tele '+fHora(h.t)+' ('+h.min+' min). Vas por '+esc(h.ult)+'.':'<b>Vi '+h.min+' min de '+esc(w.t)+'</b> '+fHora(h.t)+': no alcanza para un episodio entero, lo sumo a la próxima.')+'</p><div class="acts"><button class="btn sm" data-regok="'+h.id+'">Bien</button>'+(h.eps.length?'<button class="btn ghost sm" data-regdes="'+h.id+'">Deshacer</button>':'')+'</div></div>')});
-  (D.regPreg||[]).forEach(q=>{const C=D.watch.filter(w=>!w.visto&&w.svc===q.svc&&w.tvm).sort((a,b)=>(b.ahora?1:0)-(a.ahora?1:0)).slice(0,3);
-    out.push('<div class="alert"><p><b>'+(q.ev?'¿Viste '+esc(q.ev.n)+'?':'¿Qué viste en '+esc(svcName(q.svc))+'?')+'</b> La tele reprodujo '+q.min+' min de '+esc(svcName(q.svc))+' '+fHora(q.t)+'.'+(q.ev?' Coincide con el horario.':'')+'</p><div class="acts">'+
-      (q.ev?'<button class="btn sm" data-regp="'+q.id+'|dep">Sí, '+esc(q.ev.n.split(' · ')[1]||'eso')+'</button>':'')+C.map(w=>'<button class="btn '+(q.ev?'ghost ':'')+'sm" data-regp="'+q.id+'|'+esc(w.id)+'">'+esc(w.t)+'</button>').join('')+'<button class="btn ghost sm" data-regp="'+q.id+'|no">Otra cosa</button></div></div>')});
+  (D.regPreg||[]).forEach(q=>{const C=D.watch.filter(w=>!w.visto&&w.svc===q.svc&&w.tvm).sort((a,b)=>(b.ahora?1:0)-(a.ahora?1:0)).slice(0,3),hs=q.ev&&habEs(q.t);
+    out.push('<div class="alert"><p><b>'+(q.ev?'¿Viste '+esc(q.ev.n)+'?':'¿Qué viste en '+esc(svcName(q.svc))+'?')+'</b> La tele reprodujo '+q.min+' min de '+esc(svcName(q.svc))+' '+fHora(q.t)+'.'+(q.ev?(hs?' Coincide con el horario, pero también es tu horario de series.':' Coincide con el horario.'):'')+'</p><div class="acts">'+
+      (q.ev&&!hs?'<button class="btn sm" data-regp="'+q.id+'|dep">Sí, '+esc(q.ev.n.split(' · ')[1]||'eso')+'</button>':'')+C.map((w,j)=>'<button class="btn '+(q.ev&&!hs||j>0?'ghost ':'')+'sm" data-regp="'+q.id+'|'+esc(w.id)+'">'+esc(w.t)+'</button>').join('')+(q.ev&&hs?'<button class="btn ghost sm" data-regp="'+q.id+'|dep">'+esc(q.ev.n.split(' · ')[1]||'El deporte')+'</button>':'')+'<button class="btn ghost sm" data-regp="'+q.id+'|no">Otra cosa</button></div></div>')});
   return out}
 async function regResp(v){const [qid,r]=v.split('|'),q=(D.regPreg||[]).find(z=>z.id===qid);if(!q)return;D.regPreg=D.regPreg.filter(z=>z!==q);
-  if(r!=='dep'&&r!=='no'){const w=D.watch.find(z=>z.id===r);if(w){if(!w.ahora&&D.watch.filter(z=>z.ahora&&!z.visto).length<(+PL().sim||1))w.ahora=true;await regAsignar(w,q.min,q.t)}}
+  if(r!=='dep'&&r!=='no'){const w=D.watch.find(z=>z.id===r);if(w){if(!w.ahora&&D.watch.filter(z=>z.ahora&&!z.visto).length<(+PL().sim||1))w.ahora=true;await regAsignar(w,q.min,q.t);habSumar(q.T)}}
   save();render();scheduleNotifs();if(r==='dep')toast('Listo: no lo cuento como serie')}
 function regDeshacer(id){const h=(D.regHechos||[]).find(z=>z.id===id);if(!h)return;const w=D.watch.find(z=>z.id===h.wid);
   if(w){const del=new Set(h.eps);w.vistos=(w.vistos||[]).filter(x=>!del.has(x));logVistos(-h.eps.length);D.regResto[w.id]=0;const E=EPC[w.tvm]&&EPC[w.tvm].e;if(E)progUpd(w,E)}
   D.regHechos=D.regHechos.filter(z=>z!==h);save();render();toast('Listo: lo desmarqué')}
+/* ===== Horario habitual de series: se aprende de lo que la tele reprodujo y se contó como serie ===== */
+function habSumar(T){D.hab=D.hab||{};(T||[]).forEach(([a,b])=>{for(let t=a;t<b;){const d=new Date(t),f=new Date(d);f.setMinutes(60,0,0);const fin=Math.min(b,f.getTime()),k=ymd(d),h=d.getHours();
+  const A=D.hab[k]=D.hab[k]||Array(24).fill(0);A[h]+=Math.round((fin-t)/6e4);t=fin}});
+  Object.keys(D.hab).forEach(k=>{if(entreD(k,today())>30)delete D.hab[k]})}
+function habHoras(){const H=D.hab||{},ds=Object.keys(H).filter(k=>entreD(k,today())<=21&&H[k].some(m=>m>=10));if(ds.length<4)return null;
+  const c=Array(24).fill(0);ds.forEach(k=>H[k].forEach((m,h)=>{if(m>=10)c[h]++}));return c.map(n=>n>=2&&n/ds.length>=0.2)}
+const habEs=t=>{const h=habHoras();return !!h&&h[new Date(t).getHours()]};
+function habTxt(){const h=habHoras();if(!h)return '';const B=[];for(let i=0;i<24;i++)if(h[i]&&!h[(i+23)%24]){let j=i;while(h[(j+1)%24]&&j-i<23)j++;B.push(String(i).padStart(2,'0')+' a '+String((j+1)%24).padStart(2,'0')+' h')}return B.join(' y ')}
+/* ventanas para el registro: horario habitual (+margen) y eventos de los deportes que seguís, los próximos 8 días */
+function regVentanas(){const h=habHoras();if(!h)return [];const V=[],d0=new Date();d0.setHours(0,0,0,0);
+  for(let d=-1;d<8;d++)for(let i=0;i<24;i++)if(h[i]){const a=new Date(d0);a.setDate(a.getDate()+d);a.setHours(i,0,0,0);V.push([a.getTime()-30*6e4,a.getTime()+60*6e4+60*6e4])}
+  eventos().forEach(e=>{if(!(D.dep||[]).includes(e.dep))return;const a=Date.parse(e.ini),b=Date.parse(e.fin);if(b>Date.now()-864e5&&a<Date.now()+8*864e5)V.push([a-20*6e4,b+40*6e4])});
+  V.sort((x,y)=>x[0]-y[0]);const M=[];V.forEach(v=>{const l=M[M.length-1];if(l&&v[0]<=l[1])l[1]=Math.max(l[1],v[1]);else M.push(v.slice())});return M.filter(v=>v[1]>Date.now())}
+function regVentEnviar(){if(TL()&&TL().regVentanas)TL().regVentanas({v:JSON.stringify(regVentanas())}).catch(()=>{})}
+function habNotifs(now){const out=[];if(D.habAviso===false||!habHoras())return out;const A=D.watch.filter(w=>w.ahora&&!w.visto);if(!A.length)return out;
+  const h=habHoras(),ini=[];for(let i=0;i<24;i++)if(h[i]&&!h[(i+23)%24])ini.push(i);if(!ini.length)return out;const t=A.map(w=>w.t).join(' y ');
+  for(let d=0;d<3;d++){const a=new Date();a.setDate(a.getDate()+d);a.setHours(ini[0],0,0,0);const at=new Date(a.getTime()-30*6e4);if(at.getTime()>now+6e4)out.push({id:hid('hab'+ymd(a)),title:'En un rato: '+t,body:'Es tu horario de series. Prendé la tele y la app va anotando lo que ves.',isExactNotification:false,schedule:{at:at,allowWhileIdle:true}})}
+  return out}
 /* ===== Plan de rotación: una plataforma por vez, un mes cada una ===== */
 const RITMOS=[[1,'1 episodio por día'],[2,'2 por día'],[3/7,'3 por semana'],[4/7,'Solo fines de semana','unos 4 por semana']];
 const PL=()=>{if(!D.plan)D.plan={cfg:false,sim:2,ritmo:1,resp:'08:30',aviso:true,log:{},dos:{}};D.plan.log=D.plan.log||{};D.plan.dos=D.plan.dos||{};return D.plan};
@@ -878,6 +899,7 @@ V.addEventListener('input',e=>{const t=e.target,d=t.dataset;
   if(d.pgs!=null){S.pgs=+t.value;S.pge=null;render();return}
   if(d.pge!=null){S.pge=+t.value;render();return}
   if(d.dep!=null){const L=D.dep=D.dep||[];if(t.checked){if(!L.includes(d.dep))L.push(d.dep);depAgregarSub()}else D.dep=L.filter(z=>z!==d.dep);save();render();scheduleNotifs();return}
+  if(d.habav!=null){D.habAviso=t.checked;save();return}
   if(d.acth!=null&&S.act){S.act.f=t.value;render();return}
   if(d.actb!=null&&S.act){S.act.b=t.checked;return}
   if(d.subren!=null){const x=D.subs[+d.subren],v=parseInt(t.value,10);if(v>=1&&v<=31)x.renueva=v;else delete x.renueva;save();return}

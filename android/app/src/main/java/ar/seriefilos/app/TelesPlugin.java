@@ -224,6 +224,14 @@ public class TelesPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void regVentanas(PluginCall call) {
+        TeleServicio.prefs(getContext()).edit().putString("ventanas", call.getString("v", "[]")).apply();
+        TeleServicio s = TeleServicio.inst;
+        if (s != null) s.despertar();
+        call.resolve();
+    }
+
+    @PluginMethod
     public void regBorrar(PluginCall call) {
         TeleServicio.prefs(getContext()).edit().remove("sesiones").apply();
         call.resolve();
