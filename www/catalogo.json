@@ -1,8 +1,8 @@
 {
- "actualizado": "26/11/2026",
- "mes": "2026-11",
- "promosActualizado": "26/11/2026",
- "dolar": 1580,
+ "actualizado": "01/12/2026",
+ "mes": "2026-12",
+ "promosActualizado": "01/12/2026",
+ "dolar": 1630,
  "rec": 51,
  "servicios": {
   "appletv": {
@@ -63,27 +63,17 @@
    "planes": {
     "basico": {
      "n": "Básico con anuncios",
-     "m": 7853
+     "m": 8942
     },
     "estandar": {
      "n": "Estándar",
-     "m": 10152
+     "m": 11604
     },
     "platino": {
      "n": "Platino",
-     "m": 12209
+     "m": 13903
     }
    },
-   "promos": [
-    {
-     "t": "50% off en cualquier plan mensual por 12 meses (Black Friday)",
-     "pct": 50,
-     "meses": 12,
-     "quien": "Nuevos y ex suscriptores",
-     "hasta": null,
-     "url": "https://help.hbomax.com/ar-es/Answer/Detail/000002537"
-    }
-   ],
    "baja": {
     "url": "https://www.hbomax.com/subscription"
    }
@@ -269,7 +259,7 @@
     "desde": "2027-08",
     "txt": "Desde la temporada 2027-28 la Champions se reparte entre Disney+ (ESPN) y Paramount+."
    },
-   "verif": "2026-11",
+   "verif": "2026-12",
    "fuente": "ESPN tiene la Champions en Sudamérica hasta 2026-27; desde 2027-28 la comparte con Paramount+."
   },
   {
@@ -295,12 +285,16 @@
    ],
    "tv": "Los partidos se reparten mitad y mitad entre ESPN Premium y TNT Sports Premium.",
    "temp": {
+    "2026": [
+     "2026-01-22",
+     "2026-12-19"
+    ],
     "2027": [
      "2027-01-22",
      "2027-12-12"
     ]
    },
-   "verif": "2026-11",
+   "verif": "2026-12",
    "fuente": "ESPN Premium y TNT Sports Premium reparten cada fecha; TNT tiene derechos hasta 2031."
   },
   {
@@ -563,6 +557,30 @@
    "n": "Fórmula 1 · Carrera (Abu Dabi)",
    "ini": "2026-12-06T13:00:00Z",
    "fin": "2026-12-06T15:00:00Z"
+  },
+  {
+   "dep": "champions",
+   "n": "Champions League · Barcelona vs. Manchester City",
+   "ini": "2026-12-08T20:00:00Z",
+   "fin": "2026-12-08T22:00:00Z"
+  },
+  {
+   "dep": "champions",
+   "n": "Champions League · Aston Villa vs. PSG",
+   "ini": "2026-12-08T20:00:00Z",
+   "fin": "2026-12-08T22:00:00Z"
+  },
+  {
+   "dep": "champions",
+   "n": "Champions League · Arsenal vs. Real Madrid",
+   "ini": "2026-12-09T20:00:00Z",
+   "fin": "2026-12-09T22:00:00Z"
+  },
+  {
+   "dep": "champions",
+   "n": "Champions League · Borussia Dortmund vs. Inter",
+   "ini": "2026-12-09T20:00:00Z",
+   "fin": "2026-12-09T22:00:00Z"
   }
  ],
  "apps": {},
