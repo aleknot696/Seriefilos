@@ -37,7 +37,7 @@ import org.json.JSONObject;
 public class TeleServicio extends Service {
     static final String PREF = "tele";
     static final String PARAR = "ar.miramas.app.TELE_PARAR";
-    private static final String CANAL = "tele";
+    private static final String CANAL = "tele_min";
     private volatile boolean vivo;
     private Thread hilo, hiloS;
     private OkHttpClient cli;
@@ -139,7 +139,9 @@ public class TeleServicio extends Service {
     private void notificar(String texto) {
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= 26 && nm != null) {
-            NotificationChannel ch = new NotificationChannel(CANAL, "Registro de la tele", NotificationManager.IMPORTANCE_LOW);
+            nm.deleteNotificationChannel("tele");
+            NotificationChannel ch = new NotificationChannel(CANAL, "Seguimiento automático", NotificationManager.IMPORTANCE_MIN);
+            ch.setShowBadge(false);
             nm.createNotificationChannel(ch);
         }
         int fl = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
@@ -147,13 +149,17 @@ public class TeleServicio extends Service {
         PendingIntent parar = PendingIntent.getService(this, 1, new Intent(this, TeleServicio.class).setAction(PARAR), fl);
         android.app.Notification n = new NotificationCompat.Builder(this, CANAL)
             .setSmallIcon(R.drawable.ic_stat_miramas)
-            .setContentTitle("Mirá+ registra tus teles")
-            .setContentText(texto)
+            .setContentTitle("Seguimiento automático activo")
+            .setContentText("Tocá para abrir Mirá+")
             .setOngoing(true)
+            .setSilent(true)
+            .setShowWhen(false)
+            .setPriority(NotificationCompat.PRIORITY_MIN)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setContentIntent(abrir)
-            .addAction(0, "Parar", parar)
+            .addAction(0, "Pausar", parar)
             .build();
-        if (texto.equals(ultTexto) && hilo != null) return;
+        if (hilo != null && !ultTexto.isEmpty()) return;
         ultTexto = texto;
         if (hilo == null) ServiceCompat.startForeground(this, 7, n, Build.VERSION.SDK_INT >= 29 ? ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE : 0);
         else if (nm != null) nm.notify(7, n);
