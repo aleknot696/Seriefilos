@@ -1,4 +1,4 @@
-package ar.seriefilos.app;
+package ar.miramas.app;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;

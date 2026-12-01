@@ -1,4 +1,4 @@
-package ar.seriefilos.app;
+package ar.miramas.app;
 
 import android.app.AlarmManager;
 import android.content.Context;

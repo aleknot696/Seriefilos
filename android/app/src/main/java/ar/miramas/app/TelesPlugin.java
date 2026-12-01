@@ -1,4 +1,4 @@
-package ar.seriefilos.app;
+package ar.miramas.app;
 
 import android.content.Context;
 import android.net.wifi.WifiManager;
@@ -70,7 +70,7 @@ public class TelesPlugin extends Plugin {
             WifiManager.MulticastLock lock = null;
             try {
                 WifiManager wm = (WifiManager) getContext().getApplicationContext().getSystemService(Context.WIFI_SERVICE);
-                if (wm != null) { lock = wm.createMulticastLock("seriefilos"); lock.acquire(); }
+                if (wm != null) { lock = wm.createMulticastLock("miramas"); lock.acquire(); }
                 MulticastSocket s = new MulticastSocket();
                 s.setSoTimeout(400);
                 InetAddress grp = InetAddress.getByName("239.255.255.250");

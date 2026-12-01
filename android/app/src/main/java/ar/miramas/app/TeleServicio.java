@@ -1,4 +1,4 @@
-package ar.seriefilos.app;
+package ar.miramas.app;
 
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -36,7 +36,7 @@ import org.json.JSONObject;
  */
 public class TeleServicio extends Service {
     static final String PREF = "tele";
-    static final String PARAR = "ar.seriefilos.app.TELE_PARAR";
+    static final String PARAR = "ar.miramas.app.TELE_PARAR";
     private static final String CANAL = "tele";
     private volatile boolean vivo;
     private Thread hilo, hiloS;
@@ -82,13 +82,13 @@ public class TeleServicio extends Service {
         try {
             if (wl == null) {
                 PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
-                wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "seriefilos:tele");
+                wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "miramas:tele");
                 wl.setReferenceCounted(false);
             }
             if (!wl.isHeld()) wl.acquire();
             if (wfl == null) {
                 WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
-                wfl = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "seriefilos:tele");
+                wfl = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "miramas:tele");
                 wfl.setReferenceCounted(false);
             }
             if (!wfl.isHeld()) wfl.acquire();
@@ -146,8 +146,8 @@ public class TeleServicio extends Service {
         PendingIntent abrir = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), fl);
         PendingIntent parar = PendingIntent.getService(this, 1, new Intent(this, TeleServicio.class).setAction(PARAR), fl);
         android.app.Notification n = new NotificationCompat.Builder(this, CANAL)
-            .setSmallIcon(R.drawable.ic_stat_seriefilos)
-            .setContentTitle("Seriéfilos registra tus teles")
+            .setSmallIcon(R.drawable.ic_stat_miramas)
+            .setContentTitle("Mirá+ registra tus teles")
             .setContentText(texto)
             .setOngoing(true)
             .setContentIntent(abrir)

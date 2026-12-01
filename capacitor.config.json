@@ -1,9 +1,9 @@
 {
-  "appId": "ar.seriefilos.app",
-  "appName": "Seriéfilos",
+  "appId": "ar.miramas.app",
+  "appName": "Mirá+",
   "webDir": "www",
   "android": { "backgroundColor": "#0b0b0c" },
   "plugins": {
-    "LocalNotifications": { "smallIcon": "ic_stat_seriefilos", "iconColor": "#FFD23F" }
+    "LocalNotifications": { "smallIcon": "ic_stat_miramas", "iconColor": "#FFD23F" }
   }
 }

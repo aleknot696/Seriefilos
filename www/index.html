@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0b0c">
-<title>Seriéfilos</title>
+<title>Mirá+</title>
 <link rel="icon" href="icon.svg">
 <style>
-/* Seriéfilos: pagá solo lo que ves. Tema "Marquesina": sala oscura y acento amarillo de cartel de cine. */
+/* Mirá+: mirá más, pagá menos. Tema "Marquesina": sala oscura y acento amarillo de cartel de cine. */
 @font-face{font-family:'Space Grotesk';font-weight:700 800;font-display:swap;src:url(fonts/space-grotesk-700.woff2) format('woff2')}
 :root{color-scheme:dark;--bg:#0b0b0c;--card:#17171a;--soft:#222226;--ink:#f4f4f5;--mut:#a6a6ae;--line:#2a2a2f;--ac:#0b0b0c;--ac2:#2a2a2f;--btn:#ffd23f;--btnink:#111;--amb:#ffd23f;--amb2:#ffd23f;--ok:#7ee2a8;--bad:#ff7d8a;--focus:#ffd23f;--disp:'Space Grotesk',system-ui,sans-serif}
 *{box-sizing:border-box;min-width:0}
@@ -20,7 +20,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--btn)}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 a{color:inherit}
 .top{background:var(--ac);color:var(--ink);padding:calc(14px + env(safe-area-inset-top)) 18px 14px;display:flex;align-items:center;gap:10px}
-.top h1{font-size:22px;flex:1;letter-spacing:-.01em;font-weight:800}.top h1 b{color:var(--amb)}
+.top .logo{width:30px;height:30px;margin-right:10px;flex:none}.top h1{font-size:22px;flex:1;letter-spacing:-.01em;font-weight:800}.top h1 b{color:var(--amb)}
 .top .ib{background:transparent;border:1px solid var(--line);color:var(--ink);border-radius:10px;min-width:44px;min-height:44px;font-size:18px}
 .hero{background:var(--ac);color:#fff;padding:4px 18px 24px}
 .hero small{color:var(--mut)}.big{font:800 44px/1.05 var(--disp);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
@@ -118,7 +118,7 @@ s{color:var(--mut);font-weight:400}
 .drow.drag{z-index:2;box-shadow:0 8px 24px #000c;border-radius:10px;outline:2px solid var(--amb)}.drow.drag .dh{color:var(--amb);cursor:grabbing}
 body.enob nav.tabs{display:none}body.enob main{padding-bottom:24px}
 .ob{max-width:560px;margin:0 auto}.obtop{display:flex;justify-content:space-between;align-items:center;min-height:44px;color:var(--mut);font-size:13px;margin-bottom:6px}
-.obhero{text-align:center;padding:30px 4px 0}.obhero h1{font:800 40px/1 var(--disp)}.obhero h1 b{color:var(--amb)}.obhero h2{font-size:24px;margin:18px 0 10px}.obhero p{font-size:16px;margin:0 0 10px}
+.obhero{text-align:center;padding:30px 4px 0}.obhero .logo{width:84px;height:84px;display:block;margin:0 auto 16px}.obhero h1{font:800 40px/1 var(--disp)}.obhero h1 b{color:var(--amb)}.obhero h2{font-size:24px;margin:18px 0 10px}.obhero p{font-size:16px;margin:0 0 10px}
 .obq{font-size:24px;margin:6px 0 8px}.obq2{font-size:18px;margin:16px 0 8px}.obseg{margin:16px 0}.obseg button{min-height:56px;font-size:20px}
 .obnext{width:100%;min-height:48px;margin-top:14px}.obya{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}.obya span{display:inline-flex;align-items:center;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:13px;color:var(--ok)}
 .foot{font-size:13px;color:var(--mut);text-align:center;margin:20px 0 6px}
@@ -126,7 +126,7 @@ body.enob nav.tabs{display:none}body.enob main{padding-bottom:24px}
 </style>
 </head>
 <body>
-<header class="top"><h1>Serié<b>filos</b></h1><button class="ib" data-go="ajustes" aria-label="Ajustes">⚙</button></header>
+<header class="top"><svg class="logo" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#ffd23f"/><path d="M38 30 L80 54 L38 78 Z" fill="#c99a00" stroke="#c99a00" stroke-width="8" stroke-linejoin="round"/><path d="M30 22 L72 46 L30 70 Z" fill="#0b0b0c" stroke="#0b0b0c" stroke-width="8" stroke-linejoin="round"/><circle cx="78" cy="22" r="14" fill="#0b0b0c"/><path d="M78 15v14M71 22h14" stroke="#ffd23f" stroke-width="5" stroke-linecap="round"/></svg><h1>Mirá<b>+</b></h1><button class="ib" data-go="ajustes" aria-label="Ajustes">⚙</button></header>
 <div id="hero"></div>
 <main id="view"></main>
 <nav class="tabs" aria-label="Secciones">
@@ -320,7 +320,7 @@ function vInicio(){subVencidas();const st=subTot(),pag=D.subs.filter(x=>subPaga(
   gastoGuardar();$('#hero').innerHTML=vGasto();gmSwipe();
   const al=alerts(),sg=sugerencia(),nx=D.series.filter(x=>x.prox&&x.prox.f&&dias(x.prox.f)>=0).sort((a,b)=>a.prox.f<b.prox.f?-1:1).slice(0,4);
   let h='';
-  if(D.intro&&!D.subs.length)h+='<div class="card"><h2>Pagá solo lo que ves</h2><p class="hint" style="margin-top:8px">Cargá tus plataformas, armá tu lista de lo que querés ver y sumá las series que esperan temporada nueva. Seriéfilos te dice qué plataforma activar cada mes, cuándo darte de baja sin quedarte a medias y si una promo te conviene.</p><div class="acts"><a class="btn" href="#plataformas">Cargar mis plataformas</a><button class="btn ghost" data-act="introx">Cerrar</button></div></div>';
+  if(D.intro&&!D.subs.length)h+='<div class="card"><h2>Mirá más, pagá menos</h2><p class="hint" style="margin-top:8px">Cargá tus plataformas, armá tu lista de lo que querés ver y sumá las series que esperan temporada nueva. Seriéfilos te dice qué plataforma activar cada mes, cuándo darte de baja sin quedarte a medias y si una promo te conviene.</p><div class="acts"><a class="btn" href="#plataformas">Cargar mis plataformas</a><button class="btn ghost" data-act="introx">Cerrar</button></div></div>';
   if(LN&&!D.notifOk)h+='<div class="card"><p style="margin:0 0 8px"><b>Activá las notificaciones</b> para que te avise de estrenos, de cuándo se corta una plataforma y del fin de tus promos.</p><button class="btn" data-act="notifs">Activar avisos</button></div>';
   h+=al;
   if(PL().cfg)h+=vAhoraInicio()+vDespuesInicio();
@@ -660,6 +660,8 @@ function depCard(s){const t=depTipo(s),O=depOps(s),el=depElegido(s),tt=depTempTx
   return h+(s.verif?'<p class="mut" style="margin:6px 0 0;font-size:12px">Datos revisados en '+esc(mesNom(s.verif))+'. Los derechos cambian: si ves algo distinto, avisame.</p>':'')+'</div>'}
 const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const mesNom=k=>MESES[+k.slice(5,7)-1]+' de '+k.slice(0,4);
+const fbMail=()=>{const v=VERSION+(BUILD.startsWith('__')?'':' (prueba '+BUILD+')'),m=(navigator.userAgent.match(/Android [\d.]+(; [^;)]+)?/)||[''])[0],tv=Object.values(D.teles||{}).map(x=>x.marca).join(', ');
+  return 'mailto:aleknot.696@gmail.com?subject='+encodeURIComponent('Comentarios sobre Mirá+ '+v)+'&body='+encodeURIComponent('\n\n\n— No borres esto, me ayuda a entender el problema —\nVersión: Mirá+ '+v+'\nCelular: '+(m||'—')+'\nTeles: '+(tv||'ninguna')+(S.tvRaw?'\nÚltimo error de tele: '+S.tvRaw.slice(0,300):''))};
 const depMail=q=>'mailto:aleknot.696@gmail.com?subject='+encodeURIComponent('Sumar a la guía de deportes: '+q)+'&body='+encodeURIComponent('Hola, me gustaría que la app sepa en qué plataforma se ve: '+q);
 function depRes(){const q=norm(S.depq||''),L=DEPS(),sig=D.dep||[];if(!L.length)return '<p class="mut">Cargando la guía…</p>';
   if(!q)return '<div class="chips" style="flex-wrap:wrap">'+L.map(s=>'<button class="chip" data-obdep="'+esc(s.id)+'" aria-pressed="'+sig.includes(s.id)+'">'+esc(s.n)+'</button>').join('')+'</div>';
@@ -691,7 +693,7 @@ function depNotifs(now,at){const out=[],ok=d=>d.getTime()>now+6e4;
   (D.dep||[]).forEach(id=>{const s=depBy(id);if(!s||!s.cambio||!s.cambio.desde)return;const d=at(addD(s.cambio.desde+'-01',0,-30));if(ok(d))out.push({id:hid('dc'+id+s.cambio.desde),title:'Cambian los derechos de '+s.n,body:s.cambio.txt,isExactNotification:false,schedule:{at:d,allowWhileIdle:true}})});
   return out}
 function depAgregarSub(){(D.dep||[]).forEach(id=>{const s=depBy(id);if(!s)return;depSvcOps(s).forEach(o=>{if(D.subs.some(x=>x.svc===o.svc))return;const plan=o.plan||planBarato(o.svc);D.subs.push(depActivo(o.svc)?{svc:o.svc,plan,rot:true}:{svc:o.svc,plan,rot:true,pausa:true})})})}
-/* ===== Teles: prueba de conexión con los televisores de casa (Samsung y LG) ===== */
+/* ===== Teles: conexión con los televisores de casa (Samsung y LG) ===== */
 const LGREG={"forcePairing":false,"pairingType":"PROMPT","manifest":{"appVersion":"1.1","manifestVersion":1,"permissions":["LAUNCH","LAUNCH_WEBAPP","APP_TO_APP","CLOSE","TEST_OPEN","TEST_PROTECTED","CONTROL_AUDIO","CONTROL_DISPLAY","CONTROL_INPUT_JOYSTICK","CONTROL_INPUT_MEDIA_RECORDING","CONTROL_INPUT_MEDIA_PLAYBACK","CONTROL_INPUT_TV","CONTROL_POWER","CONTROL_TV_SCREEN","READ_APP_STATUS","READ_CURRENT_CHANNEL","READ_INPUT_DEVICE_LIST","READ_NETWORK_STATE","READ_RUNNING_APPS","READ_TV_CHANNEL_LIST","WRITE_NOTIFICATION_TOAST","READ_POWER_STATE","READ_COUNTRY_INFO","CONTROL_INPUT_TEXT","CONTROL_MOUSE_AND_KEYBOARD","READ_INSTALLED_APPS","READ_SETTINGS"],"signatures":[{"signature":"eyJhbGdvcml0aG0iOiJSU0EtU0hBMjU2Iiwia2V5SWQiOiJ0ZXN0LXNpZ25pbmctY2VydCIsInNpZ25hdHVyZVZlcnNpb24iOjF9.hrVRgjCwXVvE2OOSpDZ58hR+59aFNwYDyjQgKk3auukd7pcegmE2CzPCa0bJ0ZsRAcKkCTJrWo5iDzNhMBWRyaMOv5zWSrthlf7G128qvIlpMT0YNY+n/FaOHE73uLrS/g7swl3/qH/BGFG2Hu4RlL48eb3lLKqTt2xKHdCs6Cd4RMfJPYnzgvI4BNrFUKsjkcu+WD4OO2A27Pq1n50cMchmcaXadJhGrOqH5YmHdOCj5NSHzJYrsW0HPlpuAx/ECMeIZYDh6RMqaFM2DXzdKX9NmmyqzJ3o/0lkk/N97gfVRLW5hA29yeAwaCViZNCP8iC9aO0q9fQojoa7NQnAtw==","signatureVersion":1}],"signed":{"appId":"com.lge.test","created":"20140509","localizedAppNames":{"":"LG Remote App","ko-KR":"리모컨 앱","zxx-XX":"ЛГ Rэмotэ AПП"},"localizedVendorNames":{"":"LG Electronics"},"permissions":["TEST_SECURE","CONTROL_INPUT_TEXT","CONTROL_MOUSE_AND_KEYBOARD","READ_INSTALLED_APPS","READ_LGE_SDX","READ_NOTIFICATIONS","SEARCH","WRITE_SETTINGS","WRITE_NOTIFICATION_ALERT","CONTROL_POWER","READ_CURRENT_CHANNEL","READ_RUNNING_APPS","READ_UPDATE_INFO","UPDATE_FROM_REMOTE_APP","READ_LGE_TV_INPUT_EVENTS","READ_TV_CURRENT_TIME"],"serial":"2f930e2d2cfe083771f68e4fe7bb07","vendorId":"com.lge"}}};
 const TL=()=>NAT&&NAT.TL,WSH={};let tvLis=false;
 function wsAbrir(url){return new Promise(async(res,rej)=>{const q=[],wait=[];let id,ab=false;
@@ -703,42 +705,40 @@ function wsAbrir(url){return new Promise(async(res,rej)=>{const q=[],wait=[];let
     else{let m;try{m=JSON.parse(e.data)}catch(x){return}const w=wait.find(w=>w.f(m));if(w){wait.splice(wait.indexOf(w),1);w.rs(m)}else q.push(m)}}})}
 const tvLog=t=>{if(!S.tv.log.includes(t))S.tv.log.push(t);render()};
 function tvErr(e,tv){const m=String(e&&e.message||e);
-  if(/unauthorized/.test(m))return 'La Samsung rechazó la conexión. En la tele: Configuración → General → Administrador de dispositivos externos → Administrador de conexión de dispositivos. En “Lista de dispositivos” borrá Seriefilos si aparece, y en “Notificación de acceso” elegí “Solo la primera vez”. Después probá de nuevo con la tele prendida y mirando la pantalla.';
-  if(/no respondió a tiempo ·/.test(m)&&tv&&tv.marca==='Samsung')return 'La Samsung no contestó el permiso en 60 segundos. Probá de nuevo mirando la tele: tiene que aparecer un cartel “Seriefilos quiere conectarse” y hay que elegir Permitir con el control. Si no aparece, en la tele andá a Configuración → General → Administrador de dispositivos externos → Administrador de conexión de dispositivos: en “Lista de dispositivos” poné Seriefilos en Permitir (o borralo) y en “Notificación de acceso” elegí “Solo la primera vez”.';
+  if(/unauthorized/.test(m))return 'La Samsung rechazó la conexión. En la tele: Configuración → General → Administrador de dispositivos externos → Administrador de conexión de dispositivos. En “Lista de dispositivos” borrá Mira+ si aparece, y en “Notificación de acceso” elegí “Solo la primera vez”. Después probá de nuevo con la tele prendida y mirando la pantalla.';
+  if(/no respondió a tiempo ·/.test(m)&&tv&&tv.marca==='Samsung')return 'La Samsung no contestó el permiso en 60 segundos. Probá de nuevo mirando la tele: tiene que aparecer un cartel “Mira+ quiere conectarse” y hay que elegir Permitir con el control. Si no aparece, en la tele andá a Configuración → General → Administrador de dispositivos externos → Administrador de conexión de dispositivos: en “Lista de dispositivos” poné Mira+ en Permitir (o borralo) y en “Notificación de acceso” elegí “Solo la primera vez”.';
   if(/timeOut/.test(m))return 'La tele no contestó el permiso a tiempo. Probá de nuevo y tocá Permitir en la pantalla de la tele.';
   if(/Timeout|failed to connect|ECONNREFUSED|unreachable|No route/i.test(m))return 'No llegué a la tele.'+(/from \/(?!192\.168|10\.0\.|172\.)/.test(m)?' Tu celular no está en el Wi-Fi de casa (está usando datos móviles): conectalo al Wi-Fi y probá de nuevo.':' Fijate que la tele esté prendida y el celular en el mismo Wi-Fi.')+(tv&&tv.marca==='LG'?' En la LG además tiene que estar activado: Configuración → Red → LG Connect Apps (o “Encender con Wi-Fi/móvil”).':'');
   return m}
 async function tvBuscar(){S.tv={busy:'buscar',tvs:[],log:[],res:{}};render();
   try{const r=await TL().buscar({ms:4000}),g={};
     (r.tvs||[]).forEach(t=>{const x=g[t.ip]=g[t.ip]||{ip:t.ip,txt:''};x.txt+=' '+t.server+' '+t.st+' '+t.location});
-    for(const x of Object.values(g)){x.marca=/webos|lge/i.test(x.txt)?'LG':/samsung|tizen/i.test(x.txt)?'Samsung':'';if(!x.marca)continue;x.nombre=x.marca==='LG'?'LG webOS':'Samsung';
+    for(const x of Object.values(g)){x.marca=/webos|lge/i.test(x.txt)?'LG':/samsung|tizen/i.test(x.txt)?'Samsung':'';if(!x.marca)continue;x.nombre=x.marca==='LG'?'LG':'Samsung';
       if(x.marca==='Samsung'){try{const h=await TL().http({url:'http://'+x.ip+':8001/api/v2/'}),j=JSON.parse(h.body||'{}');if(j.device)x.nombre=(j.device.name||'Samsung')+(j.device.modelName?' ('+j.device.modelName+')':'')}catch(e){}}
       S.tv.tvs.push(x)}
-    if(!S.tv.tvs.length){S.tv.log.push('No encontré teles Samsung ni LG. ¿El celular está en el mismo Wi-Fi y las teles prendidas?'+(r.error?' ('+r.error+')':''));const n=Object.keys(g).length;if(n)S.tv.log.push('Respondieron '+pl(n,'aparato')+' que no son teles.')}}
-  catch(e){S.tv.log.push('Error al buscar: '+(e.message||e))}
+    if(!S.tv.tvs.length){S.tv.log.push('No encontré teles Samsung ni LG. ¿El celular está en el mismo Wi-Fi y las teles prendidas?');const n=Object.keys(g).length;if(n)S.tv.log.push('Respondieron '+pl(n,'aparato')+' que no son teles.')}}
+  catch(e){S.tvRaw=String(e.message||e);S.tv.log.push('No pude buscar teles. Fijate que el celular esté en el Wi-Fi de casa y probá de nuevo.')}
   S.tv.busy='';render()}
 const tvApp=a=>{const v=svcFromNet(a);return v?'<b>'+esc(svcName(v))+'</b> <small class="mut">('+esc(a)+')</small>':'<b>'+esc(a)+'</b>'};
 async function lgVer(tv,M){let s;
-  try{s=await wsAbrir('wss://'+tv.ip+':3001')}catch(e){tvLog('Conexión segura no disponible, pruebo la común…');s=await wsAbrir('ws://'+tv.ip+':3000')}
+  try{s=await wsAbrir('wss://'+tv.ip+':3001')}catch(e){s=await wsAbrir('ws://'+tv.ip+':3000')}
   const pay=JSON.parse(JSON.stringify(LGREG));if(M.key)pay['client-key']=M.key;
-  s.send({type:'register',id:'reg0',payload:pay});if(!M.key)tvLog('Mirá la tele LG: si aparece un cartel pidiendo permiso, aceptalo.');
+  s.send({type:'register',id:'reg0',payload:pay});
   let r=await s.esperar(m=>m.id==='reg0'&&(m.type==='registered'||m.type==='error'),60000),usado=pay;
   if(r.type==='error'&&/blacklist/i.test(r.error||'')){const u=usado={forcePairing:false,pairingType:'PROMPT',manifest:{manifestVersion:1,appVersion:'1.1',permissions:LGREG.manifest.permissions}};if(M.key)u['client-key']=M.key;
-    s.send({type:'register',id:'reg1',payload:u});tvLog('Mirá la tele LG: si aparece un cartel pidiendo permiso, aceptalo.');r=await s.esperar(m=>m.id==='reg1'&&(m.type==='registered'||m.type==='error'),60000)}
+    s.send({type:'register',id:'reg1',payload:u});r=await s.esperar(m=>m.id==='reg1'&&(m.type==='registered'||m.type==='error'),60000)}
   if(r.type==='error'){s.cerrar();throw new Error(r.error||'La tele no dio permiso')}
   M.key=r.payload&&r.payload['client-key'];if(M.key){usado['client-key']=M.key;M.reg=JSON.stringify(usado)}
   s.send({type:'request',id:'fg',uri:'ssap://com.webos.applicationManager/getForegroundAppInfo'});
   const f=await s.esperar(m=>m.id==='fg',8000);const a=(f.payload&&f.payload.appId)||'';
-  s.send({type:'request',id:'md',uri:'ssap://com.webos.media/getForegroundAppInfo'});let md='';
-  try{const r2=await s.esperar(m=>m.id==='md',6000),L=r2.payload&&r2.payload.foregroundAppInfo;
-    md=r2.type==='error'||!L?'<br>Reproducción: <span class="mut">la tele no lo informa'+(r2.error?' ('+esc(r2.error)+')':'')+'</span>':!L.length?'<br>Reproducción: <b>no hay ningún video cargado</b>':'<br>Reproducción: '+L.map(x=>'<b>'+esc(({playing:'reproduciendo',paused:'en pausa',loaded:'cargado, sin reproducir',unloaded:'cerrado'})[x.playState]||x.playState||'sin estado')+'</b> <small class="mut">('+esc(x.appId||'')+')</small>').join(', ')}
-  catch(e){md='<br>Reproducción: <span class="mut">la tele no respondió</span>'}
-  s.cerrar();
-  return a?'Abierta ahora: '+tvApp(a)+md:'La tele respondió, pero no dijo qué app está abierta: '+esc(JSON.stringify(f.payload||f).slice(0,200))}
-async function samVer(tv,M){const nm=encodeURIComponent(btoa('Seriefilos'));let s=await wsAbrir('wss://'+tv.ip+':8002/api/v2/channels/samsung.remote.control?name='+nm+(M.token?'&token='+M.token:''));
-  if(!M.token)tvLog('Mirá la tele Samsung: si aparece un cartel pidiendo permiso, tocá Permitir.');
+  s.send({type:'request',id:'md',uri:'ssap://com.webos.media/getForegroundAppInfo'});let rep=false;
+  try{const r2=await s.esperar(m=>m.id==='md',6000),L=r2.payload&&r2.payload.foregroundAppInfo;rep=!!(L&&L.some(x=>x.playState==='playing'))}catch(e){}
+  s.cerrar();const v=a&&svcFromNet(a);
+  return '<b class="ok">Conectada.</b> '+(v?'Ahora tiene abierto <b>'+esc(svcName(v))+'</b>'+(rep?', reproduciendo.':'.'):'Abrí una plataforma en la tele y tocá Probar para ver que la reconozco.')}
+async function samVer(tv,M){const nm=encodeURIComponent(btoa('Mira+'));let s=await wsAbrir('wss://'+tv.ip+':8002/api/v2/channels/samsung.remote.control?name='+nm+(M.token?'&token='+M.token:''));
+  
   let c;try{c=await s.esperar(m=>/^ms\.channel\.(connect|unauthorized|timeOut|ready)$/.test(m.event),45000)}
-  catch(e){const L1=s.log.slice();s.cerrar();tvLog('Pruebo la conexión sin cifrar…');
+  catch(e){const L1=s.log.slice();s.cerrar();
     try{s=await wsAbrir('ws://'+tv.ip+':8001/api/v2/channels/samsung.remote.control?name='+nm);c=await s.esperar(m=>/^ms\.channel\.(connect|unauthorized|timeOut|ready)$/.test(m.event),20000)}
     catch(e2){const L2=s&&s.log?s.log:[];if(s)s.cerrar();throw new Error('La tele no respondió a tiempo · 8002: '+(L1.join(' | ')||'nada')+' · 8001: '+(L2.join(' | ')||String(e2.message||e2)))}}
   if(c.event!=='ms.channel.connect'){s.cerrar();throw new Error('La tele no dio permiso ('+c.event+')')}
@@ -746,50 +746,57 @@ async function samVer(tv,M){const nm=encodeURIComponent(btoa('Seriefilos'));let 
   s.send({method:'ms.channel.emit',params:{event:'ed.installedApp.get',to:'host'}});
   let L,via='lista';try{const a=await s.esperar(m=>m.event==='ed.installedApp.get',10000);L=((a.data&&a.data.data)||[]).filter(x=>svcFromNet(x.name))}
   catch(e){via='ids';L=SAMIDS_().map(([name,appId])=>({name,appId}))}
-  s.cerrar();if(!L.length)return 'Conectó, pero no encontré apps de plataformas instaladas.';
-  const out=[],ok=[];for(const x of L){let st='no pude saber';try{const h=await TL().http({url:'http://'+tv.ip+':8001/api/v2/applications/'+x.appId});if(h.status===200){ok.push([x.name,x.appId]);const j=JSON.parse(h.body||'{}');st=j.visible?'<b class="ok">en pantalla</b>':j.running?'abierta atrás':'cerrada'}else st='no responde ('+esc(String(h.status||h.error||''))+')'}catch(e){}if(via==='ids'&&/404/.test(st))continue;out.push(esc(x.name)+': '+st+(via==='ids'?' <small class="mut">('+esc(x.appId)+')</small>':''))}
-  if(ok.length){M.ids=ok;save()}
-  return '<b class="ok">Conectó con la Samsung.</b>'+(via==='ids'?' <small class="mut">(la tele no pasó la lista de apps; pregunté por las conocidas)</small>':'')+'<br>'+(out.join('<br>')||'Ninguna app de plataformas respondió.')}
+  s.cerrar();if(!L.length)return 'Me conecté, pero no encontré plataformas instaladas en esta tele.';
+  const ok=[];let vis='';for(const x of L){try{const h=await TL().http({url:'http://'+tv.ip+':8001/api/v2/applications/'+x.appId});if(h.status===200){ok.push([x.name,x.appId]);const j=JSON.parse(h.body||'{}');if(j.visible)vis=x.name}}catch(e){}}
+  if(ok.length){M.ids=ok;save()}else return 'Me conecté, pero no encontré plataformas instaladas en esta tele.';
+  const v=vis&&svcFromNet(vis);return '<b class="ok">Conectada.</b> '+(v?'Ahora tiene abierto <b>'+esc(svcName(v))+'</b>.':'Abrí una plataforma en la tele y tocá Probar para ver que la reconozco.')}
 const SAMIDS0=[['Netflix','3201907018807'],['Netflix','11101200001'],['Prime Video','3201910019365'],['Prime Video','3201512006785'],['Disney+','3201901017640'],['Apple TV','3201807016597'],['HBO Max','3201601007230'],['HBO Max','3202301029760'],['Paramount+','3201710014981'],['Crunchyroll','3201703012079'],['YouTube','111299001912']];
 async function tvVer(ip){const tv=S.tv.tvs.find(t=>t.ip===ip);if(!tv)return;D.teles=D.teles||{};const M=D.teles[ip]=D.teles[ip]||{marca:tv.marca};
   S.tv.busy=ip;S.tv.res[ip]='';render();
-  try{S.tv.res[ip]=await(tv.marca==='LG'?lgVer(tv,M):samVer(tv,M));save()}catch(e){S.tv.res[ip]='<span class="bad">'+esc(tvErr(e,tv))+'</span><br><small class="mut">'+esc(String(e&&e.message||e).slice(0,600))+'</small>'}
+  try{S.tv.res[ip]=await(tv.marca==='LG'?lgVer(tv,M):samVer(tv,M));save();
+    if(tv.marca==='LG'&&M.reg&&!(S.reg&&S.reg.activo))regIniciar(ip,true);else if(tv.marca==='Samsung'&&(M.ids||[]).length&&TL().regSamsung&&!(S.reg&&S.reg.samIp))samReg(ip,true)}
+  catch(e){S.tvRaw=String(e&&e.message||e).slice(0,600);S.tv.res[ip]='<span class="bad">'+esc(tvErr(e,tv))+'</span>'}
   S.tv.busy='';render()}
-/* registro de la tele LG (prueba): un servicio del celular anota qué app está en pantalla */
+/* marcado automático: un servicio del celular anota qué app está en pantalla */
 const hhmm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 const tvNoPlat=a=>/^com\.webos\.app\.(home|homeconnect|launcher|livetv|hdmi|inputcommon|discovery|tvhotkey|channelsetting|softwareupdate)|^com\.webos\.app\.|^$/.test(a);
-const tvNom=a=>{const v=svcFromNet(a);return v?svcName(v):tvNoPlat(a)?(/home|launcher/.test(a)?'Inicio de la tele':/livetv/.test(a)?'TV en vivo':/hdmi/.test(a)?'Entrada HDMI':a):a};
+const tvNom=a=>{const v=svcFromNet(a);return v?svcName(v):tvNoPlat(a)?(/home|launcher/.test(a)?'Inicio de la tele':/livetv/.test(a)?'TV en vivo':/hdmi/.test(a)?'Entrada HDMI':'Otra app'):(/^[\w-]+(\.[\w-]+)+$/.test(a)?'Otra app':a)};
 async function regLeer(){if(!TL()||!TL().regLeer)return;try{const r=await TL().regLeer();let L=[];try{L=JSON.parse(r.sesiones||'[]')}catch(e){}S.reg={activo:r.activo,L,app:r.app,desde:r.desde,visto:r.visto,error:r.error,rep:+r.rep||0,repDesde:+r.repDesde||0,md:r.md||'',mdOk:!!r.mdOk,samIp:r.samIp||'',sApp:r.sApp||'',sDesde:+r.sDesde||0};if(S.route==='ajustes')render();await regProcesar();regVentEnviar()}catch(e){}}
 async function regIniciar(ip,auto){const M=(D.teles||{})[ip];if(!M)return;
   if(!M.reg){if(auto)return;const tv={ip,marca:'LG'};S.tv=S.tv||{tvs:[],log:[],res:{}};S.tv.busy=ip;render();try{S.tv.res[ip]=await lgVer(tv,M);save()}catch(e){S.tv.res[ip]='<span class="bad">'+esc(tvErr(e,tv))+'</span>';S.tv.busy='';render();return}S.tv.busy=''}
-  try{await TL().regIniciar({ip,reg:M.reg});D.teleReg=ip;save();scheduleNotifs();if(!auto)toast('Listo: registro la tele LG')}catch(e){toast('No pude empezar el registro: '+(e.message||e))}
+  try{await TL().regIniciar({ip,reg:M.reg});D.teleReg=ip;save();scheduleNotifs();if(!auto)toast('Listo: marcado automático activo')}catch(e){S.tvRaw=String(e.message||e);toast('No pude activar el marcado automático')}
   setTimeout(regLeer,800)}
 async function regParar(){try{await TL().regParar()}catch(e){}D.teleReg=null;D.teleSam=null;save();scheduleNotifs();setTimeout(regLeer,300)}
 async function samReg(ip,auto){const M=(D.teles||{})[ip];if(!M||!M.ids||!M.ids.length)return;const on=S.reg&&S.reg.samIp===ip&&!auto;
-  try{if(on){await TL().regSamsung({ip:''});D.teleSam=null;toast('Saqué la Samsung del registro')}else{await TL().regSamsung({ip,ids:JSON.stringify(M.ids)});D.teleSam=ip;if(!auto)toast('Listo: registro también la Samsung')}save()}catch(e){toast('No pude: '+(e.message||e))}
+  try{if(on){await TL().regSamsung({ip:''});D.teleSam=null;toast('Listo, no uso la Samsung')}else{await TL().regSamsung({ip,ids:JSON.stringify(M.ids)});D.teleSam=ip;if(!auto)toast('Listo: uso también la Samsung')}save()}catch(e){toast('No pude: '+(e.message||e))}
   setTimeout(regLeer,800)}
-function vRegistro(){const R=S.reg;if(!TL()||!TL().regLeer)return '';const lg=Object.entries(D.teles||{}).filter(([ip,m])=>m.marca==='LG');if(!lg.length&&!(R&&R.samIp))return '';
+function vRegistro(){const R=S.reg;if(!TL()||!TL().regLeer)return '';const lg=Object.entries(D.teles||{}).filter(([ip,m])=>m.marca==='LG'&&m.reg);if(!lg.length&&!(R&&R.samIp))return '';
   if(!R){setTimeout(regLeer,0);return ''}
   const ip=D.teleReg||(lg[0]||[])[0],hoy=new Date();hoy.setHours(0,0,0,0);const desde=hoy.getTime()-864e5*2;
   const L=R.L.filter(s=>s.hasta>=desde).slice().reverse();
-  let h='<div class="sep" style="margin-top:14px"><p style="margin:0"><b>Registro de '+(R.samIp&&lg.length?'las teles':R.samIp?'la Samsung':'la LG')+'</b> <span class="tag">'+(R.activo?'Registrando':'Parado')+'</span></p>'+
-    '<p class="mut" style="margin:4px 0 0;font-size:13px">Mientras está prendido, el celular queda conectado a la tele y anota qué plataforma está abierta y cuánto tiempo. Usá la tele normal y después comparamos con lo que viste. Gasta algo de batería; lo parás cuando quieras.</p>'+
-    '<p style="margin:6px 0 0;font-size:13px">'+(habHoras()?'Tu horario de series: <b>'+esc(habTxt())+'</b>. El registro se activa en ese horario y en los de los deportes que seguís; el resto del día queda en pausa.':'Todavía estoy aprendiendo tu horario de series (necesito unos 4 días con algo visto). Mientras tanto registro todo el día.')+'</p>'+
+  let h='<div class="sep" style="margin-top:14px"><p style="margin:0"><b>Marcado automático</b> <span class="tag">'+(R.activo?'Activo':'En pausa')+'</span></p>'+
+    '<p class="mut" style="margin:4px 0 0;font-size:13px">Mientras está activo, el celular queda atento a la tele y anota qué plataforma estuvo abierta y cuánto tiempo; con eso marco solo los episodios que viste. Usá la tele normal. Gasta un poco de batería; lo pausás cuando quieras.</p>'+
+    '<p style="margin:6px 0 0;font-size:13px">'+(habHoras()?'Tu horario de series: <b>'+esc(habTxt())+'</b>. Estoy atento en ese horario y en los de los deportes que seguís; el resto del día descanso.':'Todavía estoy aprendiendo tu horario de series (necesito unos 4 días con algo visto). Mientras tanto estoy atento todo el día.')+'</p>'+
     (habHoras()?'<label style="flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:14px;margin-top:6px"><input type="checkbox" data-habav'+(D.habAviso===false?'':' checked')+' style="width:20px;height:20px;min-height:0;margin:0"> Avisarme un rato antes de mi horario de series</label>':'')+
-    (R.error?'<p class="bad" style="margin:6px 0 0;font-size:14px">La tele cortó el registro ('+esc(R.error)+'). Tocá “¿Qué tiene abierto?” para volver a emparejar y empezá de nuevo.</p>':'')+
-    '<div class="acts">'+(R.activo?'<button class="btn ghost sm" data-act="regparar">Parar el registro</button>':ip?'<button class="btn sm" data-regini="'+esc(ip)+'">Empezar a registrar</button>':'')+'<button class="btn ghost sm" data-act="regleer">Actualizar</button></div>';
+    (R.error?'<p class="bad" style="margin:6px 0 0;font-size:14px">Se perdió la conexión con la tele. Tocá Probar para volver a conectarla y después Activar.</p>':'')+
+    '<div class="acts">'+(R.activo?'<button class="btn ghost sm" data-act="regparar">Pausar</button>':ip?'<button class="btn sm" data-regini="'+esc(ip)+'">Activar</button>':'')+'<button class="btn ghost sm" data-act="regleer">Actualizar</button></div>';
   if(R.sApp)h+='<p style="margin:8px 0 0;font-size:14px">Samsung ahora: <b>'+esc(R.sApp)+'</b> en pantalla desde las '+hhmm(R.sDesde)+' ('+Math.round((Date.now()-R.sDesde)/6e4)+' min)</p>';
   if(R.app){const rp=R.rep+(R.repDesde?Date.now()-R.repDesde:0);h+='<p style="margin:8px 0 0;font-size:14px">Ahora: <b>'+esc(tvNom(R.app))+'</b> desde las '+hhmm(R.desde)+' ('+Math.round((Date.now()-R.desde)/6e4)+' min abierta'+(R.mdOk?', '+Math.round(rp/6e4)+' reproduciendo'+(R.repDesde?' · <b class="ok">reproduciendo ahora</b>':' · en pausa o en el menú'):'')+')</p>'}
-  if(R.activo)h+='<p class="mut" style="margin:6px 0 0;font-size:12px">'+(R.mdOk?'La tele informa si hay un video reproduciéndose.':R.md?'La tele no informa la reproducción: '+esc(R.md.slice(0,120)):'Todavía no sé si la tele informa la reproducción.')+'</p>';
   h+=L.length?'<div style="margin-top:8px;font-size:14px">'+L.map(s=>{const min=Math.round((s.hasta-s.desde)/6e4),pl2=!!svcFromNet(s.app),d=new Date(s.desde),dia=d.getTime()>=hoy.getTime()?'Hoy':d.getTime()>=hoy.getTime()-864e5?'Ayer':fDM(ymd(d));
     return '<div class="row" style="padding:6px 0"><span'+(pl2?'':' class="mut"')+'>'+dia+' '+hhmm(s.desde)+'–'+hhmm(s.hasta)+' · '+(pl2?'<b>':'')+esc(tvNom(s.app))+(pl2?'</b>':'')+(s.tv==='samsung'?' <small class="mut">(Samsung)</small>':'')+'</span><span class="mut">'+min+' min'+(s.rep!=null?' · <b'+(pl2?' class="ok"':'')+'>'+Math.round(s.rep/6e4)+' repr.</b>':'')+'</span></div>'}).join('')+'</div>':(R.activo?'<p class="mut" style="margin:8px 0 0;font-size:14px">Todavía no hay nada anotado: se anota cada app que quede abierta más de un minuto.</p>':'');
   return h+'</div>'}
 
-function vTeles(){if(!TL())return '';const T=S.tv=S.tv||{tvs:[],log:[],res:{}};Object.entries(D.teles||{}).forEach(([ip,m])=>{if(!T.tvs.some(t=>t.ip===ip))T.tvs.push({ip,marca:m.marca,nombre:m.marca==='LG'?'LG webOS':'Samsung'})});
-  return '<div class="card"><h2>Teles (prueba)</h2><p class="hint">Probemos si tus teles Samsung y LG le dicen a la app qué está abierto. Prendé la tele, abrí una plataforma (por ejemplo Apple TV) y, con el celular en el mismo Wi-Fi, tocá Buscar.</p>'+
-    '<div class="acts"><button class="btn" data-act="tvbuscar"'+(T.busy?' disabled':'')+'>'+(T.busy==='buscar'?'Buscando…':'Buscar teles')+'</button></div>'+
-    T.tvs.map(t=>'<div class="sep"><p style="margin:0"><b>'+esc(t.nombre)+'</b> <small class="mut">· '+esc(t.ip)+'</small></p><div class="acts"><button class="btn ghost sm" data-tvver="'+esc(t.ip)+'"'+(T.busy?' disabled':'')+'>'+(T.busy===t.ip?'Consultando…':'¿Qué tiene abierto?')+'</button></div>'+(T.res[t.ip]?'<p style="margin:6px 0 0;font-size:14px">'+T.res[t.ip]+'</p>':'')+(t.marca==='Samsung'&&D.teles&&D.teles[t.ip]&&(D.teles[t.ip].ids||[]).length&&TL().regSamsung?'<div class="acts"><button class="btn ghost sm" data-samreg="'+esc(t.ip)+'">'+(S.reg&&S.reg.samIp===t.ip?'Quitar del registro':'Sumar al registro')+'</button></div><p class="mut" style="margin:4px 0 0;font-size:12px">La Samsung no informa si algo se reproduce: cuento solo los ratos de más de 15 minutos en pantalla.</p>':'')+'</div>').join('')+
-    (T.log.length?'<p class="mut" style="margin:10px 0 0;font-size:13px">'+T.log.map(esc).join('<br>')+'</p>':'')+vRegistro()+'</div>'}
+const tvOk=ip=>{const m=(D.teles||{})[ip];return !!(m&&(m.marca==='LG'?m.reg:(m.ids||[]).length))};
+function tvLista(ob){const T=S.tv=S.tv||{tvs:[],log:[],res:{}};Object.entries(D.teles||{}).forEach(([ip,m])=>{if(!T.tvs.some(t=>t.ip===ip))T.tvs.push({ip,marca:m.marca,nombre:m.marca==='LG'?'LG':'Samsung'})});
+  return '<div class="acts"><button class="btn'+(T.tvs.length?' ghost':'')+'" data-act="tvbuscar"'+(T.busy?' disabled':'')+'>'+(T.busy==='buscar'?'Buscando…':T.tvs.length?'Buscar de nuevo':'Buscar mi tele')+'</button></div>'+
+    T.tvs.map(t=>{const ok=tvOk(t.ip),sam=t.marca==='Samsung';return '<div class="sep"><p style="margin:0"><b>'+esc(t.nombre)+'</b>'+(ok?' <span class="tag">Conectada</span>':'')+'</p>'+
+      '<div class="acts"><button class="btn '+(ok?'ghost ':'')+'sm" data-tvver="'+esc(t.ip)+'"'+(T.busy?' disabled':'')+'>'+(T.busy===t.ip?'Conectando…':ok?'Probar':'Conectar')+'</button>'+
+      (!ob&&ok&&sam&&TL().regSamsung?'<button class="btn ghost sm" data-samreg="'+esc(t.ip)+'">'+(S.reg&&S.reg.samIp===t.ip?'No usar esta tele':'Usar esta tele')+'</button>':'')+'</div>'+
+      (T.busy===t.ip?'<p class="mut" style="margin:6px 0 0;font-size:14px">Mirá la tele: si aparece un cartel pidiendo permiso, aceptalo con el control.</p>':T.res[t.ip]?'<p style="margin:6px 0 0;font-size:14px">'+T.res[t.ip]+'</p>':'')+
+      (ok&&sam&&!ob?'<p class="mut" style="margin:4px 0 0;font-size:12px">Las Samsung no avisan si algo se está reproduciendo: cuento solo los ratos de más de 15 minutos con una plataforma en pantalla.</p>':'')+'</div>'}).join('')+
+    (T.log.length?'<p class="mut" style="margin:10px 0 0;font-size:14px">'+T.log.map(esc).join('<br>')+'</p>':'')}
+function vTeles(){if(!TL())return '';
+  return '<div class="card"><h2>Tu tele</h2><p class="hint">Si tenés una tele LG o Samsung, la app puede ver qué plataforma tenés abierta y marcar sola los episodios que viste. Prendé la tele, conectá el celular al mismo Wi-Fi y tocá Buscar mi tele.</p>'+tvLista(false)+vRegistro()+'</div>'}
 /* ===== Marcado automático: lo que la tele reprodujo → episodios (o un deporte) ===== */
 const REG=k=>(((CAT&&CAT.reglas)||{})[k])??({tramoMin:5,samMin:15,epFrac:0.2,samTol:0.25,evAntes:15,evDespues:30})[k];
 const F1N={'Practice 1':'Práctica 1','Practice 2':'Práctica 2','Practice 3':'Práctica 3','Qualifying':'Clasificación','Sprint Qualifying':'Clasificación sprint','Sprint Shootout':'Clasificación sprint','Sprint':'Sprint','Race':'Carrera'};
@@ -946,7 +953,7 @@ function ayuKey(){if(S.route==='paraver')return S.det?null:S.ptab==='plan'?'plan
 function ayuHTML(){const k=ayuKey();if(!k||(D.ayu||{})[k])return '';const a=AYU.find(x=>x[0]===k);return '<div class="ayu"><p>'+esc(a[2])+'</p><button class="btn ghost sm" data-ayuok="'+k+'">Entendido</button></div>'}
 function ayuMeter(h){const a=ayuHTML();if(!a)return h;if(h.startsWith('<nav class="seg"')){const i=h.indexOf('</nav>')+6;return h.slice(0,i)+a+h.slice(i)}return a+h}
 function vAyuda(){$('#hero').innerHTML='';return '<a class="back" href="#ajustes">'+ico('back')+'Ajustes</a><h2 style="margin:6px 0 12px">Cómo funciona</h2>'+
-  '<p class="hint">Seriéfilos te ayuda a pagar solo las plataformas que usás: sabe qué estás viendo, cuánto te falta y te dice cuándo activar y cuándo darte de baja.</p>'+
+  '<p class="hint">Mirá+ te ayuda a pagar solo las plataformas que usás: sabe qué estás viendo, cuánto te falta y te dice cuándo activar y cuándo darte de baja.</p>'+
   AYU.concat(AYU2.map(x=>[x[0],x[0],x[1]])).map(a=>'<div class="card"><h3 style="margin:0 0 4px;font-size:16px">'+esc(a[1])+'</h3><p style="margin:0;font-size:14px">'+esc(a[2])+'</p></div>').join('')+
   '<div class="acts"><button class="btn ghost sm" data-act="ayureset">Volver a mostrar las ayudas en cada sección</button></div>'}
 /* ===== Plan de rotación: una plataforma por vez, un mes cada una ===== */
@@ -1066,7 +1073,8 @@ function vAjustes(){$('#hero').innerHTML='';
   return '<div class="card"><h2>Cómo funciona</h2><p class="hint">Para qué sirve cada sección de la app, explicado en una línea.</p><div class="acts"><a class="btn ghost sm" href="#ayuda">Ver cómo funciona</a></div></div>'+(PL().cfg?vPlanCfg(true):'')+vDepAjustes()+vTeles()+'<div class="card"><h2>Configuración inicial</h2><p class="hint">Volvé a hacer la bienvenida: buscar lo que estás mirando, cómo pagás cada plataforma y tu ritmo. No borra nada de lo que ya tenés.</p><div class="acts"><button class="btn ghost" data-act="obrehacer">Volver a hacerla</button></div></div>'+'<div class="card"><h2>Avisos</h2><div class="form" style="margin-top:10px"><label>Avisarme de estrenos (días antes)<input inputmode="numeric" data-cfg="avisoEstreno" value="'+esc(D.avisoEstreno)+'"></label><label>Avisarme de cortes (días antes)<input inputmode="numeric" data-cfg="aviso" value="'+esc(D.aviso)+'"></label></div>'+(LN?'<div class="acts"><button class="btn ghost" data-act="notifs">'+(D.notifOk?'Revisar permiso de notificaciones':'Activar notificaciones')+'</button></div>':'')+'</div>'+
    '<div class="card"><h2>Dólar</h2><p class="hint">Para las plataformas que cobran en dólares uso el dólar oficial más '+esc(rec())+'% de impuestos. Hoy: '+fmt(dolar())+'.</p><div class="form"><label>Usar otro valor (0 = automático)<input inputmode="numeric" data-cfg="dolarManual" value="'+esc(D.dolarManual||0)+'"></label></div></div>'+
    '<div class="card"><h2>Tus datos</h2><p class="hint">Todo queda guardado solo en este celular. Hacé una copia si vas a cambiar de teléfono.</p><div class="acts"><button class="btn ghost" data-act="exp">Exportar copia</button><label class="btn ghost" style="flex-direction:row;color:var(--ink);font-size:16px">Importar copia<input type="file" accept="application/json,.json,text/plain,application/octet-stream" data-imp hidden></label><button class="btn ghost" data-act="borrar" style="color:var(--bad)">Borrar todo</button></div></div>'+
-   '<div class="card"><h2>Acerca de</h2><p class="hint" style="margin-top:6px">Seriéfilos '+VERSION+(BUILD.startsWith('__')?'':' (prueba '+BUILD+')')+'. Precios y promos de referencia para Argentina, revisados una vez por mes; pueden variar. Datos de series de TVmaze (CC BY-SA). “Mejor puntuadas”: datos y carátulas de TMDB; esta app usa la API de TMDB pero no está avalada ni certificada por TMDB. Disponibilidad en plataformas: JustWatch. Búsquedas en JustWatch. Seriéfilos no está afiliada a ninguna plataforma.</p><a class="btn ghost" href="https://aleknot696.github.io/Seriefilos/privacidad.html" target="_blank" rel="noopener">Política de privacidad</a></div>'}
+   '<div class="card"><h2>¿Algo no anda o tenés una idea?</h2><p class="hint">Contame qué pasó o qué te gustaría que haga la app. El mail ya lleva la versión que tenés instalada.</p><div class="acts"><a class="btn" href="'+esc(fbMail())+'">Enviar comentarios</a></div></div>'+
+   '<div class="card"><h2>Acerca de</h2><p class="hint" style="margin-top:6px">Mirá+ '+VERSION+(BUILD.startsWith('__')?'':' (prueba '+BUILD+')')+'. Precios y promos de referencia para Argentina, revisados una vez por mes; pueden variar. Datos de series de TVmaze (CC BY-SA). “Mejor puntuadas”: datos y carátulas de TMDB; esta app usa la API de TMDB pero no está avalada ni certificada por TMDB. Disponibilidad en plataformas: JustWatch. Búsquedas en JustWatch. Mirá+ no está afiliada a ninguna plataforma.</p><a class="btn ghost" href="https://aleknot696.github.io/Seriefilos/privacidad.html" target="_blank" rel="noopener">Política de privacidad</a></div>'}
 const VIEWS={ob:vOb,inicio:vInicio,plataformas:vPlataformas,paraver:vParaver,descubrir:()=>{$('#hero').innerHTML='';return S.info?vInfo():vDesc()},ayuda:vAyuda,promos:vPromos,ajustes:vAjustes};
 function render(){
   $('#view').innerHTML=ayuMeter(VIEWS[S.route]());
@@ -1223,15 +1231,15 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
       if(x.tvm){try{await serCheck(x);save();render()}catch(err){}}toast('Agregada');break}
     case 'serref':toast('Revisando…');serRefresh(true);break;
     case 'sertow':{const x=C.series[+d.i],P=x.prox||{},tp=P.temp||+x.ult+1;C.watch.push({id:uid(),t:x.t+' (T'+tp+')',svc:x.svc,tipo:'Serie',tvm:x.tvm||null,img:x.img||''});x.ult=tp;x.prox=null;delete x.chk;save();render();toast('En “Para ver”. Queda en espera de la T'+(tp+1));if(x.tvm)serCheck(x).then(()=>{save();render()}).catch(()=>{});break}
-    case 'exp':{const txt=JSON.stringify({app:'seriefilos',version:1,exportado:new Date().toISOString(),datos:D},null,1),nom='seriefilos-copia-'+today()+'.json';
+    case 'exp':{const txt=JSON.stringify({app:'seriefilos',version:1,exportado:new Date().toISOString(),datos:D},null,1),nom='mira-mas-copia-'+today()+'.json';
       if(NAT){/* En Android: se guarda en la app y se abre "Compartir" para mandarla a Drive, mail, WhatsApp o Archivos */
         try{const w=await NAT.FS.writeFile({path:nom,data:txt,directory:'CACHE',encoding:'utf8'});
-          try{await NAT.SH.share({title:'Copia de Seriéfilos',text:'Copia de mis datos de Seriéfilos ('+today()+')',files:[w.uri],dialogTitle:'Guardar o enviar la copia'})}catch(x){if(!/cancel/i.test(String(x&&x.message||x)))throw x;break}
+          try{await NAT.SH.share({title:'Copia de Mirá+',text:'Copia de mis datos de Mirá+ ('+today()+')',files:[w.uri],dialogTitle:'Guardar o enviar la copia'})}catch(x){if(!/cancel/i.test(String(x&&x.message||x)))throw x;break}
           toast('Copia lista')}catch(x){try{await navigator.clipboard.writeText(txt);toast('No se pudo crear el archivo: la copia quedó en el portapapeles')}catch(y){toast('No se pudo exportar la copia')}}
         break}
       const blob=new Blob([txt],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nom;document.body.append(a);a.click();a.remove();
       try{await navigator.clipboard.writeText(txt)}catch(x){}toast('Copia exportada');break}
-    case 'borrar':if(await ask('¿Borrar todos tus datos de Seriéfilos? No se puede deshacer.','Borrar todo')){D=D0();save();S.ob=null;location.replace('#bienvenida');toast('Datos borrados')}break}});
+    case 'borrar':if(await ask('¿Borrar todos tus datos de Mirá+? No se puede deshacer.','Borrar todo')){D=D0();save();S.ob=null;location.replace('#bienvenida');toast('Datos borrados')}break}});
 
 /* ===== arranque ===== */
 /* "¿Por dónde vas?": al poner una serie en Ahora o arriba de la fila, si todavía no marcaste nada */
@@ -1245,15 +1253,15 @@ function vPreg(){const x=D.watch.find(z=>z.id===S.preg);if(!x||!pregNeed(x)){S.p
   h+='<div class="form"><label>Temporada<select data-pgs>'+ss.map(n=>'<option value="'+n+'"'+(n===s0?' selected':'')+'>Temporada '+n+'</option>').join('')+'</select></label><label>Episodio<select data-pge>'+es.map(e=>'<option value="'+e.id+'"'+(e===e0?' selected':'')+'>E'+e.n+(e.t?' · '+esc(e.t):'')+'</option>').join('')+'</select></label></div>';
   return h+'<div class="acts"><button class="btn ghost" data-act="pgok">Vi hasta el T'+s0+'E'+e0.n+'</button><button class="btn ghost sm" data-act="pgno">Después</button></div></div>'}
 /* ===== Bienvenida: arma el plan la primera vez ===== */
-const OBP=['inicio','cuantas','series','ritmo','deportes','aviso'];
+const OBP0=['inicio','cuantas','series','ritmo','deportes','tele','aviso'];let OBP=OBP0;
 const planBarato=svc=>{const sv=catS()[svc];if(!sv)return '';let b='',m=1e18;Object.entries(sv.planes||{}).forEach(([k,p])=>{const v=toARS(+p.m||0,sv.mon);if(v>0&&v<m){m=v;b=k}});return b};
 function obNuevo(){S.ob={p:0,n:+PL().sim||1,k:0,q:'',res:null,busy:false,sel:null,fase:'buscar'}}
 const obEs=()=>!D.ob&&!D.subs.length&&!D.watch.length&&!D.series.length;
 async function obDetect(sel){let svc='';try{if(TMDB_OK){const id=await tmdbIdFor({tvm:sel.id});if(id){sel.tmdb=id;const r=await fetchT(TMDB+'/tv/'+id+'/watch/providers?api_key='+TMDB_KEY);if(r.ok){const a=(((await r.json()).results||{}).AR||{}).flatrate||[];svc=a.map(p=>Object.keys(TPROV).find(k=>TPROV[k]===p.provider_id)).filter(Boolean)[0]||''}}}}catch(e){}
   sel.svc=svc||sel.net||'';sel.det=true;render()}
-function vOb(){$('#hero').innerHTML='';if(!S.ob)obNuevo();const O=S.ob,P=PL(),paso=OBP[O.p],cs=catS();
-  const top='<div class="obtop"><span>'+(O.p?'Paso '+O.p+' de 5':'')+'</span><button class="btn ghost sm" data-act="obskip">Saltar</button></div>';let h=top;
-  if(paso==='inicio')h+='<div class="obhero"><h1>Serié<b>filos</b></h1><h2>Pagá solo lo que ves</h2><p>Te digo qué plataforma activar en cada momento, cuándo darla de baja y si llegás a ver todo en un mes.</p><p class="mut">Contame qué estás mirando ahora y en un minuto armamos tu plan.</p><button class="btn obnext" data-act="obnext">Empezar</button></div>';
+function vOb(){$('#hero').innerHTML='';if(!S.ob)obNuevo();OBP=TL()?OBP0:OBP0.filter(x=>x!=='tele');const O=S.ob,P=PL(),paso=OBP[O.p],cs=catS();
+  const top='<div class="obtop"><span>'+(O.p?'Paso '+O.p+' de '+(OBP.length-1):'')+'</span><button class="btn ghost sm" data-act="obskip">Saltar</button></div>';let h=top;
+  if(paso==='inicio')h+='<div class="obhero"><svg class="logo" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#ffd23f"/><path d="M38 30 L80 54 L38 78 Z" fill="#c99a00" stroke="#c99a00" stroke-width="8" stroke-linejoin="round"/><path d="M30 22 L72 46 L30 70 Z" fill="#0b0b0c" stroke="#0b0b0c" stroke-width="8" stroke-linejoin="round"/><circle cx="78" cy="22" r="14" fill="#0b0b0c"/><path d="M78 15v14M71 22h14" stroke="#ffd23f" stroke-width="5" stroke-linecap="round"/></svg><h1>Mirá<b>+</b></h1><h2>Mirá más, pagá menos</h2><p>Te digo qué plataforma activar en cada momento, cuándo darla de baja y si llegás a ver todo en un mes.</p><p class="mut">Contame qué estás mirando ahora y en un minuto armamos tu plan.</p><button class="btn obnext" data-act="obnext">Empezar</button></div>';
   else if(paso==='cuantas')h+='<h2 class="obq">¿Cuántas series estás mirando a la vez?</h2><p class="hint">Contando las que empezaste y vas viendo de a poco.</p><div class="seg obseg" role="group" aria-label="Series a la vez">'+[1,2,3].map(n=>'<button type="button" data-obn="'+n+'" aria-pressed="'+(O.n===n)+'">'+n+'</button>').join('')+'</div><button class="btn obnext" data-act="obnext">Seguir</button>';
   else if(paso==='series'){const ya=D.watch.filter(w=>w.ob);h+='<h2 class="obq">'+(O.n>1?'Buscá la serie '+(ya.length+1)+' de '+O.n:'Buscá la serie que estás viendo')+'</h2>';
     if(ya.length)h+='<div class="obya">'+ya.map(w=>'<span>'+ico('check',16)+esc(w.t)+'</span>').join('')+'</div>';
@@ -1274,6 +1282,8 @@ function vOb(){$('#hero').innerHTML='';if(!S.ob)obNuevo();const O=S.ob,P=PL(),pa
             h+='<button class="btn obnext" data-act="obguardar"'+(!s.pago||(s.pago==='rota'&&!s.hasta)?' disabled':'')+'>Seguir</button>'}}}}}
   else if(paso==='ritmo')h+='<h2 class="obq">¿Cuántos episodios ves, más o menos?</h2><p class="hint">Es para arrancar a contar; después la app aprende tu ritmo real.</p><div class="card eps" style="padding:0 14px;margin:0">'+RITMOS.map((x,i)=>'<label><input type="radio" name="obr" data-pritmo="'+i+'"'+(Math.abs(P.ritmo-x[0])<.01?' checked':'')+'><span>'+x[1]+(x[2]?'<br><small class="mut">'+x[2]+'</small>':'')+'</span></label>').join('')+'</div><button class="btn obnext" data-act="obnext">Seguir</button>';
   else if(paso==='deportes')h+='<h2 class="obq">¿Mirás algún deporte?</h2><p class="hint">Buscalo y te digo en qué plataforma está, si conviene pagar una, dos o un servicio aparte, y cuándo arranca y termina la temporada.</p>'+vDepGuia()+'<button class="btn obnext" data-act="obnext">'+((D.dep||[]).length?'Seguir':'No miro ninguno')+'</button>';
+  else if(paso==='tele'){const ok=Object.keys(D.teles||{}).some(tvOk);h+='<h2 class="obq">¿Querés que la app sepa sola qué mirás?</h2><p>Si tenés una tele <b>LG</b> o <b>Samsung</b>, la conecto y marco sola los episodios que vas viendo, sin que tengas que anotar nada.</p><p class="hint">Prendé la tele y fijate que el celular esté en el mismo Wi-Fi.</p>'+tvLista(true)+
+    (ok?'<button class="btn obnext" data-act="obnext">Seguir</button>':'<button class="btn ghost obnext" data-act="obnext">Ahora no</button><p class="hint" style="text-align:center;margin-top:10px">Lo podés hacer cuando quieras desde Ajustes → Tu tele. Mientras tanto, te pregunto cada mañana qué viste.</p>')}
   else if(paso==='aviso'){const al=S.alarma;h+='<h2 class="obq">Un aviso a la mañana</h2><p>Cada mañana te pregunto si viste un episodio: lo marcás con un toque, sin abrir la app, y el plan se va ajustando.</p><div class="card" style="font-size:15px">'+(al?'Tu alarma suena a las <b>'+al+'</b>: te pregunto a las <b style="color:var(--amb)">'+hmMas(al,30)+'</b>.':'Te pregunto a las <b style="color:var(--amb)">'+esc(P.resp)+'</b>, o media hora después de tu alarma cuando tengas una puesta.')+'</div>'+
     (LN?'<button class="btn obnext" data-act="obavisos">Activar los avisos</button><button class="btn ghost obnext" data-act="obfin">Ahora no</button>':'<button class="btn obnext" data-act="obfin">Ver mi plan</button>')}
   return '<div class="ob">'+h+'</div>'}

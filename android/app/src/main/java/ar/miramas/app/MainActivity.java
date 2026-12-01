@@ -1,4 +1,4 @@
-package ar.seriefilos.app;
+package ar.miramas.app;
 
 import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;

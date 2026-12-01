@@ -1,12 +1,12 @@
-# Ficha de Google Play — Seriéfilos
+# Ficha de Google Play — Mirá+
 
-**Nombre de la app (máx. 30):** Seriéfilos: pagá solo lo que ves
+**Nombre de la app (máx. 30):** Mirá+: mirá más, pagá menos
 
 **Descripción breve (máx. 80):**
 Rotá tus plataformas de streaming, no te pierdas estrenos y ahorrá cada mes.
 
 **Descripción completa:**
-¿Pagás Netflix, Disney+, HBO Max y Prime Video todos los meses, pero mirás una sola? Seriéfilos te ayuda a pagar solo la plataforma que estás usando.
+¿Pagás Netflix, Disney+, HBO Max y Prime Video todos los meses, pero mirás una sola? Mirá+ te ayuda a pagar solo la plataforma que estás usando.
 
 📺 TUS PLATAFORMAS
 • Cargá tus suscripciones con su plan: la app muestra cuánto pagás por mes, con impuestos incluidos.
@@ -27,7 +27,7 @@ Rotá tus plataformas de streaming, no te pierdas estrenos y ahorrá cada mes.
 • Agregalo a tu lista con un toque.
 
 ⏳ SERIES EN ESPERA
-• ¿Viste una temporada y la próxima sale en un año? Agregala y Seriéfilos busca la fecha de estreno.
+• ¿Viste una temporada y la próxima sale en un año? Agregala y Mirá+ busca la fecha de estreno.
 • Te dice si ya pagás esa plataforma, en qué mes activarla, y si conviene esperar a que salgan todos los capítulos para verla de corrido pagando un solo mes.
 
 🏷️ PROMOS
@@ -37,7 +37,7 @@ Rotá tus plataformas de streaming, no te pierdas estrenos y ahorrá cada mes.
 🔒 PRIVACIDAD
 Sin cuentas, sin publicidad y sin seguimiento. Tus datos quedan solo en tu teléfono.
 
-Seriéfilos no está afiliada a Netflix, Disney, Warner Bros. Discovery, Amazon, Apple, Crunchyroll, Paramount ni a ninguna otra plataforma. Los nombres se usan solo para identificar cada servicio. Datos de series: TVmaze (CC BY-SA). “Mejor puntuadas”: TMDB (esta app usa la API de TMDB pero no está avalada ni certificada por TMDB); disponibilidad en plataformas: JustWatch.
+Mirá+ no está afiliada a Netflix, Disney, Warner Bros. Discovery, Amazon, Apple, Crunchyroll, Paramount ni a ninguna otra plataforma. Los nombres se usan solo para identificar cada servicio. Datos de series: TVmaze (CC BY-SA). “Mejor puntuadas”: TMDB (esta app usa la API de TMDB pero no está avalada ni certificada por TMDB); disponibilidad en plataformas: JustWatch.
 
 **Categoría:** Entretenimiento
 **Etiquetas sugeridas:** streaming, series, ahorro

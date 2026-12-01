@@ -53,14 +53,14 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: seriefilos-prueba-apk
+          name: miramas-prueba-apk
           path: android/app/build/outputs/apk/debug/*.apk
 
       - name: Publicar el APK de prueba para bajarlo desde el celular
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk seriefilos-prueba.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk miramas-prueba.apk
           gh release delete prueba --yes --cleanup-tag || true
-          gh release create prueba seriefilos-prueba.apk --title "Versión de prueba" --notes "APK de prueba (armado ${{ github.run_number }}). Para instalar en el celular, no para Google Play." --prerelease
+          gh release create prueba miramas-prueba.apk --title "Versión de prueba" --notes "APK de prueba (armado ${{ github.run_number }}). Para instalar en el celular, no para Google Play." --prerelease
         env:
           GH_TOKEN: ${{ github.token }}
 
@@ -90,5 +90,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: steps.firma.outputs.ok == '1'
         with:
-          name: seriefilos-google-play-aab
+          name: miramas-google-play-aab
           path: android/app/build/outputs/bundle/release/*.aab
