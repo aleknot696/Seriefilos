@@ -275,6 +275,23 @@ public class TelesPlugin extends Plugin {
         call.resolve();
     }
 
+    /** Lista de series de "Vuelven" para revisar novedades a diario sin abrir la app. */
+    @PluginMethod
+    public void novDatos(PluginCall call) {
+        Novedades.datos(getContext(), call.getString("series", "[]"));
+        call.resolve();
+    }
+
+    /** Sección que pidió abrir una notificación nativa (se lee una sola vez). */
+    @PluginMethod
+    public void ir(PluginCall call) {
+        android.content.SharedPreferences p = getContext().getSharedPreferences("copia", Context.MODE_PRIVATE);
+        JSObject r = new JSObject();
+        r.put("ir", p.getString("ir", ""));
+        p.edit().remove("ir").apply();
+        call.resolve(r);
+    }
+
     /** Copia de los datos de la app en SharedPreferences (Android la incluye siempre en su copia de seguridad). */
     @PluginMethod
     public void copiaGuardar(PluginCall call) {

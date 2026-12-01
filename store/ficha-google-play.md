@@ -3,41 +3,41 @@
 **Nombre de la app (máx. 30):** Mirá+: mirá más, pagá menos
 
 **Descripción breve (máx. 80):**
-Rotá tus plataformas de streaming, no te pierdas estrenos y ahorrá cada mes.
+Sabé cuándo vuelven tus series y pagá solo la plataforma que usás.
 
 **Descripción completa:**
-¿Pagás Netflix, Disney+, HBO Max y Prime Video todos los meses, pero mirás una sola? Mirá+ te ayuda a pagar solo la plataforma que estás usando.
+¿Te quedaste esperando la próxima temporada de una serie y ya no te acordás cuál era? ¿Pagás varias plataformas todos los meses pero mirás una sola? Mirá+ resuelve las dos cosas.
 
-📺 TUS PLATAFORMAS
-• Cargá tus suscripciones con su plan: la app muestra cuánto pagás por mes, con impuestos incluidos.
-• Precios de referencia para Argentina, actualizados todos los meses.
-• Marcá las que rotás: la activás el mes que la usás y te recuerda darte de baja ese mismo día, para no pagar de más.
-• Te avisa antes de que se corte, si todavía tenés algo pendiente para ver ahí.
+🔁 VUELVEN: NO TE PIERDAS NINGUNA TEMPORADA
+• Juntá en un solo lugar las series que quedaron con final abierto. Cargalas tocando sus carátulas, en un minuto.
+• Cuando terminás todo lo que salió de una serie, pasa sola a Vuelven.
+• Te avisa cuando confirman una temporada nueva, cuando tiene fecha de estreno y si la cancelaron, aunque no abras la app.
+• Unos días antes del estreno, te recuerda cómo terminó la temporada anterior con un resumen.
+• Te dice en qué mes conviene activar la plataforma, y si vale la pena esperar a que salgan todos los capítulos para verla de corrido pagando un solo mes.
 
-📝 PARA VER
-• Armá tu lista de series, películas y animes, con sus carátulas y la plataforma donde están.
-• Seguí cada serie capítulo por capítulo: sabés por dónde vas y cuántos te faltan.
-• Si una plataforma se corta pronto, te dice cuántos capítulos por día tenés que ver para terminar a tiempo.
-• Buscá en qué plataforma está cada título con un toque (JustWatch).
-• La app te sugiere qué plataforma activar el mes que viene según lo que tenés pendiente.
+💸 PAGÁ SOLO LO QUE MIRÁS
+• Cargá tus plataformas: mensuales, anuales o las que rotás según lo que ves.
+• Te digo qué plataforma activar, por cuánto tiempo y cuándo darte de baja, con el botón para ir directo a la página de baja.
+• Cuánto gastás este mes y los próximos, con impuestos incluidos y precios de Argentina actualizados todos los meses.
+
+📝 PARA VER Y TU PLAN
+• Tu lista de series con carátulas, por dónde vas y cuántos episodios te faltan.
+• Cada día, a la hora que elijas, te pregunto qué viste y lo marcás con un toque desde la notificación.
+• Con tu ritmo real, armo el orden en que conviene activar cada plataforma.
 
 🔎 DESCUBRIR
-• Lo que se estrena esta semana y las temporadas que vuelven pronto, en las plataformas que ya pagás.
-• Las series mejor puntuadas que están en tus plataformas en Argentina.
-• Agregalo a tu lista con un toque.
-
-⏳ SERIES EN ESPERA
-• ¿Viste una temporada y la próxima sale en un año? Agregala y Mirá+ busca la fecha de estreno.
-• Te dice si ya pagás esa plataforma, en qué mes activarla, y si conviene esperar a que salgan todos los capítulos para verla de corrido pagando un solo mes.
+• Estrenos de la semana, lo que vuelve pronto y las mejores series de cada plataforma en Argentina.
 
 🏷️ PROMOS
-• Promos públicas vigentes en Argentina, revisadas todos los meses.
-• ¿Te ofrecieron un descuento al darte de baja? Cargalo y la app te dice si te conviene según lo que tenés para ver.
+• Descuentos vigentes en Argentina de bancos, tarjetas y compañías, revisados todos los meses.
+
+📺 SEGUIMIENTO AUTOMÁTICO (EN PRUEBA)
+• Si tenés una tele LG o Samsung, la app puede marcar sola los episodios que ves.
 
 🔒 PRIVACIDAD
-Sin cuentas, sin publicidad y sin seguimiento. Tus datos quedan solo en tu teléfono.
+Sin cuentas, sin publicidad y sin seguimiento. Tus datos quedan en tu teléfono (y en la copia de seguridad de tu cuenta de Google, si la tenés activada).
 
-Mirá+ no está afiliada a Netflix, Disney, Warner Bros. Discovery, Amazon, Apple, Crunchyroll, Paramount ni a ninguna otra plataforma. Los nombres se usan solo para identificar cada servicio. Datos de series: TVmaze (CC BY-SA). “Mejor puntuadas”: TMDB (esta app usa la API de TMDB pero no está avalada ni certificada por TMDB); disponibilidad en plataformas: JustWatch.
+Mirá+ no está afiliada a Netflix, Disney, Warner Bros. Discovery, Amazon, Apple, Crunchyroll, Paramount ni a ninguna otra plataforma. Los nombres se usan solo para identificar cada servicio. Datos de series: TVmaze (CC BY-SA). Catálogo y “Mejor puntuadas”: TMDB (esta app usa la API de TMDB pero no está avalada ni certificada por TMDB); disponibilidad en plataformas: JustWatch.
 
 **Categoría:** Entretenimiento
 **Etiquetas sugeridas:** streaming, series, ahorro
