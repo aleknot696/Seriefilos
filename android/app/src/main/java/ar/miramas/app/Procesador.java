@@ -1,0 +1,246 @@
+package ar.miramas.app;
+
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.os.Build;
+import androidx.core.app.NotificationCompat;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Pattern;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/**
+ * Convierte lo que registró la tele en episodios vistos sin abrir la app.
+ * La app le pasa una foto de los datos ("datos": series en curso con sus próximos episodios,
+ * reglas, eventos deportivos). Lo que resuelve queda en "resultados" para que la app lo
+ * aplique la próxima vez que se abra, y se avisa con una notificación.
+ * Es la misma lógica que tenía la app (regProcesar / regAsignar / samMin).
+ */
+public class Procesador {
+    private static final String CANAL = "marcado";
+
+    /** Une una sesión nueva con la anterior si es la misma app y el corte fue corto (Wi-Fi que se cayó). */
+    static JSONArray agregarSesion(SharedPreferences p, JSONObject ses) throws Exception {
+        JSONArray a = new JSONArray(p.getString("sesiones", "[]"));
+        long corte = corteMs(p);
+        JSONObject u = ultimaDe(a, ses.optString("tv", ""));
+        if (u != null && u.optString("app").equals(ses.optString("app"))
+                && ses.getLong("desde") - u.getLong("hasta") <= corte
+                && ses.getLong("desde") >= u.getLong("hasta") - 1000
+                && u.getLong("hasta") > p.getLong("p_hasta", 0)) {
+            u.put("hasta", ses.getLong("hasta"));
+            if (ses.has("rep")) u.put("rep", u.optLong("rep", 0) + ses.getLong("rep"));
+            JSONArray t1 = u.optJSONArray("tramos"), t2 = ses.optJSONArray("tramos");
+            if (t1 != null || t2 != null) {
+                JSONArray t = t1 != null ? t1 : new JSONArray();
+                for (int i = 0; t2 != null && i < t2.length(); i++) {
+                    JSONArray x = t2.getJSONArray(i);
+                    JSONArray ult = t.length() > 0 ? t.getJSONArray(t.length() - 1) : null;
+                    // si se estaba reproduciendo antes y después del corte, la tele siguió: se cuenta todo junto
+                    if (ult != null && x.getLong(0) - ult.getLong(1) <= corte) ult.put(1, x.getLong(1));
+                    else t.put(x);
+                }
+                u.put("tramos", t);
+            }
+            u.put("unida", u.optInt("unida", 0) + 1);
+            return a;
+        }
+        a.put(ses);
+        JSONArray b = new JSONArray();
+        for (int i = Math.max(0, a.length() - 400); i < a.length(); i++) b.put(a.get(i));
+        return b;
+    }
+
+    private static JSONObject ultimaDe(JSONArray a, String tv) throws Exception {
+        for (int i = a.length() - 1; i >= 0; i--) {
+            JSONObject s = a.getJSONObject(i);
+            if (s.optString("tv", "").equals(tv)) return s;
+        }
+        return null;
+    }
+
+    static long corteMs(SharedPreferences p) {
+        try { return (long) (new JSONObject(p.getString("datos", "{}")).optDouble("corte", 10) * 60000); }
+        catch (Exception e) { return 600000; }
+    }
+
+    /** Procesa las sesiones ya cerradas (y que no pueden unirse con otra). Devuelve cuántos resultados nuevos hubo. */
+    static synchronized int procesar(Context c) {
+        SharedPreferences p = TeleServicio.prefs(c);
+        String ds = p.getString("datos", "");
+        if (ds.isEmpty()) return 0;
+        try {
+            JSONObject D = new JSONObject(ds);
+            long now = System.currentTimeMillis(), corte = corteMs(p);
+            long hasta = Math.max(p.getLong("p_hasta", 0), D.optLong("desde", 0));
+            if (hasta == 0) { p.edit().putLong("p_hasta", now).apply(); return 0; }
+            JSONArray ses = new JSONArray(p.getString("sesiones", "[]"));
+            String actApp = p.getString("act_app", ""), sApp = p.getString("s_app", "");
+            long actDesde = p.getLong("act_desde", 0), sDesde = p.getLong("s_desde", 0);
+            List<Pattern[]> pats = new ArrayList<>();
+            List<String> svcs = new ArrayList<>();
+            JSONArray ap = D.optJSONArray("apps");
+            for (int i = 0; ap != null && i < ap.length(); i++) {
+                try { pats.add(new Pattern[] { Pattern.compile(ap.getJSONArray(i).getString(0), Pattern.CASE_INSENSITIVE) }); svcs.add(ap.getJSONArray(i).getString(1)); }
+                catch (Exception e) { }
+            }
+            JSONArray res = new JSONArray(p.getString("resultados", "[]"));
+            int nuevos = 0;
+            long maxH = hasta;
+            for (int i = 0; i < ses.length(); i++) {
+                JSONObject s = ses.getJSONObject(i);
+                long sh = s.getLong("hasta");
+                if (sh <= hasta) continue;
+                boolean sam = "samsung".equals(s.optString("tv"));
+                // todavía se puede unir con lo que sigue: esperar
+                if (now - sh <= corte) break;
+                String vivo = sam ? sApp : actApp;
+                long vDesde = sam ? sDesde : actDesde;
+                if (!vivo.isEmpty() && vivo.equals(s.optString("app")) && vDesde - sh <= corte && i == ultimoIndice(ses, s.optString("tv", ""))) break;
+                maxH = Math.max(maxH, sh);
+                String svc = "";
+                for (int k = 0; k < pats.size(); k++) if (pats.get(k)[0].matcher(s.optString("app")).find()) { svc = svcs.get(k); break; }
+                if (svc.isEmpty()) continue;
+                List<long[]> T = new ArrayList<>();
+                if (sam) { if (sh - s.getLong("desde") >= D.optDouble("samMin", 15) * 60000) T.add(new long[] { s.getLong("desde"), sh }); }
+                else {
+                    JSONArray tr = s.optJSONArray("tramos");
+                    for (int k = 0; tr != null && k < tr.length(); k++) {
+                        long a = tr.getJSONArray(k).getLong(0), b = tr.getJSONArray(k).getLong(1);
+                        if (b - a >= D.optDouble("tramoMin", 5) * 60000) T.add(new long[] { a, b });
+                    }
+                }
+                if (T.isEmpty()) continue;
+                long serie = 0, i0 = 0;
+                JSONArray TS = new JSONArray();
+                for (long[] t : T) {
+                    String ev = evento(D, svc, t[0], t[1]);
+                    if (ev != null) {
+                        res.put(new JSONObject().put("tipo", "preg").put("svc", svc).put("min", Math.round((t[1] - t[0]) / 60000.0)).put("t", t[0])
+                            .put("T", new JSONArray().put(new JSONArray().put(t[0]).put(t[1]))).put("ev", ev).put("sam", sam));
+                        nuevos++;
+                    } else { if (serie == 0) i0 = t[0]; serie += t[1] - t[0]; TS.put(new JSONArray().put(t[0]).put(t[1])); }
+                }
+                if (serie == 0) continue;
+                long min = Math.round(serie / 60000.0);
+                JSONObject w = unica(D, svc);
+                JSONArray eps = w != null ? w.optJSONArray("eps") : null;
+                long mm = 0;
+                if (w != null && eps != null && eps.length() > 0) mm = sam ? samMin(D, eps, min) : min;
+                if (mm > 0) res.put(asignar(D, w, mm, i0, sam, min).put("T", TS));
+                else res.put(new JSONObject().put("tipo", "preg").put("svc", svc).put("min", min).put("t", i0).put("T", TS).put("sam", sam));
+                nuevos++;
+            }
+            SharedPreferences.Editor e = p.edit().putLong("p_hasta", maxH).putString("datos", D.toString());
+            if (nuevos > 0) e.putString("resultados", res.toString());
+            e.apply();
+            if (nuevos > 0) avisar(c, D, res);
+            return nuevos;
+        } catch (Exception e) { return 0; }
+    }
+
+    private static int ultimoIndice(JSONArray a, String tv) throws Exception {
+        for (int i = a.length() - 1; i >= 0; i--) if (a.getJSONObject(i).optString("tv", "").equals(tv)) return i;
+        return -1;
+    }
+
+    /** La única serie en curso de esa plataforma; si hay varias (o ninguna) hay que preguntar. */
+    private static JSONObject unica(JSONObject D, String svc) throws Exception {
+        JSONArray S = D.optJSONArray("series");
+        JSONObject r = null;
+        for (int i = 0; S != null && i < S.length(); i++) {
+            JSONObject w = S.getJSONObject(i);
+            if (!svc.equals(w.optString("svc"))) continue;
+            if (r != null) return null;
+            r = w;
+        }
+        return r;
+    }
+
+    /** Evento de un deporte que sigue el usuario, por esa plataforma, que se superpone con el tramo. */
+    private static String evento(JSONObject D, String svc, long a, long b) throws Exception {
+        JSONArray E = D.optJSONArray("ev");
+        String best = null;
+        long bo = 0;
+        for (int i = 0; E != null && i < E.length(); i++) {
+            JSONArray x = E.getJSONArray(i);
+            JSONArray sv = x.getJSONArray(3);
+            boolean ok = false;
+            for (int k = 0; k < sv.length(); k++) if (svc.equals(sv.getString(k))) ok = true;
+            if (!ok) continue;
+            long o = Math.min(b, x.getLong(1)) - Math.max(a, x.getLong(0));
+            if (o > bo) { bo = o; best = x.getString(2); }
+        }
+        return bo >= Math.min(15 * 60000L, (b - a) / 2) ? best : null;
+    }
+
+    /** Samsung: el tiempo en pantalla incluye menús; solo se marca si cierra con un número entero de episodios. */
+    private static long samMin(JSONObject D, JSONArray eps, long min) throws Exception {
+        double rt = eps.getJSONArray(0).optDouble(1, 45);
+        if (rt <= 0) rt = 45;
+        long n = Math.round(min / rt);
+        return n >= 1 && Math.abs(min - n * rt) <= Math.max(10, D.optDouble("samTol", 0.25) * rt) ? Math.round(n * rt) : 0;
+    }
+
+    private static JSONObject asignar(JSONObject D, JSONObject w, long min, long t, boolean sam, long minReal) throws Exception {
+        JSONArray eps = w.getJSONArray("eps"), hechos = new JSONArray();
+        double c = w.optDouble("resto", 0) + min, frac = D.optDouble("epFrac", 0.2);
+        int k = 0;
+        String ult = "";
+        for (; k < eps.length(); k++) {
+            JSONArray e = eps.getJSONArray(k);
+            double rt = e.optDouble(1, 45);
+            if (rt <= 0) rt = 45;
+            if (c + rt * frac < rt) break;
+            hechos.put(e.get(0));
+            ult = e.optString(2, "");
+            c = Math.max(0, c - rt);
+        }
+        JSONArray resto = new JSONArray();
+        for (int i = k; i < eps.length(); i++) resto.put(eps.get(i));
+        w.put("eps", resto).put("resto", c);
+        return new JSONObject().put("tipo", "hecho").put("wid", w.optString("id")).put("t_", w.optString("t")).put("eps", hechos)
+            .put("min", minReal).put("t", t).put("sam", sam).put("ult", ult).put("resto", c);
+    }
+
+    private static void avisar(Context c, JSONObject D, JSONArray res) {
+        try {
+            List<String> L = new ArrayList<>();
+            int preg = 0;
+            JSONObject nom = D.optJSONObject("nombres");
+            for (int i = 0; i < res.length(); i++) {
+                JSONObject r = res.getJSONObject(i);
+                if ("hecho".equals(r.optString("tipo"))) {
+                    int n = r.getJSONArray("eps").length();
+                    if (n > 0) L.add("Marqué " + n + (n == 1 ? " episodio de " : " episodios de ") + r.optString("t_") + (r.optString("ult").isEmpty() ? "" : " (vas por " + r.optString("ult").replace("·", " ") + ")"));
+                } else {
+                    preg++;
+                    String sv = nom != null ? nom.optString(r.optString("svc"), r.optString("svc")) : r.optString("svc");
+                    L.add(r.has("ev") ? "¿Viste " + r.optString("ev") + "?" : "¿Qué viste en " + sv + "? (" + r.optLong("min") + " min)");
+                }
+            }
+            if (L.isEmpty()) return;
+            NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel(CANAL, "Episodios marcados por la tele", NotificationManager.IMPORTANCE_LOW));
+            int fl = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
+            PendingIntent abrir = PendingIntent.getActivity(c, 3, new Intent(c, MainActivity.class), fl);
+            String tit = preg > 0 && preg == L.size() ? "Tengo una pregunta sobre lo que viste" : "Controlá el seguimiento automático";
+            NotificationCompat.InboxStyle st = new NotificationCompat.InboxStyle();
+            for (String s : L) st.addLine(s);
+            nm.notify(8, new NotificationCompat.Builder(c, CANAL)
+                .setSmallIcon(R.drawable.ic_stat_miramas)
+                .setContentTitle(tit)
+                .setContentText(L.size() == 1 ? L.get(0) : L.get(0) + " y " + (L.size() - 1) + " más")
+                .setStyle(st)
+                .setContentIntent(abrir)
+                .setAutoCancel(true)
+                .build());
+        } catch (Exception e) { }
+    }
+}

@@ -176,6 +176,7 @@ public class TeleServicio extends Service {
         if (hiloS != null) hiloS.interrupt();
         cerrarS(prefs(this).getLong("s_visto", System.currentTimeMillis()));
         cerrarSesion(System.currentTimeMillis());
+        Procesador.procesar(this);
         soltarLocks();
         super.onDestroy();
     }
@@ -346,13 +347,9 @@ public class TeleServicio extends Service {
         SharedPreferences.Editor e = p.edit().remove("act_app").remove("act_desde").remove("act_visto").remove("act_rep").remove("rep_desde").remove("act_tramos");
         if (hasta - desde >= 60000) {
             try {
-                JSONArray a = new JSONArray(p.getString("sesiones", "[]"));
                 JSONObject ses = new JSONObject().put("app", act).put("desde", desde).put("hasta", hasta);
                 if (p.getBoolean("md_ok", false)) { ses.put("rep", repro); ses.put("tramos", new JSONArray(tr)); }
-                a.put(ses);
-                JSONArray b = new JSONArray();
-                for (int i = Math.max(0, a.length() - 400); i < a.length(); i++) b.put(a.get(i));
-                e.putString("sesiones", b.toString());
+                e.putString("sesiones", Procesador.agregarSesion(p, ses).toString());
             } catch (Exception x) { }
         }
         e.apply();
@@ -380,6 +377,7 @@ public class TeleServicio extends Service {
                     else if (vis == null) cerrarS(now);
                     else registrarS(vis);
                 } else cerrarS(p.getLong("s_visto", now));
+                Procesador.procesar(this);
                 Thread.sleep(60000);
             } catch (InterruptedException e) { return; } catch (Exception e) {
                 try { Thread.sleep(60000); } catch (InterruptedException x) { return; }
@@ -403,11 +401,7 @@ public class TeleServicio extends Service {
         SharedPreferences.Editor e = p.edit().remove("s_app").remove("s_desde").remove("s_visto");
         if (hasta - desde >= 60000) {
             try {
-                JSONArray a = new JSONArray(p.getString("sesiones", "[]"));
-                a.put(new JSONObject().put("app", act).put("desde", desde).put("hasta", hasta).put("tv", "samsung"));
-                JSONArray b = new JSONArray();
-                for (int i = Math.max(0, a.length() - 400); i < a.length(); i++) b.put(a.get(i));
-                e.putString("sesiones", b.toString());
+                e.putString("sesiones", Procesador.agregarSesion(p, new JSONObject().put("app", act).put("desde", desde).put("hasta", hasta).put("tv", "samsung")).toString());
             } catch (Exception x) { }
         }
         e.apply();

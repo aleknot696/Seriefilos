@@ -247,6 +247,34 @@ public class TelesPlugin extends Plugin {
         call.resolve();
     }
 
+    /** La app manda la foto de sus datos para poder marcar episodios sin abrirse. */
+    @PluginMethod
+    public void regDatos(PluginCall call) {
+        android.content.SharedPreferences p = TeleServicio.prefs(getContext());
+        String d = call.getString("datos", "");
+        try {
+            // conserva lo que el procesador ya descontó y la app todavía no aplicó
+            org.json.JSONObject n = new org.json.JSONObject(d);
+            if (!p.getString("resultados", "[]").equals("[]")) { call.reject("hay resultados sin aplicar"); return; }
+            p.edit().putString("datos", n.toString()).apply();
+        } catch (Exception e) { call.reject(String.valueOf(e)); return; }
+        call.resolve();
+    }
+
+    /** Devuelve lo que se resolvió sin la app y lo borra. */
+    @PluginMethod
+    public void regTomar(PluginCall call) {
+        android.content.SharedPreferences p = TeleServicio.prefs(getContext());
+        Procesador.procesar(getContext());
+        JSObject r = new JSObject();
+        synchronized (Procesador.class) {
+            r.put("res", p.getString("resultados", "[]"));
+            p.edit().remove("resultados").apply();
+        }
+        try { ((android.app.NotificationManager) getContext().getSystemService(Context.NOTIFICATION_SERVICE)).cancel(8); } catch (Exception e) { }
+        call.resolve(r);
+    }
+
     @PluginMethod
     public void regBorrar(PluginCall call) {
         TeleServicio.prefs(getContext()).edit().remove("sesiones").apply();

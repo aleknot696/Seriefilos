@@ -279,7 +279,7 @@ function planNotifs(now){const P=PL(),out=[];if(!P.cfg||!P.aviso)return out;cons
   const at=f=>{const d=dObj(f);d.setHours(hm[0],hm[1],0,0);return d};
   const L=ahoraList().L.filter(x=>x.tvm&&restEps(x).n>0);
   for(let i=0;i<7&&L.length;i++){const f=addD(today(),0,i),d=at(f);if(d.getTime()<=now+60000)continue;
-    if(D.teleReg||D.teleSam){out.push({id:hid('am'+f),title:'Controlá el seguimiento automático',body:'Abrí la app: te muestro los episodios que marqué y te pregunto lo que no quedó claro.',isExactNotification:false,schedule:{at:d,allowWhileIdle:true}});continue}
+    if(D.teleReg||D.teleSam)continue; /* con la tele conectada avisa el propio seguimiento, cuando marca algo */
     if(L.length>3){out.push({id:hid('am'+f),title:'¿Qué estuviste mirando?',body:'Tocá y marcá tus '+L.length+' series en un toque.',extra:{hoy:1},isExactNotification:false,schedule:{at:d,allowWhileIdle:true}});continue}
     /* una notificación por serie: cada una con sus botones, así no hay dudas de a cuál corresponde */
     L.forEach(x=>{const nx=x.prog&&x.prog.t?'Ibas por el episodio '+(x.prog.v+1)+'. ':'';
@@ -292,7 +292,7 @@ async function alarmaLeer(){if(!NAT||!NAT.ALM)return;try{const r=await NAT.ALM.p
 async function marcarSig(wid,n){const x=D.watch.find(z=>z.id===wid);if(!x||!x.tvm)return;try{const E=await epLoad(x.tvm),v=new Set(x.vistos||[]),nx=aired(E).filter(e=>!v.has(e.id)).slice(0,n);nx.forEach(e=>v.add(e.id));x.vistos=[...v];logVistos(nx.length);progUpd(x,E);x.progd=today();save();render();scheduleNotifs();if(nx.length)toast('Marqué '+pl(nx.length,'episodio')+' de '+x.t)}catch(e){toast('No pude marcarlo: abrí la serie y marcalo a mano')}}
 if(LN)try{LN.registerActionTypes({types:[{id:'ver',actions:[{id:'si',title:'Vi 1'},{id:'dos',title:'Vi 2'},{id:'tres',title:'Vi 3'}]}]});
   LN.addListener('localNotificationActionPerformed',ev=>{const n=ev.notification||{},ex=n.extra||{},a=ev.actionId;if(ex.wid){if(a==='si')marcarSig(ex.wid,1);else if(a==='dos')marcarSig(ex.wid,2);else if(a==='tres')marcarSig(ex.wid,3);else if(a==='tap')hoyAbrir()}else if(ex.hoy&&a==='tap')hoyAbrir();else if(ex.url&&a==='tap'){location.hash='inicio';setTimeout(()=>abrirUrl(ex.url),400)}else if(ex.hash&&a==='tap')location.hash=ex.hash})}catch(e){}
-let notTimer;function scheduleNotifs(){if(!LN)return;clearTimeout(notTimer);notTimer=setTimeout(async()=>{try{
+let notTimer;function scheduleNotifs(){regDatosEnviar();if(!LN)return;clearTimeout(notTimer);notTimer=setTimeout(async()=>{try{
   const p=await LN.checkPermissions();if(p.display!=='granted')return;
   const pen=await LN.getPending();if(pen.notifications&&pen.notifications.length)await LN.cancel({notifications:pen.notifications.map(n=>({id:n.id}))});
   const L=notifPlan();if(L.length)await LN.schedule({notifications:L})}catch(e){}},600)}
@@ -806,7 +806,7 @@ function tvLista(ob){const T=S.tv=S.tv||{tvs:[],log:[],res:{}};Object.entries(D.
 function vTeles(){if(!TL())return '';
   return '<div class="card"><h2>Seguimiento automático <span class="tag">En prueba</span></h2><p class="hint">Conectá tu tele y la app marca sola los episodios que vas viendo. Está en desarrollo: por ahora funciona con algunas teles (LG y Samsung). Prendé la tele, conectá el celular al mismo Wi-Fi y tocá Buscar mi tele.</p>'+tvLista(false)+vRegistro()+'</div>'}
 /* ===== Marcado automático: lo que la tele reprodujo → episodios (o un deporte) ===== */
-const REG=k=>(((CAT&&CAT.reglas)||{})[k])??({tramoMin:5,samMin:15,epFrac:0.2,samTol:0.25,evAntes:15,evDespues:30})[k];
+const REG=k=>(((CAT&&CAT.reglas)||{})[k])??({tramoMin:5,samMin:15,epFrac:0.2,samTol:0.25,evAntes:15,evDespues:30,corte:10})[k];
 const F1N={'Practice 1':'Práctica 1','Practice 2':'Práctica 2','Practice 3':'Práctica 3','Qualifying':'Clasificación','Sprint Qualifying':'Clasificación sprint','Sprint Shootout':'Clasificación sprint','Sprint':'Sprint','Race':'Carrera'};
 let EVF1=null;
 async function evF1(){if(!(D.dep||[]).includes('f1'))return;const k='seriefilos:f1ev';try{const c=JSON.parse(localStorage.getItem(k)||'null');if(c&&Date.now()-c.t<3*864e5){EVF1=c.e;return}}catch(e){}
@@ -818,16 +818,26 @@ const eventos=()=>{const L=((CAT&&CAT.eventos)||[]).slice();if(EVF1&&EVF1.length
 function evDe(svc,a,b){let best=null,bo=0;eventos().forEach(e=>{if(!(D.dep||[]).includes(e.dep))return;const s=depBy(e.dep);if(!s||!depOps(s).some(o=>o.svc===svc))return;
   const i=Date.parse(e.ini)-REG('evAntes')*6e4,f=Date.parse(e.fin)+REG('evDespues')*6e4,o=Math.min(b,f)-Math.max(a,i);if(o>bo){bo=o;best=e}});return bo>=Math.min(15*6e4,(b-a)/2)?best:null}
 const fHora=t=>{const d=new Date(t),hoy=new Date();hoy.setHours(0,0,0,0);const dia=d>=hoy?'hoy':d>=hoy-864e5?'ayer':['el domingo','el lunes','el martes','el miércoles','el jueves','el viernes','el sábado'][d.getDay()];return dia+' a las '+hhmm(t)};
-async function regProcesar(){const R=S.reg;if(!R||!Object.keys(catS()).length)return;if(D.regHasta==null){D.regHasta=Date.now();save();return}if(!R.L.length)return;const desde=D.regHasta||0,nuevas=R.L.filter(s=>s.hasta>desde);if(!nuevas.length)return;
-  D.regHasta=Math.max(desde,...nuevas.map(s=>s.hasta));D.regPreg=D.regPreg||[];let cambio=false;
-  for(const s of nuevas){const svc=svcFromNet(s.app);if(!svc)continue;const sam=s.tv==='samsung';
-    const T=sam?(s.hasta-s.desde>=REG('samMin')*6e4?[[s.desde,s.hasta]]:[]):(s.tramos||[]).filter(t=>t[1]-t[0]>=REG('tramoMin')*6e4);if(!T.length)continue;
-    let serie=0,i0=0;const TS=[];
-    for(const t of T){const ev=evDe(svc,t[0],t[1]);if(ev)D.regPreg.push({id:uid(),svc,min:Math.round((t[1]-t[0])/6e4),t:t[0],T:[t],ev:{n:ev.n,dep:ev.dep}});else{if(!serie)i0=t[0];serie+=t[1]-t[0];TS.push(t)}}
-    if(!serie)continue;const min=Math.round(serie/6e4),C=D.watch.filter(w=>!w.visto&&w.svc===svc&&w.ahora&&w.tvm);
-    const mm=sam&&C.length===1?await samMin(C[0],min):min;
-    if(C.length===1&&mm&&await regAsignar(C[0],mm,i0,sam)){cambio=true;habSumar(TS)}else D.regPreg.push({id:uid(),svc,min,t:i0,T:TS,sam})}
-  save();render();if(cambio)scheduleNotifs()}
+/* El celular procesa lo que anotó la tele aunque la app esté cerrada (Procesador.java).
+   Acá se aplica lo que resolvió y se le manda la foto de datos que necesita. */
+async function regProcesar(){if(!TL()||!TL().regTomar||!Object.keys(catS()).length)return;let L=[];try{L=JSON.parse((await TL().regTomar()).res||'[]')}catch(e){return}
+  if(!L.length){regDatosEnviar();return}
+  D.regPreg=D.regPreg||[];D.regResto=D.regResto||{};let cambio=false;
+  for(const r of L){if(r.tipo==='hecho'){const w=D.watch.find(z=>z.id===r.wid);if(!w)continue;const v=new Set(w.vistos||[]);(r.eps||[]).forEach(e=>v.add(e));w.vistos=[...v];D.regResto[w.id]=r.resto||0;habSumar(r.T);
+      if(r.eps&&r.eps.length){logVistos(r.eps.length);w.progd=today();cambio=true;try{progUpd(w,await epLoad(w.tvm))}catch(e){}}
+      D.regHechos=(D.regHechos||[]).concat({id:uid(),wid:w.id,eps:r.eps||[],min:r.min,t:r.t,sam:r.sam,ult:r.ult,resto:r.resto})}
+    else D.regPreg.push({id:uid(),svc:r.svc,min:r.min,t:r.t,T:r.T,sam:r.sam,ev:r.ev?{n:r.ev}:undefined})}
+  save();render();if(cambio)scheduleNotifs();regDatosEnviar()}
+let RDT=0;function regDatosEnviar(){clearTimeout(RDT);RDT=setTimeout(regDatosYa,1500)}
+async function regDatosYa(){if(!TL()||!TL().regDatos||!(D.teleReg||D.teleSam))return;const C=catS();if(!Object.keys(C).length)return;
+  if(D.regHasta==null){D.regHasta=Date.now();save()}
+  const series=[];for(const w of D.watch.filter(w=>!w.visto&&w.ahora&&w.tvm&&w.svc)){let eps=[];try{const E=await epLoad(w.tvm),v=new Set(w.vistos||[]);eps=aired(E).filter(e=>!v.has(e.id)).slice(0,20).map(e=>[e.id,+e.r||45,'T'+e.s+'·E'+e.n])}catch(e){}
+    series.push({id:w.id,t:w.t,svc:w.svc,eps,resto:(D.regResto||{})[w.id]||0})}
+  const now=Date.now(),ev=[];eventos().forEach(e=>{if(!(D.dep||[]).includes(e.dep))return;const s=depBy(e.dep);if(!s)return;const sv=depOps(s).map(o=>o.svc).filter(Boolean);if(!sv.length)return;
+    const a=Date.parse(e.ini)-REG('evAntes')*6e4,b=Date.parse(e.fin)+REG('evDespues')*6e4;if(b<now-2*864e5||a>now+14*864e5)return;ev.push([a,b,e.n,sv])});
+  const apps=netMap().filter(([r,id])=>C[id]).map(([r,id])=>[r.source,id]),nombres={};Object.keys(C).forEach(k=>nombres[k]=svcName(k));
+  try{await TL().regDatos({datos:JSON.stringify({corte:REG('corte'),tramoMin:REG('tramoMin'),samMin:REG('samMin'),epFrac:REG('epFrac'),samTol:REG('samTol'),desde:D.regHasta,apps,nombres,series,ev})})}
+  catch(e){if(/sin aplicar/.test(e.message||''))regProcesar()}}
 /* Samsung: el tiempo en pantalla incluye menús; solo se marca si cierra con un número entero de episodios */
 const SAMIDS_=()=>((CAT&&CAT.samsung)||[]).concat(SAMIDS0);
 async function samMin(w,min){let E=null;try{E=await epLoad(w.tvm)}catch(e){}if(!E)return 0;const v=new Set(w.vistos||[]),nx=aired(E).find(e=>!v.has(e.id));if(!nx)return 0;
