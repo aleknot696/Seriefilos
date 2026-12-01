@@ -279,7 +279,7 @@ function planNotifs(now){const P=PL(),out=[];if(!P.cfg||!P.aviso)return out;cons
   const at=f=>{const d=dObj(f);d.setHours(hm[0],hm[1],0,0);return d};
   const L=ahoraList().L.filter(x=>x.tvm&&restEps(x).n>0);
   for(let i=0;i<7&&L.length;i++){const f=addD(today(),0,i),d=at(f);if(d.getTime()<=now+60000)continue;
-    if(D.teleReg||D.teleSam){out.push({id:hid('am'+f),title:'Mirá lo que anotó la tele',body:'Abrí la app: te muestro los episodios que marqué y te pregunto lo que no quedó claro.',isExactNotification:false,schedule:{at:d,allowWhileIdle:true}});continue}
+    if(D.teleReg||D.teleSam){out.push({id:hid('am'+f),title:'Controlá el seguimiento automático',body:'Abrí la app: te muestro los episodios que marqué y te pregunto lo que no quedó claro.',isExactNotification:false,schedule:{at:d,allowWhileIdle:true}});continue}
     if(L.length>3){out.push({id:hid('am'+f),title:'¿Qué viste hoy?',body:'Tocá y marcá tus '+L.length+' series en un toque.',extra:{hoy:1},isExactNotification:false,schedule:{at:d,allowWhileIdle:true}});continue}
     /* una notificación por serie: cada una con sus botones, así no hay dudas de a cuál corresponde */
     L.forEach(x=>{const nx=x.prog&&x.prog.t?'Ibas por el episodio '+(x.prog.v+1)+'. ':'';
