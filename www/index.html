@@ -280,7 +280,7 @@ function planNotifs(now){const P=PL(),out=[];if(!P.cfg||!P.aviso)return out;cons
   const L=ahoraList().L.filter(x=>x.tvm&&restEps(x).n>0);
   for(let i=0;i<7&&L.length;i++){const f=addD(today(),0,i),d=at(f);if(d.getTime()<=now+60000)continue;
     if(D.teleReg||D.teleSam){out.push({id:hid('am'+f),title:'Controlá el seguimiento automático',body:'Abrí la app: te muestro los episodios que marqué y te pregunto lo que no quedó claro.',isExactNotification:false,schedule:{at:d,allowWhileIdle:true}});continue}
-    if(L.length>3){out.push({id:hid('am'+f),title:'¿Qué viste hoy?',body:'Tocá y marcá tus '+L.length+' series en un toque.',extra:{hoy:1},isExactNotification:false,schedule:{at:d,allowWhileIdle:true}});continue}
+    if(L.length>3){out.push({id:hid('am'+f),title:'¿Qué estuviste mirando?',body:'Tocá y marcá tus '+L.length+' series en un toque.',extra:{hoy:1},isExactNotification:false,schedule:{at:d,allowWhileIdle:true}});continue}
     /* una notificación por serie: cada una con sus botones, así no hay dudas de a cuál corresponde */
     L.forEach(x=>{const nx=x.prog&&x.prog.t?'Ibas por el episodio '+(x.prog.v+1)+'. ':'';
       out.push({id:hid('am'+f+x.id),title:'¿Viste '+x.t+'?',body:nx+'Tocá cuántos episodios viste. Si no viste, ignorala.',actionTypeId:'ver',group:'diario',extra:{wid:x.id},isExactNotification:false,schedule:{at:d,allowWhileIdle:true}})})}
@@ -321,7 +321,7 @@ function sugerencia(){const{by,price,ya,cand,sin}=sugOrden();if(!cand.length&&!y
   if(sin.length)h+='<p style="margin:6px 0 0">'+(sin.length===1?'<a href="#ver/'+esc(sin[0].id)+'"><b>'+esc(sin[0].t)+'</b></a> no tiene plataforma: tocala y elegila.':pl(sin.length,'título')+' no tienen plataforma: entrá a cada uno y elegila.')+'</p>';
   return h}
 function vHoy(){const L=ahoraList().L.filter(x=>x.tvm&&restEps(x).n>0),N=S.hoyN=S.hoyN||{};if(!L.length){S.hoy=null;return ''}
-  return '<div class="card hoy"><h2>¿Qué viste hoy?</h2><p class="hint">Sumá los episodios de cada serie. Las que no viste, dejalas en 0.</p>'+L.map(x=>{const n=N[x.id]||0,mx=restEps(x).n;
+  return '<div class="card hoy"><h2>¿Qué estuviste mirando?</h2><p class="hint">Sumá los episodios de cada serie. Las que no viste, dejalas en 0.</p>'+L.map(x=>{const n=N[x.id]||0,mx=restEps(x).n;
     return '<div class="hoyr"><div><b>'+esc(x.t)+'</b><br><small class="mut">'+esc(progTxt(x))+'</small></div><div class="stp"><button type="button" data-hoym="'+esc(x.id)+'"'+(n?'':' disabled')+' aria-label="Uno menos">−</button><span>'+n+'</span><button type="button" data-hoyp="'+esc(x.id)+'"'+(n<mx?'':' disabled')+' aria-label="Uno más">+</button></div></div>'}).join('')+
     '<div class="acts"><button class="btn" data-act="hoyok">Listo</button><button class="btn ghost" data-act="hoyno">No vi nada</button></div></div>'}
 function vInicio(){subVencidas();const st=subTot(),pag=D.subs.filter(x=>subPaga(x)).length,rotAh=D.subs.filter(x=>!subPaga(x)).reduce((a,x)=>a+subFin(x),0),proAh=D.subs.filter(x=>subPaga(x)&&promoAct(x,nowK())).reduce((a,x)=>a+subFin(x)-subFinK(x),0);
