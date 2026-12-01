@@ -807,7 +807,7 @@ function tvLista(ob){const T=S.tv=S.tv||{tvs:[],log:[],res:{}};Object.entries(D.
 function vTeles(){if(!TL())return '';
   return '<div class="card"><h2>Seguimiento automático <span class="tag">En prueba</span></h2><p class="hint">Conectá tu tele y la app marca sola los episodios que vas viendo. Está en desarrollo: por ahora funciona con algunas teles (LG y Samsung). Prendé la tele, conectá el celular al mismo Wi-Fi y tocá Buscar mi tele.</p>'+tvLista(false)+vRegistro()+'</div>'+(D.tec?vDiag():'')}
 /* ===== Modo técnico: diagnóstico de teles de cualquier marca (se activa tocando 7 veces la versión en Acerca de) ===== */
-const DGP=[[3000,'LG webOS (ws)'],[3001,'LG webOS (wss)'],[8001,'Samsung Tizen (http)'],[8002,'Samsung Tizen (wss)'],[55000,'Samsung viejo / Panasonic'],[80,'HTTP'],[8080,'HTTP alternativo'],[8060,'Roku'],[8008,'Google Cast / Android TV'],[8009,'Google Cast (tls)'],[6466,'Android TV remoto'],[1925,'Philips (http)'],[1926,'Philips (https)'],[36669,'Hisense VIDAA'],[7676,'Sony / DLNA'],[9197,'Samsung DLNA']];
+const DGP=[[3000,'LG webOS (ws)'],[3001,'LG webOS (wss)'],[8001,'Samsung Tizen (http)'],[8002,'Samsung Tizen (wss)'],[55000,'Samsung viejo / Panasonic'],[80,'HTTP'],[8080,'HTTP alternativo'],[8060,'Roku'],[8008,'Google Cast / Android TV'],[8009,'Google Cast (tls)'],[6466,'Android TV remoto'],[1925,'Philips (http)'],[1926,'Philips (https)'],[36669,'Hisense VIDAA'],[7676,'Sony / DLNA'],[9197,'Samsung DLNA'],[7000,'AirPlay'],[8000,'Vizio / genérico'],[9000,'Vizio / genérico'],[7345,'Vizio'],[8443,'HTTPS alternativo'],[52235,'Samsung viejo'],[56789,'Panasonic'],[2869,'UPnP Windows/DLNA'],[49152,'UPnP'],[49153,'UPnP'],[49154,'UPnP'],[49155,'UPnP'],[5000,'genérico'],[9080,'genérico'],[9999,'genérico'],[4001,'genérico']];
 const DGAPPS=['Netflix','YouTube','AmazonInstantVideo','PrimeVideo','DisneyPlus','Disney+','com.disney.disneyplus','HBOMax','Max','AppleTV','Paramount+','ParamountPlus','Crunchyroll'];
 function dgLog(ip,t){const L=S.dg.log[ip]=S.dg.log[ip]||[];const d=new Date();L.push(String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+':'+String(d.getSeconds()).padStart(2,'0')+' '+t);render()}
 async function diagBuscar(){S.dg=S.dg||{L:[],log:{}};S.dg.busy='buscar';render();
@@ -820,7 +820,7 @@ async function diagTv(ip){S.tv=S.tv||{tvs:[],log:[],res:{}};S.dg.busy=ip;S.dg.lo
   try{dgLog(ip,'Mirá+ '+VERSION+' (prueba '+BUILD+') · '+((navigator.userAgent.match(/Android [\d.]+(; [^;)]+)?/)||[''])[0]));
     x.srv.forEach(v=>dgLog(ip,'SSDP server: '+v));x.st.forEach(v=>dgLog(ip,'SSDP tipo: '+v));
     let appUrl='';
-    for(const u of x.loc.slice(0,4)){try{const r=await dgHttp(ip,u);if(r.status===200){const b=r.body||'';
+    for(const u of x.loc.slice(0,4)){try{let r=await dgHttp(ip,u);if(!r.status){await new Promise(z=>setTimeout(z,1500));r=await dgHttp(ip,u)}if(r.status===200){const b=r.body||'';
         const inf=['friendlyName','manufacturer','modelName','modelNumber','modelDescription'].map(t=>[t,dgTag(b,t)]).filter(a=>a[1]);dgLog(ip,'  descripción: '+inf.map(a=>a[0]+'='+a[1]).join(' · '));
         const man=(dgTag(b,'manufacturer')+' '+dgTag(b,'modelName')).trim();if(man)marca.push(man);
         const h=r.headers||{};const au=h['Application-URL']||h['application-url']||Object.entries(h).find(([k])=>/application-url/i.test(k))?.[1];if(au){appUrl=au;dgLog(ip,'  DIAL: '+au)}}}catch(e){dgLog(ip,'  error: '+(e.message||e))}}
