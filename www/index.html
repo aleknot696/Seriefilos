@@ -30,6 +30,7 @@ main{max-width:760px;margin:0 auto;padding:16px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
 .card>header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
 .hint{color:var(--mut);font-size:14px;margin:4px 0 10px}
+.ayu{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 12px}.ayu p{flex:1;margin:0;font-size:14px;color:var(--mut)}.ayu .btn{flex:none}
 .mut{color:var(--mut)}
 .ok{color:var(--ok);font-weight:600}.bad{color:var(--bad);font-weight:600}
 .tag{display:inline-block;background:var(--ac2);color:var(--ink);border-radius:999px;padding:1px 9px;font-size:12px;font-weight:600;vertical-align:middle}
@@ -930,6 +931,24 @@ let gmTouch=false;function gmSwipe(){if(gmTouch)return;const h=$('#hero');if(!h)
   h.addEventListener('touchmove',e=>{if(x0==null)return;const dx=e.touches[0].clientX-x0,dy=e.touches[0].clientY-y0;if(!dir&&(Math.abs(dx)>8||Math.abs(dy)>8))dir=Math.abs(dx)>Math.abs(dy)?'x':'y';if(dir!=='x')return;
     const g=h.querySelector('.gm'),t=h.querySelector('.gmtrack'),i=+g.dataset.i0+S.gm,n=+g.dataset.n,res=(i===0&&dx>0)||(i===n-1&&dx<0)?.35:1;t.style.transition='none';t.style.transform='translateX(calc('+(-i*100)+'% + '+(dx*res)+'px))'},{passive:true});
   h.addEventListener('touchend',e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0;x0=null;if(dir!=='x')return;gmIr(S.gm+(Math.abs(dx)>w*.2?(dx<0?1:-1):0))},{passive:true})}
+/* ===== Ayuda: una línea por sección (hasta tocar Entendido) y la página Cómo funciona ===== */
+const AYU=[['inicio','Inicio','Tu resumen: cuánto gastás este mes (deslizá el número para ver otros meses), qué estás viendo ahora y qué viene después.'],
+ ['plataformas','Plataformas','Lo que pagás de cada plataforma: cuáles tenés fijas y cuáles rotás, promos, día de renovación y cuándo activarlas o darte de baja.'],
+ ['lista','Para ver · Mi lista','Las series que estás viendo y las que querés ver. Tocá una para marcar episodios o decir por dónde vas.'],
+ ['plan','Para ver · Plan','El orden en que conviene activar cada plataforma según lo que te falta ver y tu ritmo, para pagar solo lo que usás.'],
+ ['espera','Para ver · En espera','Series que terminaste y esperan temporada nueva: te avisa cuándo sale y en qué mes conviene activar la plataforma.'],
+ ['descubrir','Descubrir','Estrenos de la semana, lo que vuelve pronto, las mejores de cada plataforma y el catálogo completo en Argentina.'],
+ ['promos','Promos','Descuentos vigentes en Argentina para las plataformas: de bancos, tarjetas y compañías.']];
+const AYU2=[['Deportes','En Ajustes buscás lo que mirás: la app te dice en qué plataforma está, si conviene una, dos o un servicio aparte, y suma las temporadas al plan.'],
+ ['Teles','En Ajustes conectás tu tele LG o Samsung: la app anota qué plataforma estuvo abierta y marca sola los episodios que viste.'],
+ ['Avisos','Te avisa a la mañana qué ver, cuándo activar una plataforma, cuándo darte de baja (con el botón para ir a la página de baja) y cuándo vuelven tus series.']];
+function ayuKey(){if(S.route==='paraver')return S.det?null:S.ptab==='plan'?'plan':S.ptab==='espera'?'espera':'lista';if(S.route==='descubrir')return S.info?null:'descubrir';return ['inicio','plataformas','promos'].includes(S.route)?S.route:null}
+function ayuHTML(){const k=ayuKey();if(!k||(D.ayu||{})[k])return '';const a=AYU.find(x=>x[0]===k);return '<div class="ayu"><p>'+esc(a[2])+'</p><button class="btn ghost sm" data-ayuok="'+k+'">Entendido</button></div>'}
+function ayuMeter(h){const a=ayuHTML();if(!a)return h;if(h.startsWith('<nav class="seg"')){const i=h.indexOf('</nav>')+6;return h.slice(0,i)+a+h.slice(i)}return a+h}
+function vAyuda(){$('#hero').innerHTML='';return '<a class="back" href="#ajustes">'+ico('back')+'Ajustes</a><h2 style="margin:6px 0 12px">Cómo funciona</h2>'+
+  '<p class="hint">Seriéfilos te ayuda a pagar solo las plataformas que usás: sabe qué estás viendo, cuánto te falta y te dice cuándo activar y cuándo darte de baja.</p>'+
+  AYU.concat(AYU2.map(x=>[x[0],x[0],x[1]])).map(a=>'<div class="card"><h3 style="margin:0 0 4px;font-size:16px">'+esc(a[1])+'</h3><p style="margin:0;font-size:14px">'+esc(a[2])+'</p></div>').join('')+
+  '<div class="acts"><button class="btn ghost sm" data-act="ayureset">Volver a mostrar las ayudas en cada sección</button></div>'}
 /* ===== Plan de rotación: una plataforma por vez, un mes cada una ===== */
 const RITMOS=[[1,'1 episodio por día'],[2,'2 por día'],[3/7,'3 por semana'],[4/7,'Solo fines de semana','unos 4 por semana']];
 const PL=()=>{if(!D.plan)D.plan={cfg:false,sim:2,ritmo:1,resp:'08:30',aviso:true,log:{},dos:{}};D.plan.log=D.plan.log||{};D.plan.dos=D.plan.dos||{};return D.plan};
@@ -1044,13 +1063,13 @@ function vPromos(){$('#hero').innerHTML='';const cs=catS(),L=[];Object.keys(cs).
    (L.length?L.map(({id,p})=>{const pv=pend(id).length,i=D.subs.findIndex(x=>x.svc===id);return '<div class="it"><div class="ith"><h3>'+esc(cs[id].n)+'</h3>'+(tengo(id)?'<span class="tag">La tenés</span>':'')+'</div><p style="margin:4px 0 0">'+esc(p.t)+'</p><p class="mut" style="margin:2px 0 0;font-size:14px">'+(p.quien?esc(p.quien)+' · ':'')+(p.hasta?'hasta el '+fDM(p.hasta):'sin fecha de fin publicada')+(pv?' · '+pl(pv,'título')+' para ver':'')+'</p><div class="acts">'+(i>=0?'<button class="btn sm" data-act="promouse" data-i="'+i+'" data-j="'+pubPromos(id).indexOf(p)+'">¿Me conviene?</button>':'')+(p.url?'<a class="btn ghost sm" href="'+esc(p.url)+'" target="_blank" rel="noopener">Ver la oferta</a>':'')+'</div></div>'}).join('')
      :'<p class="empty">No hay promos públicas vigentes por ahora.</p>')+'</div><div class="card"><h2>¿Te ofrecieron una promo al darte de baja?</h2><p class="hint" style="margin-top:6px">Cargala en Plataformas, dentro de esa suscripción, con “Me ofrecieron una promo”. Te digo si te conviene según lo que tenés para ver.</p><a class="btn ghost" href="#plataformas">Ir a Plataformas</a></div>'}
 function vAjustes(){$('#hero').innerHTML='';
-  return (PL().cfg?vPlanCfg(true):'')+vDepAjustes()+vTeles()+'<div class="card"><h2>Configuración inicial</h2><p class="hint">Volvé a hacer la bienvenida: buscar lo que estás mirando, cómo pagás cada plataforma y tu ritmo. No borra nada de lo que ya tenés.</p><div class="acts"><button class="btn ghost" data-act="obrehacer">Volver a hacerla</button></div></div>'+'<div class="card"><h2>Avisos</h2><div class="form" style="margin-top:10px"><label>Avisarme de estrenos (días antes)<input inputmode="numeric" data-cfg="avisoEstreno" value="'+esc(D.avisoEstreno)+'"></label><label>Avisarme de cortes (días antes)<input inputmode="numeric" data-cfg="aviso" value="'+esc(D.aviso)+'"></label></div>'+(LN?'<div class="acts"><button class="btn ghost" data-act="notifs">'+(D.notifOk?'Revisar permiso de notificaciones':'Activar notificaciones')+'</button></div>':'')+'</div>'+
+  return '<div class="card"><h2>Cómo funciona</h2><p class="hint">Para qué sirve cada sección de la app, explicado en una línea.</p><div class="acts"><a class="btn ghost sm" href="#ayuda">Ver cómo funciona</a></div></div>'+(PL().cfg?vPlanCfg(true):'')+vDepAjustes()+vTeles()+'<div class="card"><h2>Configuración inicial</h2><p class="hint">Volvé a hacer la bienvenida: buscar lo que estás mirando, cómo pagás cada plataforma y tu ritmo. No borra nada de lo que ya tenés.</p><div class="acts"><button class="btn ghost" data-act="obrehacer">Volver a hacerla</button></div></div>'+'<div class="card"><h2>Avisos</h2><div class="form" style="margin-top:10px"><label>Avisarme de estrenos (días antes)<input inputmode="numeric" data-cfg="avisoEstreno" value="'+esc(D.avisoEstreno)+'"></label><label>Avisarme de cortes (días antes)<input inputmode="numeric" data-cfg="aviso" value="'+esc(D.aviso)+'"></label></div>'+(LN?'<div class="acts"><button class="btn ghost" data-act="notifs">'+(D.notifOk?'Revisar permiso de notificaciones':'Activar notificaciones')+'</button></div>':'')+'</div>'+
    '<div class="card"><h2>Dólar</h2><p class="hint">Para las plataformas que cobran en dólares uso el dólar oficial más '+esc(rec())+'% de impuestos. Hoy: '+fmt(dolar())+'.</p><div class="form"><label>Usar otro valor (0 = automático)<input inputmode="numeric" data-cfg="dolarManual" value="'+esc(D.dolarManual||0)+'"></label></div></div>'+
    '<div class="card"><h2>Tus datos</h2><p class="hint">Todo queda guardado solo en este celular. Hacé una copia si vas a cambiar de teléfono.</p><div class="acts"><button class="btn ghost" data-act="exp">Exportar copia</button><label class="btn ghost" style="flex-direction:row;color:var(--ink);font-size:16px">Importar copia<input type="file" accept="application/json,.json,text/plain,application/octet-stream" data-imp hidden></label><button class="btn ghost" data-act="borrar" style="color:var(--bad)">Borrar todo</button></div></div>'+
    '<div class="card"><h2>Acerca de</h2><p class="hint" style="margin-top:6px">Seriéfilos '+VERSION+(BUILD.startsWith('__')?'':' (prueba '+BUILD+')')+'. Precios y promos de referencia para Argentina, revisados una vez por mes; pueden variar. Datos de series de TVmaze (CC BY-SA). “Mejor puntuadas”: datos y carátulas de TMDB; esta app usa la API de TMDB pero no está avalada ni certificada por TMDB. Disponibilidad en plataformas: JustWatch. Búsquedas en JustWatch. Seriéfilos no está afiliada a ninguna plataforma.</p><a class="btn ghost" href="https://aleknot696.github.io/Seriefilos/privacidad.html" target="_blank" rel="noopener">Política de privacidad</a></div>'}
-const VIEWS={ob:vOb,inicio:vInicio,plataformas:vPlataformas,paraver:vParaver,descubrir:()=>{$('#hero').innerHTML='';return S.info?vInfo():vDesc()},promos:vPromos,ajustes:vAjustes};
+const VIEWS={ob:vOb,inicio:vInicio,plataformas:vPlataformas,paraver:vParaver,descubrir:()=>{$('#hero').innerHTML='';return S.info?vInfo():vDesc()},ayuda:vAyuda,promos:vPromos,ajustes:vAjustes};
 function render(){
-  $('#view').innerHTML=VIEWS[S.route]();
+  $('#view').innerHTML=ayuMeter(VIEWS[S.route]());
   document.querySelectorAll('nav.tabs a').forEach(x=>{if(x.dataset.r===S.route)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')})}
 function route(){const r=location.hash.slice(1);S.det=null;S.lres=null;S.info=null;document.body.classList.toggle('enob',r==='bienvenida');
   if(r==='bienvenida'){S.route='ob';render();window.scrollTo(0,0);return}
@@ -1123,6 +1142,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(d.depsi!=null||d.depno!=null){const k=d.depsi||d.depno;D.depAns=D.depAns||{};D.depAns[k]=1;D.depNo=D.depNo||{};if(d.depno)D.depNo[k]=1;else delete D.depNo[k];save();render();scheduleNotifs();toast(d.depno?'Listo: este año no la contamos':'Listo: la sumo al plan');return}
   if(d.obdep!=null){const L=D.dep=D.dep||[];if(L.includes(d.obdep))D.dep=L.filter(z=>z!==d.obdep);else{L.push(d.obdep);S.depq='';if(S.route!=='ob')depAgregarSub()}save();render();return}
   if(d.tvver!=null){tvVer(d.tvver);return}
+  if(d.ayuok!=null){D.ayu=D.ayu||{};D.ayu[d.ayuok]=1;save();render();return}
   if(d.regini!=null){regIniciar(d.regini);return}
   if(d.samreg!=null){samReg(d.samreg);return}
   if(d.regp!=null){regResp(d.regp);return}
@@ -1186,6 +1206,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     case 'obguardar':obAgregar();break;
     case 'obavisos':await askNotifs();obFin();break;
     case 'obfin':obFin();break;
+    case 'ayureset':D.ayu={};save();toast('Listo: vuelven a aparecer las ayudas');break;
     case 'tvbuscar':tvBuscar();break;
     case 'regparar':regParar();break;
     case 'regleer':regLeer();break;
@@ -1287,7 +1308,7 @@ function atras(){
   if(S.ssel||S.sres||(S.sadd&&D.series.length)){S.ssel=null;S.sres=null;S.sadd=false;render();return true}
   if(S.lres){S.lres=null;render();return true}
   if(HST.length>1){HST.pop();irA(HST[HST.length-1]);return true}
-  const up=S.det?'#paraver':S.info?'#descubrir':(S.route==='paraver'&&(S.ptab==='espera'||S.ptab==='plan'))?'#paraver':S.route!=='inicio'?'#inicio':null;
+  const up=S.route==='ayuda'?'#ajustes':S.det?'#paraver':S.info?'#descubrir':(S.route==='paraver'&&(S.ptab==='espera'||S.ptab==='plan'))?'#paraver':S.route!=='inicio'?'#inicio':null;
   if(up){HST[0]=up;irA(up);return true}
   return false}
 if(NAT&&NAT.APP)try{NAT.APP.addListener('backButton',()=>{if(!atras())NAT.APP.exitApp()})}catch(e){}
