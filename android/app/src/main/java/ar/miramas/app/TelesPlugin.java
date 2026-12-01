@@ -131,15 +131,43 @@ public class TelesPlugin extends Plugin {
             try {
                 Request.Builder rb = new Request.Builder().url(url);
                 String m = call.getString("metodo", "GET");
-                if (!"GET".equals(m)) rb.method(m, okhttp3.RequestBody.create(new byte[0], null));
-                try (Response res = cliente().newCall(rb.build()).execute()) {
+                String cuerpo = call.getString("cuerpo", null);
+                if (!"GET".equals(m)) rb.method(m, okhttp3.RequestBody.create(cuerpo != null ? cuerpo.getBytes("UTF-8") : new byte[0], cuerpo != null ? okhttp3.MediaType.parse("application/json") : null));
+                int to = call.getInt("timeout", 0);
+                OkHttpClient c = to > 0 ? cliente().newBuilder().callTimeout(to, TimeUnit.MILLISECONDS).readTimeout(to, TimeUnit.MILLISECONDS).build() : cliente();
+                long t0 = System.currentTimeMillis();
+                try (Response res = c.newCall(rb.build()).execute()) {
                     r.put("status", res.code());
                     r.put("body", res.body() != null ? res.body().string() : "");
+                    JSObject h = new JSObject();
+                    for (String n : res.headers().names()) h.put(n, res.header(n));
+                    r.put("headers", h);
                 }
+                r.put("ms", System.currentTimeMillis() - t0);
             } catch (Exception e) {
                 r.put("status", 0);
                 r.put("error", String.valueOf(e));
             }
+            call.resolve(r);
+        }).start();
+    }
+
+    /** Modo técnico: ¿hay algo escuchando en ese puerto? */
+    @PluginMethod
+    public void puerto(PluginCall call) {
+        final String ip = call.getString("ip", "");
+        final int port = call.getInt("puerto", 0), to = call.getInt("timeout", 1500);
+        new Thread(() -> {
+            JSObject r = new JSObject();
+            long t0 = System.currentTimeMillis();
+            try (java.net.Socket so = new java.net.Socket()) {
+                so.connect(new java.net.InetSocketAddress(ip, port), to);
+                r.put("abierto", true);
+            } catch (Exception e) {
+                r.put("abierto", false);
+                r.put("error", String.valueOf(e));
+            }
+            r.put("ms", System.currentTimeMillis() - t0);
             call.resolve(r);
         }).start();
     }

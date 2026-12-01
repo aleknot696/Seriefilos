@@ -709,8 +709,9 @@ function wsAbrir(url){return new Promise(async(res,rej)=>{const q=[],wait=[];let
     esperar:(f,ms)=>new Promise((rs,rj)=>{const i=q.findIndex(f);if(i>=0)return rs(q.splice(i,1)[0]);const w={f,rs,rj};wait.push(w);setTimeout(()=>{const k=wait.indexOf(w);if(k>=0){wait.splice(k,1);rj(new Error('La tele no respondió a tiempo'))}},ms)})};
   if(!tvLis){tvLis=true;TL().addListener('ws',e=>{const h=WSH[e.id];if(h)h(e)})}
   try{id=(await TL().abrir({url})).id}catch(e){return rej(e)}
-  WSH[id]=e=>{api.log.push(e.tipo+(e.data?': '+String(e.data).slice(0,160):''));if(e.tipo==='abierto'){ab=true;res(api)}else if(e.tipo==='error'||e.tipo==='cerrado'){delete WSH[id];const er=new Error(e.data||'Se cortó la conexión');if(!ab)rej(er);wait.splice(0).forEach(w=>w.rj(er))}
+  WSH[id]=e=>{api.log.push(e.tipo+(e.data?': '+String(e.data).slice(0,160):''));if(DIAGW)DIAGW('ws '+url.replace(/\?.*/,'')+' → '+e.tipo+(e.data?': '+String(e.data).slice(0,400):''));if(e.tipo==='abierto'){ab=true;res(api)}else if(e.tipo==='error'||e.tipo==='cerrado'){delete WSH[id];const er=new Error(e.data||'Se cortó la conexión');if(!ab)rej(er);wait.splice(0).forEach(w=>w.rj(er))}
     else{let m;try{m=JSON.parse(e.data)}catch(x){return}const w=wait.find(w=>w.f(m));if(w){wait.splice(wait.indexOf(w),1);w.rs(m)}else q.push(m)}}})}
+let DIAGW=null;
 const tvLog=t=>{if(!S.tv.log.includes(t))S.tv.log.push(t);render()};
 function tvErr(e,tv){const m=String(e&&e.message||e);
   if(/unauthorized/.test(m))return 'La Samsung rechazó la conexión. En la tele: Configuración → General → Administrador de dispositivos externos → Administrador de conexión de dispositivos. En “Lista de dispositivos” borrá Mira+ si aparece, y en “Notificación de acceso” elegí “Solo la primera vez”. Después probá de nuevo con la tele prendida y mirando la pantalla.';
@@ -804,7 +805,50 @@ function tvLista(ob){const T=S.tv=S.tv||{tvs:[],log:[],res:{}};Object.entries(D.
       (ok&&sam&&!ob?'<p class="mut" style="margin:4px 0 0;font-size:12px">Las Samsung no avisan si algo se está reproduciendo: cuento solo los ratos de más de 15 minutos con una plataforma en pantalla.</p>':'')+'</div>'}).join('')+
     (T.log.length?'<p class="mut" style="margin:10px 0 0;font-size:14px">'+T.log.map(esc).join('<br>')+'</p>':'')}
 function vTeles(){if(!TL())return '';
-  return '<div class="card"><h2>Seguimiento automático <span class="tag">En prueba</span></h2><p class="hint">Conectá tu tele y la app marca sola los episodios que vas viendo. Está en desarrollo: por ahora funciona con algunas teles (LG y Samsung). Prendé la tele, conectá el celular al mismo Wi-Fi y tocá Buscar mi tele.</p>'+tvLista(false)+vRegistro()+'</div>'}
+  return '<div class="card"><h2>Seguimiento automático <span class="tag">En prueba</span></h2><p class="hint">Conectá tu tele y la app marca sola los episodios que vas viendo. Está en desarrollo: por ahora funciona con algunas teles (LG y Samsung). Prendé la tele, conectá el celular al mismo Wi-Fi y tocá Buscar mi tele.</p>'+tvLista(false)+vRegistro()+'</div>'+(D.tec?vDiag():'')}
+/* ===== Modo técnico: diagnóstico de teles de cualquier marca (se activa tocando 7 veces la versión en Acerca de) ===== */
+const DGP=[[3000,'LG webOS (ws)'],[3001,'LG webOS (wss)'],[8001,'Samsung Tizen (http)'],[8002,'Samsung Tizen (wss)'],[55000,'Samsung viejo / Panasonic'],[80,'HTTP'],[8080,'HTTP alternativo'],[8060,'Roku'],[8008,'Google Cast / Android TV'],[8009,'Google Cast (tls)'],[6466,'Android TV remoto'],[1925,'Philips (http)'],[1926,'Philips (https)'],[36669,'Hisense VIDAA'],[7676,'Sony / DLNA'],[9197,'Samsung DLNA']];
+const DGAPPS=['Netflix','YouTube','AmazonInstantVideo','PrimeVideo','DisneyPlus','Disney+','com.disney.disneyplus','HBOMax','Max','AppleTV','Paramount+','ParamountPlus','Crunchyroll'];
+function dgLog(ip,t){const L=S.dg.log[ip]=S.dg.log[ip]||[];const d=new Date();L.push(String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+':'+String(d.getSeconds()).padStart(2,'0')+' '+t);render()}
+async function diagBuscar(){S.dg=S.dg||{L:[],log:{}};S.dg.busy='buscar';render();
+  try{const r=await TL().buscar({ms:5000});const M={};(r.tvs||[]).forEach(x=>{const m=M[x.ip]=M[x.ip]||{ip:x.ip,srv:new Set(),st:new Set(),loc:new Set()};if(x.server)m.srv.add(x.server);if(x.st)m.st.add(x.st);if(x.location)m.loc.add(x.location)});
+    S.dg.L=Object.values(M).map(m=>({ip:m.ip,srv:[...m.srv],st:[...m.st],loc:[...m.loc]}));S.dg.err=r.error||''}catch(e){S.dg.err=String(e.message||e)}S.dg.busy='';render()}
+const dgTag=(x,t)=>{const m=x.match(new RegExp('<'+t+'>([^<]*)</'+t+'>','i'));return m?m[1].trim():''};
+async function dgHttp(ip,url,op){const r=await TL().http(Object.assign({url,timeout:4000},op||{}));dgLog(ip,(op&&op.metodo||'GET')+' '+url+' → '+(r.status||'sin respuesta')+(r.ms!=null?' ('+r.ms+' ms)':'')+(r.error?' · '+r.error:''));return r}
+async function diagTv(ip){S.tv=S.tv||{tvs:[],log:[],res:{}};S.dg.busy=ip;S.dg.log[ip]=[];const x=S.dg.L.find(z=>z.ip===ip)||{ip,srv:[],st:[],loc:[]};render();
+  DIAGW=t=>dgLog(ip,t);const marca=[];
+  try{dgLog(ip,'Mirá+ '+VERSION+' (prueba '+BUILD+') · '+((navigator.userAgent.match(/Android [\d.]+(; [^;)]+)?/)||[''])[0]));
+    x.srv.forEach(v=>dgLog(ip,'SSDP server: '+v));x.st.forEach(v=>dgLog(ip,'SSDP tipo: '+v));
+    let appUrl='';
+    for(const u of x.loc.slice(0,4)){try{const r=await dgHttp(ip,u);if(r.status===200){const b=r.body||'';
+        const inf=['friendlyName','manufacturer','modelName','modelNumber','modelDescription'].map(t=>[t,dgTag(b,t)]).filter(a=>a[1]);dgLog(ip,'  descripción: '+inf.map(a=>a[0]+'='+a[1]).join(' · '));
+        const man=(dgTag(b,'manufacturer')+' '+dgTag(b,'modelName')).trim();if(man)marca.push(man);
+        const h=r.headers||{};const au=h['Application-URL']||h['application-url']||Object.entries(h).find(([k])=>/application-url/i.test(k))?.[1];if(au){appUrl=au;dgLog(ip,'  DIAL: '+au)}}}catch(e){dgLog(ip,'  error: '+(e.message||e))}}
+    dgLog(ip,'— Puertos —');const ab=[];
+    for(const [pt,n] of DGP){try{const r=await TL().puerto({ip,puerto:pt,timeout:1200});dgLog(ip,pt+' '+n+': '+(r.abierto?'ABIERTO':'cerrado')+' ('+r.ms+' ms)'+(r.abierto?'':' · '+String(r.error||'').replace(/^java\.net\./,'').slice(0,80)));if(r.abierto)ab.push(pt)}catch(e){dgLog(ip,pt+': error '+(e.message||e))}}
+    if(appUrl){dgLog(ip,'— Apps por DIAL —');const base=appUrl.replace(/\/?$/,'/');
+      for(const a of DGAPPS){try{const r=await TL().http({url:base+encodeURIComponent(a),timeout:3000});dgLog(ip,a+': '+(r.status||'sin respuesta')+(r.status===200?' · estado='+(dgTag(r.body||'','state')||'?'):'')+(r.error?' · '+r.error:''))}catch(e){}}}
+    if(ab.includes(8001)){dgLog(ip,'— Samsung —');const r=await dgHttp(ip,'http://'+ip+':8001/api/v2/');if(r.body)dgLog(ip,'  '+r.body.slice(0,600))}
+    if(ab.includes(8060)){dgLog(ip,'— Roku —');for(const q of ['device-info','active-app']){const r=await dgHttp(ip,'http://'+ip+':8060/query/'+q);if(r.body)dgLog(ip,'  '+r.body.replace(/\s+/g,' ').slice(0,500))}}
+    if(ab.includes(8008)){dgLog(ip,'— Google Cast —');const r=await dgHttp(ip,'http://'+ip+':8008/setup/eureka_info?params=name,device_info,build_info');if(r.body)dgLog(ip,'  '+r.body.slice(0,500))}
+    if(ab.includes(1925)||ab.includes(1926)){dgLog(ip,'— Philips —');for(const u of ['http://'+ip+':1925/6/system','https://'+ip+':1926/6/system','http://'+ip+':1925/1/system']){const r=await dgHttp(ip,u);if(r.body){dgLog(ip,'  '+r.body.slice(0,400));break}}}
+    if(ab.includes(80)){const r=await dgHttp(ip,'http://'+ip+'/sony/system',{metodo:'POST',cuerpo:JSON.stringify({method:'getInterfaceInformation',id:1,params:[],version:'1.0'})});if(r.status===200){dgLog(ip,'— Sony —');dgLog(ip,'  '+(r.body||'').slice(0,400))}}
+    const esLG=ab.includes(3000)||ab.includes(3001),esSam=ab.includes(8002);
+    if(esLG||esSam){const tv={ip,marca:esLG?'LG':'Samsung'};dgLog(ip,'— Conexión '+tv.marca+' (mirá la tele por si pide permiso) —');const M=(D.teles||{})[ip]||{marca:tv.marca};
+      try{const r=await(esLG?lgVer(tv,M):samVer(tv,M));D.teles=D.teles||{};D.teles[ip]=Object.assign(M,{marca:tv.marca});save();dgLog(ip,'  resultado: '+String(r).replace(/<[^>]+>/g,''))}catch(e){dgLog(ip,'  ERROR: '+(e.message||e));dgLog(ip,'  explicación: '+tvErr(e,tv))}}
+    dgLog(ip,'— Fin —'+(marca.length?' '+marca[0]:''))}
+  catch(e){dgLog(ip,'ERROR general: '+(e.message||e))}
+  DIAGW=null;S.dg.busy='';render()}
+function dgInforme(){const D2=S.dg||{L:[],log:{}};return 'Informe de teles · Mirá+ '+VERSION+' (prueba '+BUILD+')\n'+(D2.err?'Error de búsqueda: '+D2.err+'\n':'')+
+  D2.L.map(x=>'\n== '+x.ip+' ==\n'+(D2.log[x.ip]||['(sin diagnosticar) '+x.srv.join(' | ')]).join('\n')).join('\n')}
+async function diagCopiar(){const t=dgInforme();try{await navigator.clipboard.writeText(t);toast('Informe copiado: pegalo en el chat')}catch(e){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');toast('Informe copiado: pegalo en el chat')}catch(x){toast('No pude copiarlo')}a.remove()}}
+function vDiag(){const G=S.dg=S.dg||{L:[],log:{}};
+  return '<div class="card"><h2>Diagnóstico de teles <span class="tag">Modo técnico</span></h2><p class="hint">Busca todos los aparatos de la red y prueba cómo hablarles. Tocá Diagnosticar en la tele, esperá a que diga “Fin” y después Copiar informe.</p>'+
+    '<div class="acts"><button class="btn" data-act="dgbuscar"'+(G.busy?' disabled':'')+'>'+(G.busy==='buscar'?'Buscando…':'Buscar aparatos')+'</button>'+(G.L.length?'<button class="btn ghost" data-act="dgcopiar">Copiar informe</button><button class="btn ghost sm" data-act="dgborrar">Borrar</button>':'')+'</div>'+
+    (G.err?'<p class="bad" style="font-size:13px">'+esc(G.err)+'</p>':'')+
+    G.L.map(x=>'<div class="sep"><p style="margin:0"><b>'+esc(x.ip)+'</b> <small class="mut">'+esc((x.srv[0]||'').slice(0,60))+'</small></p><div class="acts"><button class="btn ghost sm" data-dgtv="'+esc(x.ip)+'"'+(G.busy?' disabled':'')+'>'+(G.busy===x.ip?'Diagnosticando…':'Diagnosticar')+'</button></div>'+
+      (G.log[x.ip]?'<pre style="white-space:pre-wrap;word-break:break-all;font-size:11px;line-height:1.35;max-height:320px;overflow:auto;background:#000;border:1px solid var(--line);border-radius:10px;padding:8px;margin:6px 0 0">'+esc(G.log[x.ip].join('\n'))+'</pre>':'')+'</div>').join('')+
+    (G.L.length||G.busy?'':'<p class="mut" style="font-size:13px">Prendé la tele y fijate que el celular esté en el mismo Wi-Fi.</p>')+'</div>'}
 /* ===== Marcado automático: lo que la tele reprodujo → episodios (o un deporte) ===== */
 const REG=k=>(((CAT&&CAT.reglas)||{})[k])??({tramoMin:5,samMin:15,epFrac:0.2,samTol:0.25,evAntes:15,evDespues:30,corte:10})[k];
 const F1N={'Practice 1':'Práctica 1','Practice 2':'Práctica 2','Practice 3':'Práctica 3','Qualifying':'Clasificación','Sprint Qualifying':'Clasificación sprint','Sprint Shootout':'Clasificación sprint','Sprint':'Sprint','Race':'Carrera'};
@@ -1092,7 +1136,7 @@ function vAjustes(){$('#hero').innerHTML='';
    '<div class="card"><h2>Dólar</h2><p class="hint">Para las plataformas que cobran en dólares uso el dólar oficial más '+esc(rec())+'% de impuestos. Hoy: '+fmt(dolar())+'.</p><div class="form"><label>Usar otro valor (0 = automático)<input inputmode="numeric" data-cfg="dolarManual" value="'+esc(D.dolarManual||0)+'"></label></div></div>'+
    '<div class="card"><h2>Tus datos</h2><p class="hint">Todo queda guardado solo en este celular. Hacé una copia si vas a cambiar de teléfono.</p><div class="acts"><button class="btn ghost" data-act="exp">Exportar copia</button><label class="btn ghost" style="flex-direction:row;color:var(--ink);font-size:16px">Importar copia<input type="file" accept="application/json,.json,text/plain,application/octet-stream" data-imp hidden></label><button class="btn ghost" data-act="borrar" style="color:var(--bad)">Borrar todo</button></div></div>'+
    '<div class="card"><h2>¿Algo no anda o tenés una idea?</h2><p class="hint">Contame qué pasó o qué te gustaría que haga la app. El mail ya lleva la versión que tenés instalada.</p><div class="acts"><a class="btn" href="'+esc(fbMail())+'">Enviar comentarios</a></div></div>'+
-   '<div class="card"><h2>Acerca de</h2><p class="hint" style="margin-top:6px">Mirá+ '+VERSION+(BUILD.startsWith('__')?'':' (prueba '+BUILD+')')+'. Precios y promos de referencia para Argentina, revisados una vez por mes; pueden variar. Datos de series de TVmaze (CC BY-SA). “Mejor puntuadas”: datos y carátulas de TMDB; esta app usa la API de TMDB pero no está avalada ni certificada por TMDB. Disponibilidad en plataformas: JustWatch. Búsquedas en JustWatch. Mirá+ no está afiliada a ninguna plataforma.</p><a class="btn ghost" href="https://aleknot696.github.io/Seriefilos/privacidad.html" target="_blank" rel="noopener">Política de privacidad</a></div>'}
+   '<div class="card"><h2>Acerca de</h2><p class="hint" style="margin-top:6px"><button type="button" data-act="vertap" style="all:unset;cursor:default">Mirá+ '+VERSION+(BUILD.startsWith('__')?'':' (prueba '+BUILD+')')+'</button>. Precios y promos de referencia para Argentina, revisados una vez por mes; pueden variar. Datos de series de TVmaze (CC BY-SA). “Mejor puntuadas”: datos y carátulas de TMDB; esta app usa la API de TMDB pero no está avalada ni certificada por TMDB. Disponibilidad en plataformas: JustWatch. Búsquedas en JustWatch. Mirá+ no está afiliada a ninguna plataforma.</p><a class="btn ghost" href="https://aleknot696.github.io/Seriefilos/privacidad.html" target="_blank" rel="noopener">Política de privacidad</a></div>'}
 const VIEWS={ob:vOb,inicio:vInicio,plataformas:vPlataformas,paraver:vParaver,descubrir:()=>{$('#hero').innerHTML='';return S.info?vInfo():vDesc()},ayuda:vAyuda,promos:vPromos,ajustes:vAjustes};
 function render(){
   $('#view').innerHTML=ayuMeter(VIEWS[S.route]());
@@ -1177,6 +1221,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(d.regdes!=null){regDeshacer(d.regdes);return}
   if(d.depop!=null){const [id,k]=d.depop.split('|');D.depOp=D.depOp||{};D.depOp[id]=k;if(S.route!=='ob')depAgregarSub();save();render();return}
   if(d.wf!=null){S.wf=d.wf==='*'?null:d.wf;render();return}
+  if(d.dgtv!=null){diagTv(d.dgtv);return}
   if(d.hoyp!=null||d.hoym!=null){const k=d.hoyp??d.hoym,N=S.hoyN=S.hoyN||{};N[k]=Math.max(0,(N[k]||0)+(d.hoyp!=null?1:-1));render();return}
   if(d.psim!=null){PL().sim=+d.psim;const A=D.watch.filter(w=>w.ahora&&!w.visto);A.slice(+d.psim).forEach(w=>delete w.ahora);save();render();return}
   if(d.pahora!=null){const w=D.watch.find(z=>z.id===d.pahora),A=D.watch.filter(z=>z.ahora&&!z.visto);if(!w)return;if(A.length>=(+PL().sim||1)){toast('Ya estás viendo '+pl(A.length,'serie')+': pausá una o cambiá cuántas ves a la vez');return}w.ahora=true;delete w.diferir;pregAbrir(w);save();render();if(S.preg)scrollTo(0,0);return}
@@ -1239,6 +1284,10 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     case 'regparar':regParar();break;
     case 'regleer':regLeer();break;
     case 'obrehacer':obNuevo();location.hash='bienvenida';break;
+    case 'vertap':{S.vtap=(S.vtap||0)+1;if(S.vtap>=7){S.vtap=0;D.tec=!D.tec;save();render();toast(D.tec?'Modo técnico activado: mirá Seguimiento automático':'Modo técnico desactivado')}break}
+    case 'dgbuscar':diagBuscar();break;
+    case 'dgcopiar':diagCopiar();break;
+    case 'dgborrar':S.dg={L:[],log:{}};render();break;
     case 'hoyok':{const N=S.hoyN||{},ks=Object.keys(N).filter(k=>N[k]>0);S.hoy=null;S.hoyN={};if(location.hash==='#hoy')history.replaceState(null,'','#inicio');for(const k of ks)await marcarSig(k,N[k]);if(!ks.length)render();break}
     case 'hoyno':S.hoy=null;S.hoyN={};if(location.hash==='#hoy')history.replaceState(null,'','#inicio');render();toast('Listo, mañana te pregunto de nuevo');break;
     case 'pcfgok':{const P=PL();P.cfg=true;P.desde=today();save();render();toast('Listo: este es tu plan');scheduleNotifs();break}
