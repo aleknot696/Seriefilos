@@ -275,6 +275,22 @@ public class TelesPlugin extends Plugin {
         call.resolve();
     }
 
+    /** Copia de los datos de la app en SharedPreferences (Android la incluye siempre en su copia de seguridad). */
+    @PluginMethod
+    public void copiaGuardar(PluginCall call) {
+        getContext().getSharedPreferences("copia", Context.MODE_PRIVATE).edit().putString("datos", call.getString("datos", "")).putLong("t", System.currentTimeMillis()).apply();
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void copiaLeer(PluginCall call) {
+        android.content.SharedPreferences p = getContext().getSharedPreferences("copia", Context.MODE_PRIVATE);
+        JSObject r = new JSObject();
+        r.put("datos", p.getString("datos", ""));
+        r.put("t", p.getLong("t", 0));
+        call.resolve(r);
+    }
+
     /** La app manda la foto de sus datos para poder marcar episodios sin abrirse. */
     @PluginMethod
     public void regDatos(PluginCall call) {
