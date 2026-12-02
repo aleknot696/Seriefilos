@@ -70,7 +70,7 @@ s{color:var(--mut);font-weight:400}
 .pst{position:relative;aspect-ratio:2/3;border-radius:10px;overflow:hidden;background:var(--soft);border:1px solid #ffffff14}
 .pst img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .pst>span{position:absolute;left:8px;right:8px;bottom:8px;font:700 13px/1.15 var(--disp);color:var(--ink);overflow-wrap:anywhere}
-.pst>em{position:absolute;top:6px;left:6px;max-width:calc(100% - 12px);background:#000c;color:var(--ink);border-radius:6px;padding:1px 6px;font:600 10.5px/1.5 system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pst>em{position:absolute;top:6px;left:6px;max-width:calc(100% - 12px);background:#000c;color:var(--ink);border-radius:6px;padding:1px 6px;font:600 10.5px/1.5 system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pst>em.pg{color:var(--ok)}
 .seg{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:12px}
 .seg a{flex:1;text-align:center;text-decoration:none;padding:9px 0;border-radius:9px;font-weight:700;font-size:14px;color:var(--mut)}
 .seg a[aria-current=page]{background:var(--amb);color:#111}
@@ -504,7 +504,7 @@ function vSigue(){if(!D.sigue)return '';const O=sigueOps();if(!O.length){D.sigue
     const H=hueco(),hz=H&&H.L.find(z=>z.w.id===w.id);return '<button class="sop'+(o.rec?' rec':'')+'" data-sigue="'+esc(w.id)+'">'+poster(w.img,w.t)+'<span><b>'+(o.rec?'⭐ ':'')+esc(w.t)+'</b><small>'+(o.rec?'Recomendada: ':'')+sigueNota(w.svc)+(e.n?' · '+pl(e.n,'episodio'):'')+(alc?', te alcanza para verla entera':'')+(hz&&hz.entra?' · entra antes de que salga '+esc(H.e.x.t):'')+'</small></span></button>'}).join('')+
     '<div class="acts"><a class="btn ghost sm" href="#paraver">Ver toda mi lista</a><button class="btn ghost sm" data-act="sigueno">Después elijo</button></div></div>'}
 function aVuelven(x,E,manual){if(!x||(x.tipo&&x.tipo!=='Serie')||!x.tvm)return false;const A=aired(E||[]);if(!A.length)return false;const v=new Set(x.vistos||[]);if(A.some(e=>!v.has(e.id)))return false;
-  const ult=Math.max(...A.map(e=>+e.s||1)),t=x.t.replace(/\s*\(T\d+\)$/,''),z=D.series.find(y=>y.tvm===x.tvm);
+  const ult=Math.max(...A.map(e=>+e.s||1));if(enEmision(E))return false;const _u=ult,t=x.t.replace(/\s*\(T\d+\)$/,''),z=D.series.find(y=>y.tvm===x.tvm);
   if(z){if(+z.ult<ult){z.ult=ult;z.prox=null;delete z.chk}}else D.series.push({id:uid(),t,svc:x.svc||'',ult,tvm:x.tvm,img:x.img||'',tmdb:x.tmdb,prox:null,deLista:1});
   terminada(x,S.marcaNotif);D.watch=D.watch.filter(w=>w!==x);if(S.det===x.id)S.det=null;
   toast((manual?'':'Viste todo lo que salió de '+t+'. ')+'Te aviso apenas haya novedades de la temporada '+(ult+1));setTimeout(()=>serRefresh(false),1500);return true}
@@ -514,8 +514,10 @@ function aEspera(x,E){if(!x||x.visto||(x.tipo&&x.tipo!=='Serie')||(x.vistos||[])
   D.series.push({id:uid(),t:x.t,svc:x.svc||'',ult:0,tvm:x.tvm,img:x.img||'',prox:null,deLista:1});D.watch=D.watch.filter(w=>w!==x);
   toast(x.t+' todavía no se estrenó: la pasé a Vuelven');setTimeout(()=>serRefresh(false),1500);return true}
 function progUpd(x,eps){const a=aired(eps),v=new Set(x.vistos||[]),w=a.filter(e=>v.has(e.id)),nx=a.find(e=>!v.has(e.id));
-  x.prog={v:w.length,t:a.length,s:(nx||w[w.length-1]||a[0]||{s:1}).s,fut:eps.length-a.length}}
-function progTxt(x){const p=x.prog;if(p&&p.t)return p.v>=p.t?'Al día · '+pl(p.t,'episodio'):p.v?'T'+p.s+' · '+p.v+' de '+p.t:'Sin empezar · '+pl(p.t,'episodio');if(x.tipo&&x.tipo!=='Serie')return x.tipo;return x.tvm?'Sin empezar':'Sin capítulos cargados'}
+  x.prog={v:w.length,t:a.length,s:(nx||w[w.length-1]||a[0]||{s:1}).s,fut:eps.length-a.length};const pe=enEmision(eps);if(pe)x.prog.nf=pe.f||'';else delete x.prog.nf}
+/* temporada que se está emitiendo: hay capítulos por salir de la misma temporada que el último que salió */
+function enEmision(E){const A=aired(E||[]);if(!A.length)return null;const ls=Math.max(...A.map(e=>+e.s||1));return (E||[]).find(e=>e.s===ls&&!(e.f&&e.f<=today()))||null}
+function progTxt(x){const p=x.prog;if(p&&p.t)return p.v>=p.t?(p.nf!=null?'Al día · '+(p.nf?'nuevo capítulo el '+fSem(p.nf):'faltan capítulos por salir'):'Al día · '+pl(p.t,'episodio')):p.v?'T'+p.s+' · '+p.v+' de '+p.t:'Sin empezar · '+pl(p.t,'episodio');if(x.tipo&&x.tipo!=='Serie')return x.tipo;return x.tvm?'Sin empezar':'Sin capítulos cargados'}
 const progBar=x=>x.prog&&x.prog.t?'<div class="bar"><i style="width:'+Math.round(100*Math.min(1,x.prog.v/x.prog.t))+'%"></i></div>':'';
 function pSeg(t){return '<nav class="seg" aria-label="Plataformas"><a href="#plataformas"'+(t==='plat'?' aria-current="page"':'')+'>Mis plataformas</a><a href="#promos"'+(t==='promos'?' aria-current="page"':'')+'>Promos</a></nav>'}
 function wSeg(t){return '<nav class="seg" aria-label="Para ver"><a href="#paraver"'+(t==='lista'?' aria-current="page"':'')+'>Mi lista</a><a href="#plan"'+(t==='plan'?' aria-current="page"':'')+'>Plan</a></nav>'}
@@ -636,13 +638,15 @@ async function estMias(){if(!TMDB_OK||estWBusy)return;estWBusy=true;const L=D.wa
 const CGEN=[['','Todos los géneros'],['18','Drama'],['35','Comedia'],['80','Policial'],['10765','Ciencia ficción y fantasía'],['9648','Misterio'],['10759','Acción y aventura'],['16','Animación'],['99','Documental'],['10751','Familia'],['10764','Reality']];
 const CORD=[['pop','Más populares'],['top','Mejor puntuadas'],['new','Más nuevas']];
 let CATL={};const catKey=()=>[S.csvc,S.cgen||'',S.cord||'pop'].join('|');
-async function catLoad(more){if(!TMDB_OK||S.cbusy||S.cq)return;const k=catKey(),L=CATL[k];if(L&&!more)return;if(more&&(!L||L.p>=L.tp))return;const pid=TPROV[S.csvc];if(!pid)return;
+async function catLoad(more){if(!TMDB_OK||S.cbusy||S.cq)return;const k=catKey(),L=CATL[k];if(L&&!more)return;if(more&&(!L||L.p>=L.tp))return;const pid=S.csvc==='todas'?[...new Set(Object.keys(catS()).map(k=>TPROV[k]).filter(Boolean))].join('|'):TPROV[S.csvc];if(!pid)return;
   S.cbusy=true;S.cerr=false;catPintar();const pg=more?L.p+1:1,o=S.cord||'pop';
   const q='&sort_by='+(o==='top'?'vote_average.desc&vote_count.gte=150':o==='new'?'first_air_date.desc&first_air_date.lte='+today():'popularity.desc')+(S.cgen?'&with_genres='+S.cgen:'');
-  try{const r=await fetchT(TMDB+'/discover/tv?api_key='+TMDB_KEY+'&language=es-AR&watch_region=AR&with_watch_monetization_types=flatrate&with_watch_providers='+pid+'&without_genres=10763|10767'+q+'&page='+pg,10000);if(!r.ok)throw 0;
+  try{const r=await fetchT(TMDB+'/discover/tv?api_key='+TMDB_KEY+'&language=es-AR&watch_region=AR&with_watch_monetization_types=flatrate&with_watch_providers='+encodeURIComponent(pid)+'&without_genres=10763|10767'+q+'&page='+pg,10000);if(!r.ok)throw 0;
     const j=await r.json(),nv=(j.results||[]).map(x=>({id:x.id,n:x.name,img:x.poster_path?TIMG+x.poster_path:'',v:+x.vote_average||0,y:(x.first_air_date||'').slice(0,4)})),prev=more?L.it:[],ids=new Set(prev.map(z=>z.id));
     CATL[k]={it:prev.concat(nv.filter(z=>!ids.has(z.id))),p:pg,tp:Math.min(+j.total_pages||1,500),tot:+j.total_results||0}}
-  catch(e){S.cerr=true}S.cbusy=false;catPintar()}
+  catch(e){S.cerr=true}S.cbusy=false;catPintar();if(S.csvc==='todas'&&CATL[k])catProv(CATL[k].it)}
+const PROVC={};async function catProv(L){const fal=L.filter(z=>z.svc==null&&!PROVC[z.id]);L.forEach(z=>{if(PROVC[z.id])z.svc=PROVC[z.id]});
+  for(let i=0;i<fal.length;i+=6){await Promise.all(fal.slice(i,i+6).map(async z=>{try{const p=await fetchT(TMDB+'/tv/'+z.id+'/watch/providers?api_key='+TMDB_KEY,8000);const j=await p.json(),F=((j.results||{}).AR||{}).flatrate||[];z.svc=PROVC[z.id]=Object.keys(TPROV0).concat(Object.keys((CAT&&CAT.tmdb)||{})).filter((s,k,a)=>a.indexOf(s)===k&&F.some(f=>f.provider_id===TPROV[s]))}catch(e){}}));catPintar()}}
 /* búsqueda en todo TMDB, con dónde se ve en Argentina */
 let CBUS={},cqT=null;
 async function catBuscar(q){if(!TMDB_OK)return;if(CBUS[q])return catPintar();S.cbusy=true;catPintar();
@@ -651,25 +655,28 @@ async function catBuscar(q){if(!TMDB_OK)return;if(CBUS[q])return catPintar();S.c
     await Promise.all(L.map(async z=>{try{const p=await fetchT(TMDB+'/tv/'+z.id+'/watch/providers?api_key='+TMDB_KEY,8000);const j=await p.json(),F=((j.results||{}).AR||{}).flatrate||[];
       z.svc=Object.keys(TPROV0).concat(Object.keys((CAT&&CAT.tmdb)||{})).filter(s=>F.some(f=>f.provider_id===TPROV[s]))}catch(e){z.svc=[]}}));
     CBUS[q]={it:L}}catch(e){S.cerr=true}S.cbusy=false;catPintar()}
-function catItem(z,enT,badge){return '<div><a href="#info/m'+z.id+'" aria-label="Ver ficha de '+esc(z.n)+'">'+poster(z.img,z.n,badge)+'</a><div class="meta"><small>'+(cancId(z.id)?'<b class="bad">Cancelada</b><br>':'')+esc(z.y||'')+(z.v?' · ★ '+String(z.v.toFixed(1)).replace('.',','):'')+'</small>'+(enT.has(z.id)?'<button class="add" disabled aria-label="'+esc(z.n)+' ya está en tu lista">'+ico('check',16)+'</button>':'<button class="add" data-tadd="'+z.id+'" aria-label="Agregar '+esc(z.n)+' a Para ver">'+ico('plus',16)+'</button>')+'</div></div>'}
+const pagoAhora=()=>new Set(D.subs.filter(x=>x.svc&&!x.pausa&&(!x.rot||x.alta)).map(x=>x.svc));
+const provBadge=z=>z.svc==null?'':!z.svc.length?'No está':(()=>{const P=pagoAhora(),o=z.svc.slice().sort((a,b)=>P.has(b)-P.has(a));return (P.has(o[0])?'● ':'')+svcName(o[0])+(o.length>1?' +'+(o.length-1):'')})();
+function catItem(z,enT,badge,pago){return '<div><a href="#info/m'+z.id+'" aria-label="Ver ficha de '+esc(z.n)+'">'+(pago?poster(z.img,z.n,badge).replace('<em>','<em class="pg">'):poster(z.img,z.n,badge))+'</a><div class="meta"><small>'+(cancId(z.id)?'<b class="bad">Cancelada</b><br>':'')+esc(z.y||'')+(z.v?' · ★ '+String(z.v.toFixed(1)).replace('.',','):'')+'</small>'+(enT.has(z.id)?'<button class="add" disabled aria-label="'+esc(z.n)+' ya está en tu lista">'+ico('check',16)+'</button>':'<button class="add" data-tadd="'+z.id+'" aria-label="Agregar '+esc(z.n)+' a Para ver">'+ico('plus',16)+'</button>')+'</div></div>'}
 function catHTML(){const enT=new Set(D.watch.map(w=>w.tmdb).filter(Boolean));
   if(S.cq){const B=CBUS[S.cq];if(!B)return '<p class="mut" style="font-size:14px">'+(S.cbusy?'Buscando…':S.cerr?'No pude buscar (¿sin conexión?).':'')+'</p>';
     if(!B.it.length)return '<p class="mut" style="font-size:14px">No encontré series con ese nombre.</p>';
     estPedir(B.it.map(z=>z.id));
-    return '<div class="grid3 cgrid">'+B.it.map(z=>catItem(z,enT,z.svc&&z.svc.length?svcName(z.svc[0])+(z.svc.length>1?' +'+(z.svc.length-1):''):'No está')).join('')+'</div><p class="mut" style="font-size:12px;margin-top:8px">“No está”: no aparece en ninguna plataforma de suscripción en Argentina.</p>'}
+    return '<div class="grid3 cgrid">'+B.it.map(z=>catItem(z,enT,provBadge(z),z.svc&&z.svc.some(k=>pagoAhora().has(k)))).join('')+'</div><p class="mut" style="font-size:12px;margin-top:8px">“No está”: no aparece en ninguna plataforma de suscripción en Argentina.</p>'}
   const L=CATL[catKey()];if(!L)return '<p class="mut" style="font-size:14px">'+(S.cerr?'No pude traer el catálogo (¿sin conexión?).':'Cargando el catálogo…')+'</p>';
   if(!L.it.length)return '<p class="mut" style="font-size:14px">No encontré series con esos filtros.</p>';
   estPedir(L.it.map(z=>z.id));
-  return '<p class="mut" style="font-size:13px;margin:0 0 8px">'+L.tot.toLocaleString('es-AR')+' series en '+esc(svcName(S.csvc))+'</p><div class="grid3 cgrid">'+L.it.map(z=>catItem(z,enT,'')).join('')+'</div>'+
+  const todas=S.csvc==='todas';
+  return '<p class="mut" style="font-size:13px;margin:0 0 8px">'+L.tot.toLocaleString('es-AR')+' series en '+(todas?'todas las plataformas':esc(svcName(S.csvc)))+'</p><div class="grid3 cgrid">'+L.it.map(z=>catItem(z,enT,todas?provBadge(z):'',todas&&z.svc&&z.svc.some(k=>pagoAhora().has(k)))).join('')+'</div>'+
     (L.p<L.tp?'<div id="catmas" style="height:40px;display:flex;align-items:center;justify-content:center"><span class="mut" style="font-size:13px">'+(S.cbusy?'Cargando más…':S.cerr?'No pude traer más.':'')+'</span></div>':'<p class="mut" style="font-size:13px;text-align:center">Llegaste al final del catálogo.</p>')}
 let catObs=null;function catObservar(){const m=$('#catmas');if(catObs)catObs.disconnect();if(!m||!('IntersectionObserver' in window))return;catObs=new IntersectionObserver(E=>{if(E.some(e=>e.isIntersecting))catLoad(true)},{rootMargin:'600px'});catObs.observe(m)}
 function catPintar(){const g=$('#catgrid');if(g){g.innerHTML=catHTML();catObservar()}}
-function vCatalogo(tall){if(!TMDB_OK||!tall.length)return '';const mias=D.subs.filter(x=>x.svc&&subPaga(x)).map(x=>x.svc);if(!S.csvc||!tall.includes(S.csvc))S.csvc=tall.find(k=>mias.includes(k))||tall[0];
+function vCatalogo(tall){if(!TMDB_OK||!tall.length)return '';if(!S.csvc||(S.csvc!=='todas'&&!tall.includes(S.csvc)))S.csvc='todas';
   if(!S.cq&&!CATL[catKey()]&&!S.cbusy)setTimeout(()=>catLoad(),0);setTimeout(catObservar,0);
-  return '<section class="dsec"><h2>Catálogo completo</h2><p class="hint">Todas las series de cada plataforma en Argentina.</p>'+
-    '<div class="chips" role="group" aria-label="Plataforma del catálogo">'+tall.map(k=>'<button class="chip" data-csvc="'+k+'" aria-pressed="'+(S.csvc===k)+'">'+esc(svcName(k))+'</button>').join('')+'</div>'+
+  return '<section class="dsec"><h2>Catálogo completo</h2><p class="hint">Todas las series de las plataformas en Argentina. Elegí una o mirá todas juntas.</p>'+
+    '<div class="chips" role="group" aria-label="Plataforma del catálogo"><button class="chip" data-csvc="todas" aria-pressed="'+(S.csvc==='todas')+'">Todas</button>'+tall.map(k=>'<button class="chip" data-csvc="'+k+'" aria-pressed="'+(S.csvc===k)+'">'+esc(svcName(k))+'</button>').join('')+'</div>'+
     '<div class="form cfil"><label>Género<select data-cgen>'+CGEN.map(g=>'<option value="'+g[0]+'"'+((S.cgen||'')===g[0]?' selected':'')+'>'+esc(g[1])+'</option>').join('')+'</select></label><label>Orden<select data-cord>'+CORD.map(g=>'<option value="'+g[0]+'"'+((S.cord||'pop')===g[0]?' selected':'')+'>'+esc(g[1])+'</option>').join('')+'</select></label>'+
-    '<label class="w">Buscar una serie en todas las plataformas<input data-cq value="'+esc(S.cq||'')+'" placeholder="Nombre de la serie" autocomplete="off"></label></div>'+
+    '<label class="w">Buscá en todas las plataformas<input data-cq value="'+esc(S.cq||'')+'" placeholder="Nombre de la serie…" autocomplete="off"></label></div>'+
     '<div id="catgrid">'+catHTML()+'</div></section>'}
 /* Mejor puntuadas: TMDB (disponibilidad por plataforma en Argentina: JustWatch). Esta app usa la API de TMDB pero no está avalada ni certificada por TMDB. */
 const TMDB='https://api.themoviedb.org/3',TMDB_KEY='__TMDB_KEY__',TIMG='https://image.tmdb.org/t/p/w185';
@@ -690,7 +697,7 @@ async function topAdd(z,mias){toast('Agregando “'+z.n+'”…');let tvm=null,i
   try{const r=await fetchT(TMDB+'/tv/'+z.id+'/external_ids?api_key='+TMDB_KEY);if(r.ok){const e=await r.json();for(const u of[e.tvdb_id&&TVM+'/lookup/shows?thetvdb='+e.tvdb_id,e.imdb_id&&TVM+'/lookup/shows?imdb='+e.imdb_id].filter(Boolean)){try{const q=await fetchT(u);if(q.ok){const sh=await q.json();if(sh&&sh.id){tvm=sh.id;if(sh.image&&sh.image.medium)img=sh.image.medium;break}}}catch(x){}}}}catch(x){}
   try{const r=await fetchT(TMDB+'/tv/'+z.id+'/watch/providers?api_key='+TMDB_KEY);if(r.ok){const a=(((await r.json()).results||{}).AR||{}).flatrate||[],ks=a.map(p=>Object.keys(TPROV).find(k=>TPROV[k]===p.provider_id)).filter(Boolean);svc=ks.find(k=>mias.has(k))||ks[0]||''}}catch(x){}
   if(D.watch.some(w=>(tvm&&w.tvm===tvm)||w.tmdb===z.id))return toast('Ya está en tu lista');
-  const x={id:uid(),t:z.n,svc,tipo:'Serie',tvm,img,tmdb:z.id};D.watch.push(x);save();render();toast('“'+z.n+'” agregada a tu lista');
+  const x={id:uid(),t:z.n,svc,tipo:'Serie',tvm,img,tmdb:z.id};D.watch.push(x);save();dondeAbrir(x);render();toast('“'+z.n+'” agregada a tu lista');
   if(tvm)epLoad(tvm).then(e=>{progUpd(x,e);x.progd=today();save()}).catch(()=>{})}
 /* Tráiler: videos de YouTube que guarda TMDB. Prioriza español (latino si está marcado), después el oficial en inglés */
 const TRL={};
@@ -714,7 +721,7 @@ async function tmdbTv(id){const r=await fetchT(TMDB+'/tv/'+id+'?api_key='+TMDB_K
 async function infoLoad(k,id){const key=k+id;if(INF[key])return;INF[key]={cargando:1};let I=null;
   try{if(k==='m'){if(!TMDB_OK)throw 0;I=await tmdbTv(id)}
   else{const r=await fetchT(TVM+'/shows/'+id+'?embed=seasons');if(!r.ok)throw 0;const sh=await r.json();
-    I={n:sh.name,ov:String(sh.summary||'').replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim(),en:true,gen:(sh.genres||[]).map(g=>GEN[g]||g).slice(0,3),temps:((sh._embedded&&sh._embedded.seasons)||[]).filter(z=>z.premiereDate&&z.premiereDate<=today()).length,y:(sh.premiered||'').slice(0,4),v:sh.rating&&sh.rating.average||0,img:sh.image&&sh.image.medium||'',est:EST[sh.status]||''};
+    I={n:sh.name,ov:String(sh.summary||'').replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim(),en:true,gen:(sh.genres||[]).map(g=>GEN[g]||g).slice(0,3),temps:((sh._embedded&&sh._embedded.seasons)||[]).filter(z=>z.premiereDate&&z.premiereDate<=today()).length,y:(sh.premiered||'').slice(0,4),v:sh.rating&&sh.rating.average||0,img:sh.image&&sh.image.medium||'',est:EST[sh.status]||'',svc:svcSch((sh.webChannel&&sh.webChannel.name)||(sh.network&&sh.network.name))};
     const ex=sh.externals||{};if(TMDB_OK&&(ex.imdb||ex.thetvdb)){try{const q=await fetchT(TMDB+'/find/'+(ex.imdb||ex.thetvdb)+'?api_key='+TMDB_KEY+'&language=es-AR&external_source='+(ex.imdb?'imdb_id':'tvdb_id'));if(q.ok){const t=((await q.json()).tv_results||[])[0];if(t){const es=await tmdbTv(t.id);if(es.ov&&!es.en){I.ov=es.ov;I.en=false}if(es.gen.length)I.gen=es.gen;if(es.n)I.nes=es.n;I.tmdb=t.id}}}catch(e){}}}
   INF[key]=I}catch(e){INF[key]={err:1}}
   if(S.info&&S.info.k===k&&S.info.id===id)render()}
@@ -724,7 +731,7 @@ function vInfo(){const{k,id}=S.info,I=INF[k+id],z=k==='m'?topFind(id):(DESC&&DES
   if(I&&!I.cargando&&!I.err){const v=I.v||(z&&z.v)||0;h+='<p class="mut" style="margin:4px 0 0;font-size:13px">'+esc([I.y,I.temps?pl(I.temps,'temporada'):'',I.est].filter(Boolean).join(' · '))+'</p>'+(I.est==='Cancelada'?'<p class="bad" style="margin:6px 0 0;font-size:14px;font-weight:600">Cancelada después de la temporada '+(I.temps||'')+': la historia puede quedar sin cerrar.</p>':'')+(I.gen.length?'<p class="mut" style="margin:2px 0 0;font-size:13px">'+esc(I.gen.join(', '))+'</p>':'')+(v?'<p style="margin:8px 0 0;font-weight:700"><span style="color:var(--amb)">★</span> '+String(v.toFixed(1)).replace('.',',')+'<small class="mut" style="font-weight:400"> / 10</small></p>':'')}
   if(z&&k==='t')h+='<p style="margin:8px 0 0;font-size:14px"><b>'+esc(fSem(z.f))+'</b> · '+(z.e===1?(z.s===1?'Estreno':'Temporada '+z.s):'T'+z.s+'E'+z.e)+'</p>';
   h+='</div></div>';
-  h+=w?'<a class="btn ghost" style="width:100%" href="#ver/'+esc(w.id)+'">'+ico('check',18)+'Ya está en tu lista: ver</a>':z?'<button class="btn" style="width:100%;min-height:48px" '+(k==='m'?'data-tadd="'+id+'"':'data-dadd="'+id+'"')+'>'+ico('plus',18)+'Agregar a mi lista</button>':'';
+  h+=w?'<a class="btn ghost" style="width:100%" href="#ver/'+esc(w.id)+'">'+ico('check',18)+'Ya está en tu lista: ver</a>':(z||(k==='t'&&I&&!I.cargando&&!I.err))?'<button class="btn" style="width:100%;min-height:48px" '+(k==='m'?'data-tadd="'+id+'"':'data-dadd="'+id+'"')+'>'+ico('plus',18)+'Agregar a mi lista</button>':'';
   {const tk='i'+k+id,tm=k==='m'?id:I&&I.tmdb;if(!TMDB_OK||(I&&!I.cargando&&(I.err||!tm)))h+=trlBtn(null,n,true);else if(!I||I.cargando)h+=trlBtn('load',n,true);else{if(TRL[tk]===undefined)setTimeout(()=>trlFor(tk,{tmdb:tm}),0);h+=trlBtn(TRL[tk],n,true)}}
   h+='<div class="card" style="margin-top:14px"><h3>Sinopsis</h3>'+(!I||I.cargando?'<p class="mut">Cargando…</p>':I.err?'<p class="mut">No pude cargar la ficha (¿sin conexión?).</p><div class="acts"><button class="btn ghost sm" data-act="infretry">Reintentar</button></div>':I.ov?(I.en?'<p class="mut" style="margin:6px 0 4px;font-size:13px">No hay sinopsis en español; esta es la original en inglés.</p>':'')+'<p style="margin:6px 0 0">'+esc(I.ov)+'</p>':'<p class="mut">Esta serie todavía no tiene sinopsis.</p>')+'</div>';
   return h+'<p class="foot">Datos: '+(k==='t'?'<a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVmaze</a> (CC BY-SA) · ':'')+'<a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a></p>'}
@@ -1202,7 +1209,7 @@ function vPlanCfg(enAjustes){const P=PL();
   (enAjustes?'':'<button class="btn" style="width:100%;margin-top:16px;min-height:48px" data-act="pcfgok">Listo, armar mi plan</button>')+'</div>'}
 const hmMas=(hm,m)=>{const[h,mi]=hm.split(':').map(Number),t=(h*60+mi+m)%1440;return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')};
 function vPlan(){const P=PL();if(!P.cfg)return wSeg('plan')+vPlanCfg(false);
-  const pc=planCalc(),{L,auto}=ahoraList(),rv=ritmoVisto();let h=wSeg('plan')+(S.preg?vPreg():'');
+  const pc=planCalc(),{L,auto}=ahoraList(),rv=ritmoVisto();let h=wSeg('plan')+(S.preg&&S.preg!==S.donde?vPreg():'');
   const FF=ahoraFin(L,pc.r);
   h+='<div class="card" style="padding:4px 14px 8px"><header style="padding:8px 0 4px"><h2>Ahora</h2><a href="#ajustes" style="font-size:13px;color:var(--mut)">'+(auto?'sugeridas':L.length+' de '+pc.sim)+' · '+fmtR(pc.r)+'</a></header>'+
    (L.length?L.map((x,ix)=>{const e=restEps(x),fin=FF[ix];return '<div class="srow" style="align-items:center"><a href="#ver/'+esc(x.id)+'" class="pmini" aria-label="'+esc(x.t)+'">'+poster(x.img,x.t)+'</a><div style="flex:1;min-width:0"><b>'+esc(x.t)+'</b> <small class="mut">· '+esc(svcName(x.svc))+'</small><br><small class="mut">'+esc(progTxt(x))+(e.n&&fin?' · terminás ~'+fDM(fin):'')+(e.est?' (estimado)':'')+'</small>'+progBar(x)+'</div>'+(auto?'<button class="btn ghost sm" data-pahora="'+esc(x.id)+'">Fijar</button>':'<button class="btn ghost sm" data-dejo="'+esc(x.id)+'">La dejé</button>')+'</div>'}).join(''):'<p class="mut">No tenés nada pendiente con plataforma. Agregá series en “Mi lista”.</p>')+'</div>';
@@ -1296,9 +1303,9 @@ function vSeries(){$('#hero').innerHTML='';if(S.qr)return vQR();const cs=catS(),
   const G=vGrupos(L),up=G.fecha[0];let top='';
   if(L.length)top+='<div class="vchips">'+(G.salio.length?'<span class="vchip"><i style="background:var(--ok)"></i>'+pl(G.salio.length,'ya salió','ya salieron')+'</span>':'')+(G.fecha.length?'<span class="vchip"><i style="background:var(--amb)"></i>'+G.fecha.length+' con fecha</span>':'')+(G.conf.length?'<span class="vchip"><i style="background:#5b9cff"></i>'+pl(G.conf.length,'confirmada','confirmadas')+'</span>':'')+'</div>';
   if(up){const d=dias(up.prox.f),P=up.prox;top+='<div class="hero2" style="height:150px;margin-bottom:4px;'+(up.img?'background-image:url(\''+esc(up.img)+'\')':'background-color:'+pcol(up.t))+'"><span class="tag amb">Vuelve primero</span><div class="hb"><div style="flex:1;min-width:0"><h2 style="font-size:22px">'+esc(up.t)+'</h2><p>'+proxLbl(up)+' · '+fDM(P.f)+(P.fin&&P.fin>P.f?' · por capítulos':'')+'</p></div><div class="cd"><b>'+d+'</b><small>'+(d===1?'día':'días')+'</small></div></div></div>'}
-  const abrir=S.sadd||!L.length;
-  h+='<header class="sh" style="margin-top:6px"><h2>Vuelven</h2>'+(abrir?'':'<button class="btn ghost sm" data-act="saddopen">'+ico('plus',16)+'Agregar serie</button>')+'</header>'+top;
-  const qr=TMDB_OK&&L.length<8?'<button class="card qrcta" data-act="qrabrir"'+(L.length?' style="margin-top:18px"':'')+'><b>¿Qué series quedaste esperando?</b><span class="mut">Elegilas tocando las carátulas, en un minuto.</span></button>':'';if(!L.length)h+=qr;
+  const abrir=S.sadd;
+  h+='<header class="sh" style="margin-top:6px"><h2>Vuelven</h2></header>'+top;
+  const qr=TMDB_OK?'<button class="card qrcta" data-act="qrabrir"'+(L.length?' style="margin-top:18px"':'')+'><b>¿Quedaste esperando varias?</b><span class="mut">Cargalas juntas tocando las carátulas, en un minuto.</span></button>':'';if(!L.length)h+='<p class="hint" style="margin:4px 0 12px">Acá aparecen solas las series que esperan temporada nueva: buscalas en Para ver o en Descubrir y contame hasta dónde viste.</p>'+qr;
   if(abrir){h+='<div class="card"><h2>Agregar una serie</h2><p class="hint">Las que viste hasta una temporada y esperan la siguiente. Busco la fecha de estreno y te aviso cuándo activar la plataforma.</p>';
   if(S.ssel){const s=S.ssel,svs=Object.keys(cs).sort((a,b)=>cs[a].n.localeCompare(cs[b].n));const g=s.svc;
     h+='<p style="margin:0 0 8px"><b>'+esc(s.name)+'</b>'+(s.premiered?' ('+s.premiered.slice(0,4)+')':'')+'</p><div class="form"><label>Vi hasta la temporada'+(s.cargando?'<select disabled><option>Buscando temporadas…</option></select>':s.temps?'<select data-sult>'+Array.from({length:s.temps},(_,k)=>k+1).reverse().map(k=>'<option value="'+k+'"'+(String(k)===String(S.sult)?' selected':'')+'>Temporada '+k+(k===s.temps?' (la última emitida)':'')+'</option>').join('')+'</select>':'<input inputmode="numeric" data-sult value="'+esc(S.sult)+'">')+'</label><label>Plataforma<select data-ssvc>'+svs.map(k=>'<option value="'+esc(k)+'"'+(g===k?' selected':'')+'>'+esc(cs[k].n)+'</option>').join('')+'<option value=""'+(!g?' selected':'')+'>Otra / no sé</option></select></label><button class="btn" data-act="seradd"'+(s.cargando?' disabled':'')+'>Agregar</button><button class="btn ghost" data-act="sercancel">Cancelar</button></div>'}
@@ -1328,7 +1335,7 @@ function vAjustes(){$('#hero').innerHTML='';
    '<div class="card"><h2>Acerca de</h2><p class="hint" style="margin-top:6px"><button type="button" data-act="vertap" style="all:unset;cursor:default">Mirá+ '+VERSION+(BUILD.startsWith('__')?'':' (prueba '+BUILD+')')+'</button>. Precios y promos de referencia para Argentina, revisados una vez por mes; pueden variar. Datos de series de TVmaze (CC BY-SA). “Mejor puntuadas”: datos y carátulas de TMDB; esta app usa la API de TMDB pero no está avalada ni certificada por TMDB. Disponibilidad en plataformas: JustWatch. Búsquedas en JustWatch. Mirá+ no está afiliada a ninguna plataforma.</p><a class="btn ghost" href="https://aleknot696.github.io/Seriefilos/privacidad.html" target="_blank" rel="noopener">Política de privacidad</a></div>'}
 const VIEWS={ob:vOb,inicio:vInicio,plataformas:()=>{const h=vPlataformas();return pSeg('plat')+h},paraver:vParaver,descubrir:()=>{$('#hero').innerHTML='';return S.info?vInfo():vDesc()},ayuda:vAyuda,promos:()=>pSeg('promos')+vPromos(),vuelven:()=>{$('#hero').innerHTML='';return vSeries()},ajustes:vAjustes};
 function render(){
-  $('#view').innerHTML=ayuMeter(VIEWS[S.route]());
+  $('#view').innerHTML=ayuMeter(VIEWS[S.route]());if(S.donde&&S.route!=='ob'){const dn=vDonde();if(dn)$('#view').insertAdjacentHTML('afterbegin',dn)}
   document.querySelectorAll('nav.tabs a').forEach(x=>{if(x.dataset.r===S.route||(S.route==='promos'&&x.dataset.r==='plataformas'))x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')})}
 const SCR={};function route(e){if(e&&e.oldURL){const o=(e.oldURL.split('#')[1]||'inicio');if(!/^(ver|info)\//.test(o))SCR[o]=window.scrollY}const r=location.hash.slice(1);S.det=null;S.lres=null;S.info=null;document.body.classList.toggle('enob',r==='bienvenida');
   if(r==='bienvenida'){S.route='ob';render();window.scrollTo(0,0);return}
@@ -1439,7 +1446,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(d.tp!=null){S.tsel=d.tp;S.terr=false;render();return}
   if(d.csvc!=null){S.csvc=d.csvc;S.cerr=false;S.cq='';render();return}
   if(d.tadd!=null){const z=topFind(+d.tadd);if(z){b.disabled=true;topAdd(z,new Set(D.subs.filter(x=>x.svc).map(x=>x.svc)))}return}
-  if(d.dadd!=null){const z=DESC&&DESC.it.find(q=>q.sid===+d.dadd);if(!z||D.watch.some(w=>w.tvm===z.sid))return;D.watch.push({id:uid(),t:z.n,svc:z.svc,tipo:'Serie',tvm:z.sid,img:z.img});save();render();toast('“'+z.n+'” agregada a tu lista');return}
+  if(d.dadd!=null){const IF=INF['t'+d.dadd],z=(DESC&&DESC.it.find(q=>q.sid===+d.dadd))||(IF&&!IF.cargando&&!IF.err?{sid:+d.dadd,n:IF.n,img:IF.img,svc:IF.svc||''}:null);if(!z||D.watch.some(w=>w.tvm===z.sid))return;const nx={id:uid(),t:z.n,svc:z.svc,tipo:'Serie',tvm:z.sid,img:z.img};D.watch.push(nx);save();dondeAbrir(nx);render();toast('“'+z.n+'” agregada a tu lista');return}
   if(d.sr!=null){const s=S.sres[+d.sr];S.ssel={name:s.name,id:s.id,img:s.image&&s.image.medium||'',premiered:s.premiered,svc:svcFromNet((s.webChannel&&s.webChannel.name)||(s.network&&s.network.name)),temps:null,cargando:true};S.sult='1';render();
     const sel=S.ssel;serTemps(s.id).then(n=>{sel.temps=n;if(n)S.sult=String(n)}).catch(()=>{}).finally(()=>{sel.cargando=false;if(S.ssel===sel)render()});return}
   const C=D;switch(d.act){
@@ -1465,7 +1472,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     case 'addw':{if(!S.nw.t.trim()){toast('Poné el título');break}C.watch.push({id:uid(),t:S.nw.t.trim(),svc:S.nw.svc,tipo:S.nw.tipo});S.nw={t:'',svc:S.nw.svc,tipo:'Película'};S.wman=false;S.wres=null;S.wq='';save();render();toast('Agregado a “Para ver”');break}
     case 'wmanual':S.wman=true;S.nw={t:S.wq.trim(),svc:S.nw.svc||'',tipo:'Película'};S.wres=null;render();break;
     case 'wcancel':S.wman=false;S.wsel=null;S.wres=null;render();break;
-    case 'wadd':{const s=S.wsel;if(!s)break;if(C.watch.some(w=>w.tvm===s.id&&!w.visto)){toast('Ya está en tu lista');break}const x={id:uid(),t:s.name,svc:s.svc||'',tipo:'Serie',tvm:s.id,img:s.img,tmdb:s._tmdb||undefined};C.watch.push(x);S.wsel=null;S.wres=null;S.wq='';save();render();toast('“'+s.name+'” agregada');setTimeout(()=>avisoCancel(x),1800);epLoad(x.tvm).then(e=>{progUpd(x,e);x.progd=today();save();render()}).catch(()=>{});break}
+    case 'wadd':{const s=S.wsel;if(!s)break;if(C.watch.some(w=>w.tvm===s.id&&!w.visto)){toast('Ya está en tu lista');break}const x={id:uid(),t:s.name,svc:s.svc||'',tipo:'Serie',tvm:s.id,img:s.img,tmdb:s._tmdb||undefined};C.watch.push(x);S.wsel=null;S.wres=null;S.wq='';save();dondeAbrir(x);render();toast('“'+s.name+'” agregada');setTimeout(()=>avisoCancel(x),1800);epLoad(x.tvm).then(e=>{progUpd(x,e);x.progd=today();save();render()}).catch(()=>{});break}
     case 'epnext':{const x=C.watch.find(z=>z.id===S.det),E=x&&EPC[x.tvm];if(!E)break;const v=new Set(x.vistos||[]),nx=aired(E.e).find(e=>!v.has(e.id));if(!nx)break;v.add(nx.id);logVistos(1);x.vistos=[...v];progUpd(x,E.e);x.progd=today();S.dseas=null;if(aVuelven(x,E.e)){save();location.hash='vuelven';scheduleNotifs();break}save();render();toast('T'+nx.s+'E'+nx.n+' vista');break}
     case 'epseason':{const x=C.watch.find(z=>z.id===S.det),E=x&&EPC[x.tvm];if(!E)break;hastaTemp(x,E.e,+d.s);break}
     case 'wfin':{const x=C.watch.find(z=>z.id===S.det),E=x&&EPC[x.tvm];if(x&&E&&aVuelven(x,E.e)){save();location.hash='vuelven';scheduleNotifs()}break}
@@ -1486,6 +1493,12 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     case 'obguardar':obAgregar();break;
     case 'obavisos':await askNotifs();obFin();break;
     case 'obfin':obFin();break;
+    case 'dnno':S.donde=null;render();break;
+    case 'dncero':{const x=D.watch.find(z=>z.id===S.donde);S.donde=null;if(x){x.preg=1;save()}render();toast('Queda en Para ver, para cuando la empieces');break}
+    case 'dnviendo':{const x=D.watch.find(z=>z.id===S.donde);if(!x)break;S.preg=x.id;S.pgs=null;S.pge=null;render();break}
+    case 'dnespera':{const x=D.watch.find(z=>z.id===S.donde);S.donde=null;if(x&&EPC[x.tvm]&&aEspera(x,EPC[x.tvm].e)){save();location.hash='vuelven'}else render();break}
+    case 'dntodo':{const x=D.watch.find(z=>z.id===S.donde),E=x&&EPC[x.tvm]&&EPC[x.tvm].e;S.donde=null;if(!E){render();break}const v=new Set(x.vistos||[]);aired(E).forEach(e=>v.add(e.id));x.vistos=[...v];x.preg=1;progUpd(x,E);x.progd=today();
+      if(aVuelven(x,E)){save();location.hash='vuelven';scheduleNotifs();break}save();render();scheduleNotifs();toast(x.prog&&x.prog.nf!=null?'Al día con '+x.t+'. Te pregunto cuando salga el próximo capítulo':'Listo: '+x.t+' al día');break}
     case 'widfondo':D.widFondo=d.v;save();render();widNativo();toast('Listo: el widget se actualiza en un momento');break;
     case 'ayureset':D.ayu={};save();toast('Listo: vuelven a aparecer las ayudas');break;
     case 'tvbuscar':tvBuscar();break;
@@ -1540,6 +1553,17 @@ function hastaTemp(x,E,sn){const v=new Set(x.vistos||[]),n0=v.size;aired(E).filt
   if(aVuelven(x,E)){save();location.hash='vuelven';scheduleNotifs();return}save();render();scheduleNotifs();toast('Listo: '+x.t+' vista hasta la temporada '+sn)}
 const pregNeed=x=>x&&x.tvm&&!x.visto&&!x.preg&&!(x.vistos&&x.vistos.length);
 function pregAbrir(x){if(!pregNeed(x))return;S.preg=x.id;S.pgs=null;S.pge=null;if(!EPC[x.tvm])epLoad(x.tvm).then(()=>render()).catch(()=>{S.preg=null;render()})}
+/* ¿Dónde estás con…? al agregar una serie desde cualquier búsqueda */
+function dondeAbrir(x){if(!x||!x.tvm||!pregNeed(x))return;S.donde=x.id;S.preg=null;if(!EPC[x.tvm])epLoad(x.tvm).then(()=>render()).catch(()=>{});setTimeout(()=>{const e=document.getElementById('donde');if(e)e.scrollIntoView({block:'start',behavior:'smooth'})},80)}
+function vDonde(){if(!S.donde)return '';const x=D.watch.find(z=>z.id===S.donde);if(!x||!pregNeed(x)){S.donde=null;if(S.preg&&x&&S.preg===x.id)S.preg=null;return ''}
+  if(S.preg===x.id)return '<div id="donde">'+vPreg()+'</div>';
+  const E=EPC[x.tvm]&&EPC[x.tvm].e;let h='<div class="card preg" id="donde"><div class="det" style="margin:0 0 10px">'+poster(x.img,x.t)+'<div><h2>¿Dónde estás con '+esc(x.t)+'?</h2>';
+  if(!E)return h+'<p class="hint" style="margin:4px 0 0">Buscando sus temporadas…</p></div></div><div class="acts"><button class="btn ghost sm" data-act="dnno">Después</button></div></div>';
+  const A=aired(E);if(!A.length)return h+'<p class="hint" style="margin:4px 0 0">Todavía no se estrenó.</p></div></div><p style="margin:0 0 10px">La paso a <b>Vuelven</b> y te aviso cuando salga.</p><div class="acts"><button class="btn" data-act="dnespera">Listo</button></div></div>';
+  const ls=A.reduce((a,e)=>e.s>a.s||(e.s===a.s&&e.n>a.n)?e:a,A[0]),nx=enEmision(E),ult=ls.s;
+  const info=nx?'La T'+ult+' está saliendo: ya van '+A.filter(e=>e.s===ult).length+' de '+E.filter(e=>e.s===ult).length+(nx.f?' · el próximo, el '+fSem(nx.f):''):(ult>1?'Salieron '+ult+' temporadas':'Salió 1 temporada')+' ('+pl(A.length,'capítulo')+')';
+  h+='<p class="hint" style="margin:4px 0 0">'+esc(info)+'</p></div></div>';
+  return h+'<div style="display:flex;flex-direction:column;gap:8px"><button class="btn ghost" style="min-height:48px" data-act="dncero">No la empecé</button><button class="btn ghost" style="min-height:48px" data-act="dnviendo">La estoy viendo</button><button class="btn" style="min-height:48px" data-act="dntodo">'+(nx?'Vi hasta el último que salió (T'+ult+'·E'+ls.n+')':'Vi todo lo que salió'+(ult>1?' (T1 a T'+ult+')':''))+'</button></div><div class="acts" style="justify-content:center"><button class="btn ghost sm" data-act="dnno">Después</button></div></div>'}
 function vPreg(){const x=D.watch.find(z=>z.id===S.preg);if(!x||!pregNeed(x)){S.preg=null;return ''}const E=EPC[x.tvm]&&EPC[x.tvm].e;
   let h='<div class="card preg"><div class="det" style="margin:0 0 10px">'+poster(x.img,x.t)+'<div><h2>¿Por dónde vas en '+esc(x.t)+'?</h2><p class="hint" style="margin:4px 0 0">Así el plan arranca desde donde estás.</p></div></div>';
   if(!E)return h+'<p class="mut">Cargando episodios…</p></div>';const A=aired(E);if(!A.length)return h+'<p class="mut">Todavía no salió ningún episodio.</p><div class="acts"><button class="btn ghost sm" data-act="pgno">Cerrar</button></div></div>';
