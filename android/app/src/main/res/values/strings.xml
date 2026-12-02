@@ -4,4 +4,16 @@
     <string name="title_activity_main">Mirá+</string>
     <string name="package_name">ar.miramas.app</string>
     <string name="custom_url_scheme">ar.miramas.app</string>
+    <string name="wid_buscar">Buscar una serie…</string>
+    <string name="wid_voz">Buscar por voz</string>
+    <string name="wid_tu_lista">Tu lista</string>
+    <string name="wid_la_pagas">● La pagás</string>
+    <string name="wid_hoy">HOY</string>
+    <string name="wid_estrenos">Estrenos de la semana</string>
+    <string name="wid_esta_semana">Esta semana</string>
+    <string name="wid_proxima">Semana que viene ›</string>
+    <string name="wid_cargando">Estoy cargando los estrenos de la semana. Se actualizan solos una vez por día.</string>
+    <string name="wid_desc_grande">Buscá series y mirá los estrenos de la semana de todas las plataformas</string>
+    <string name="wid_desc_mediano">Barra para buscar series y los próximos estrenos</string>
+    <string name="wid_desc_chico">El próximo estreno, con atajo para buscar</string>
 </resources>

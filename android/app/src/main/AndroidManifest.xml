@@ -42,7 +42,25 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+        <receiver android:name=".EstrenosGrande" android:exported="false" android:label="Mirá+ · Buscar y estrenos">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/estrenos_grande" />
+        </receiver>
+        <receiver android:name=".EstrenosMediano" android:exported="false" android:label="Mirá+ · Buscar y próximos estrenos">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/estrenos_mediano" />
+        </receiver>
+        <receiver android:name=".EstrenosChico" android:exported="false" android:label="Mirá+ · Próximo estreno">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/estrenos_chico" />
+        </receiver>
+        <service android:name=".EstrenosJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
+
+    <queries>
+        <intent><action android:name="android.speech.RecognitionService" /></intent>
+        <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>
+    </queries>
 
     <!-- Permissions -->
 

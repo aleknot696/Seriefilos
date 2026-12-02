@@ -282,6 +282,13 @@ public class TelesPlugin extends Plugin {
         call.resolve();
     }
 
+    /** Datos para los widgets de estrenos: tu lista, tus plataformas, nombres, fondo y los estrenos ya cargados. */
+    @PluginMethod
+    public void widDatos(PluginCall call) {
+        EstrenosJob.datos(getContext(), call.getString("datos", "{}"));
+        call.resolve();
+    }
+
     /** Sección que pidió abrir una notificación nativa (se lee una sola vez). */
     @PluginMethod
     public void ir(PluginCall call) {
