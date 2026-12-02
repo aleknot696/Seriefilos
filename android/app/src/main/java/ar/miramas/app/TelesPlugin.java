@@ -318,6 +318,7 @@ public class TelesPlugin extends Plugin {
             org.json.JSONObject n = new org.json.JSONObject(d);
             if (!p.getString("resultados", "[]").equals("[]")) { call.reject("hay resultados sin aplicar"); return; }
             p.edit().putString("datos", n.toString()).apply();
+            Pregunta.programar(getContext());
         } catch (Exception e) { call.reject(String.valueOf(e)); return; }
         call.resolve();
     }

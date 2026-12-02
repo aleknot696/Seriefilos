@@ -316,7 +316,7 @@ function planNotifs(now){const P=PL(),out=[];if(!P.cfg||!P.aviso)return out;cons
   const at=f=>{const d=dObj(f);d.setHours(hm[0],hm[1],0,0);return d};
   const L=ahoraList().L.filter(x=>x.tvm&&restEps(x).n>0);
   for(let i=0;i<7&&L.length;i++){const f=addD(today(),0,i),d=at(f);if(d.getTime()<=now+60000)continue;
-    if(D.teleReg||D.teleSam)continue; /* con la tele conectada avisa el propio seguimiento, cuando marca algo */
+    if(D.teleReg||D.teleSam){if(d.getDay()===0)out.push({id:hid('rev'+f),title:'¿Está bien lo que marcó la tele?',body:'Revisá en un minuto los episodios de esta semana: si alguno no coincide, lo corregís ahí.',extra:{hash:'revisar'},isExactNotification:false,schedule:{at:d,allowWhileIdle:true}});continue} /* con la tele conectada pregunta el propio seguimiento */
     if(L.length>3){out.push({id:hid('am'+f),title:'¿Qué estuviste mirando?',body:'Tocá y marcá tus '+L.length+' series en un toque.',extra:{hoy:1},isExactNotification:false,schedule:{at:d,allowWhileIdle:true}});continue}
     /* una notificación por serie: cada una con sus botones, así no hay dudas de a cuál corresponde */
     L.forEach(x=>{const nx=x.prog&&x.prog.t?'Ibas por el episodio '+(x.prog.v+1)+'. ':'';
@@ -371,7 +371,7 @@ function vExtras(){if(!D.ob||D.extraNo)return '';const it=[];
 function vInicio(){subVencidas();const st=subTot(),pag=D.subs.filter(x=>subPaga(x)).length,rotAh=D.subs.filter(x=>!subPaga(x)).reduce((a,x)=>a+subFin(x),0),proAh=D.subs.filter(x=>subPaga(x)&&promoAct(x,nowK())).reduce((a,x)=>a+subFin(x)-subFinK(x),0);
   gastoGuardar();$('#hero').innerHTML=vGasto();gmSwipe();
   const al=alerts(),sg=sugerencia(),nx=D.series.filter(x=>x.prox&&x.prox.f&&dias(x.prox.f)>=0).sort((a,b)=>a.prox.f<b.prox.f?-1:1).slice(0,4);
-  let h=vSigue()+vQuietas()+(S.hoy?vHoy():'')+vExtras();
+  let h=vSigue()+vRevisar()+vQuietas()+(S.hoy?vHoy():'')+vExtras();
   if(D.intro&&!D.subs.length)h+='<div class="card"><h2>Mirá más, pagá menos</h2><p class="hint" style="margin-top:8px">Cargá tus plataformas, armá tu lista de lo que querés ver y sumá las series que esperan temporada nueva. Mirá+ te dice qué plataforma activar cada mes, cuándo darte de baja sin quedarte a medias y si una promo te conviene.</p><div class="acts"><a class="btn" href="#plataformas">Cargar mis plataformas</a><button class="btn ghost" data-act="introx">Cerrar</button></div></div>';
   if(LN&&!D.notifOk)h+='<div class="card"><p style="margin:0 0 8px"><b>Activá las notificaciones</b> para que te avise de estrenos, de cuándo se corta una plataforma y del fin de tus promos.</p><button class="btn" data-act="notifs">Activar avisos</button></div>';
   h+=al+vVuelvePronto();
@@ -475,6 +475,16 @@ function vHueco(){const H=hueco();if(!H||!H.L.length)return '';const E=H.L.filte
   return '<div class="card hueco"><h2>Hasta que sale '+esc(H.e.x.t)+'</h2><p class="hint" style="margin:4px 0 8px">Terminás '+esc(nom)+' ~'+fDM(H.fin)+' y '+esc(H.e.x.t)+' sale el '+fDM(H.e.a)+': tenés <b>'+pl(H.libres,'día')+' libres</b>.'+(E.length?' Te entran:':' Ninguna de tus pendientes entra entera; estas son las más cortas:')+'</p>'+
     (E.length?E:H.L).slice(0,4).map(z=>'<div class="sop'+(el&&el.id===z.w.id?' rec':'')+'">'+poster(z.w.img,z.w.t)+'<span style="flex:1"><b>'+(el&&el.id===z.w.id?'✓ ':'')+esc(z.w.t)+'</b><small>'+pl(z.n,'episodio')+' · ~'+pl(z.dur,'día')+' · '+z.est+'</small></span>'+(el&&el.id===z.w.id?'':'<button class="btn ghost sm" data-despues="'+esc(z.w.id)+'">Elegir</button>')+'</div>').join('')+
     (el?'<p class="mut" style="font-size:13px;margin:8px 0 0">Cuando termines '+esc(nom)+', sigo con '+esc(el.t)+'.</p>':'')+'</div>'}
+/* Revisión semanal de lo que marcó la tele (por si en alguna tele la medición no es exacta) */
+function revPend(){if(!(D.teleReg||D.teleSam))return null;const desde=D.revisado?Date.parse(D.revisado+'T00:00:00'):0,L=(D.regLog||[]).filter(z=>z.t>desde);if(!L.length)return null;
+  const prim=Math.min(...L.map(z=>z.t)),dias=(Date.now()-prim)/864e5;if(!S.revisar&&dias<7)return null;
+  const M={};L.forEach(z=>{M[z.wid]=(M[z.wid]||0)+z.n});return{desde:new Date(prim).toISOString().slice(0,10),M}}
+function vRevisar(){const R=revPend();if(!R)return '';const W=Object.keys(R.M).map(id=>D.watch.find(w=>w.id===id)).filter(Boolean);if(!W.length)return '';
+  return '<div class="card sigue" id="revisar"><h2>¿Está bien lo que marcó la tele?</h2><p class="hint" style="margin:4px 0 6px">Desde el '+fDM(R.desde)+'. Si alguno no coincide con lo que viste, corregí por dónde vas.</p>'+W.map(w=>{const p=w.prog||{};
+    return '<div class="sop" style="cursor:default">'+poster(w.img,w.t)+'<span style="flex:1"><b>'+esc(w.t)+'</b><small>Marqué '+pl(R.M[w.id],'episodio')+(w.visto?' · ya la terminaste':w.prog&&w.prog.t?' · vas por '+esc(progTxt(w).split(' · ').slice(0,2).join(' · ')):' · llevás '+pl((w.vistos||[]).length,'episodio visto','episodios vistos'))+'</small></span>'+(w.visto?'':'<div class="stp"><button type="button" data-revm="'+esc(w.id)+'" aria-label="Uno menos"'+((w.vistos||[]).length?'':' disabled')+'>−</button><button type="button" data-revp="'+esc(w.id)+'" aria-label="Uno más">+</button></div>')+'</div>'}).join('')+
+    '<div class="acts"><button class="btn" data-act="revok">Está todo bien</button></div></div>'}
+async function revMover(id,d){const w=D.watch.find(z=>z.id===id);if(!w||!w.tvm)return;let E;try{E=await epLoad(w.tvm)}catch(e){return}const A=aired(E),v=new Set(w.vistos||[]);
+  let k=0;while(k<A.length&&v.has(A[k].id))k++;k=Math.max(0,Math.min(A.length,k+d));w.vistos=A.slice(0,k).map(e=>e.id);progUpd(w,E);save();render()}
 function vSigue(){if(!D.sigue)return '';const O=sigueOps();if(!O.length){D.sigue=null;return ''}
   return '<div class="card sigue"><h2>'+(D.sigue.dejo?'Dejaste ':'Terminaste ')+esc(D.sigue.t)+'. ¿Con cuál seguís?</h2>'+O.map(o=>{if(o.s){const x=o.s;return '<button class="sop" data-sigues="'+esc(x.id)+'">'+poster(x.img,x.t)+'<span><b>'+esc(x.t)+' (T'+esc(x.prox.temp||+x.ult+1)+')</b><small>Temporada nueva, ya salió · '+sigueNota(x.svc)+'</small></span></button>'}
     const w=o.w,e=restEps(w),pc=planCalc(),p=pc.pasos.find(q=>q.it.some(z=>z.id===w.id)),alc=o.rec&&p&&p.ok;
@@ -960,20 +970,20 @@ const fHora=t=>{const d=new Date(t),hoy=new Date();hoy.setHours(0,0,0,0);const d
 async function regProcesar(){if(!TL()||!TL().regTomar||!Object.keys(catS()).length)return;let L=[];try{L=JSON.parse((await TL().regTomar()).res||'[]')}catch(e){return}
   if(!L.length){regDatosEnviar();return}
   D.regPreg=D.regPreg||[];D.regResto=D.regResto||{};let cambio=false;
-  for(const r of L){if(r.tipo==='hecho'){const w=D.watch.find(z=>z.id===r.wid);if(!w)continue;const v=new Set(w.vistos||[]);(r.eps||[]).forEach(e=>v.add(e));w.vistos=[...v];D.regResto[w.id]=r.resto||0;habSumar(r.T);
+  for(const r of L){if(r.tipo==='hecho'){const w=D.watch.find(z=>z.id===r.wid);if(!w)continue;const v=new Set(w.vistos||[]);(r.eps||[]).forEach(e=>v.add(e));w.vistos=[...v];D.regResto[w.id]=r.resto||0;if(!r.manual)habSumar(r.T||[]);
       if(r.eps&&r.eps.length){logVistos(r.eps.length);w.progd=today();cambio=true;try{progUpd(w,await epLoad(w.tvm))}catch(e){}}
-      D.regHechos=(D.regHechos||[]).concat({id:uid(),wid:w.id,eps:r.eps||[],min:r.min,t:r.t,sam:r.sam,ult:r.ult,resto:r.resto})}
+      if(!r.manual){D.regHechos=(D.regHechos||[]).concat({id:uid(),wid:w.id,eps:r.eps||[],min:r.min,t:r.t,sam:r.sam,ult:r.ult,resto:r.resto});if(r.eps&&r.eps.length){const lim=Date.now()-35*864e5;D.regLog=(D.regLog||[]).filter(z=>z.t>lim).concat({wid:w.id,n:r.eps.length,t:r.t})}}}
     else D.regPreg.push({id:uid(),svc:r.svc,min:r.min,t:r.t,T:r.T,sam:r.sam,ev:r.ev?{n:r.ev}:undefined})}
   save();render();if(cambio)scheduleNotifs();regDatosEnviar()}
 let RDT=0;function regDatosEnviar(){clearTimeout(RDT);RDT=setTimeout(regDatosYa,1500)}
 async function regDatosYa(){if(S.prueba)return;if(!TL()||!TL().regDatos||!(D.teleReg||D.teleSam))return;const C=catS();if(!Object.keys(C).length)return;
   if(D.regHasta==null){D.regHasta=Date.now();save()}
-  const series=[];for(const w of D.watch.filter(w=>!w.visto&&w.ahora&&w.tvm&&w.svc)){let eps=[];try{const E=await epLoad(w.tvm),v=new Set(w.vistos||[]);eps=aired(E).filter(e=>!v.has(e.id)).slice(0,20).map(e=>[e.id,+e.r||45,'T'+e.s+'·E'+e.n])}catch(e){}
+  const series=[],AH=ahoraList().L;for(const w of D.watch.filter(w=>!w.visto&&w.tvm&&w.svc&&(w.ahora||AH.some(z=>z.id===w.id)))){let eps=[];try{const E=await epLoad(w.tvm),v=new Set(w.vistos||[]);eps=aired(E).filter(e=>!v.has(e.id)).slice(0,20).map(e=>[e.id,+e.r||45,'T'+e.s+'·E'+e.n])}catch(e){}
     series.push({id:w.id,t:w.t,svc:w.svc,eps,resto:(D.regResto||{})[w.id]||0})}
   const now=Date.now(),ev=[];eventos().forEach(e=>{if(!(D.dep||[]).includes(e.dep))return;const s=depBy(e.dep);if(!s)return;const sv=depOps(s).map(o=>o.svc).filter(Boolean);if(!sv.length)return;
     const a=Date.parse(e.ini)-REG('evAntes')*6e4,b=Date.parse(e.fin)+REG('evDespues')*6e4;if(b<now-2*864e5||a>now+14*864e5)return;ev.push([a,b,e.n,sv])});
   const apps=netMap().filter(([r,id])=>C[id]).map(([r,id])=>[r.source,id]),nombres={};Object.keys(C).forEach(k=>nombres[k]=svcName(k));
-  try{await TL().regDatos({datos:JSON.stringify({corte:REG('corte'),tramoMin:REG('tramoMin'),samMin:REG('samMin'),epFrac:REG('epFrac'),samTol:REG('samTol'),desde:D.regHasta,apps,nombres,series,ev})})}
+  try{const PP=PL();await TL().regDatos({datos:JSON.stringify({aviso:PP.cfg&&PP.aviso?horaAviso():'',corte:REG('corte'),tramoMin:REG('tramoMin'),samMin:REG('samMin'),epFrac:REG('epFrac'),samTol:REG('samTol'),desde:D.regHasta,apps,nombres,series,ev})})}
   catch(e){if(/sin aplicar/.test(e.message||''))regProcesar()}}
 /* Samsung: el tiempo en pantalla incluye menús; solo se marca si cierra con un número entero de episodios */
 const SAMIDS_=()=>((CAT&&CAT.samsung)||[]).concat(SAMIDS0);
@@ -1293,6 +1303,7 @@ function render(){
   document.querySelectorAll('nav.tabs a').forEach(x=>{if(x.dataset.r===S.route||(S.route==='promos'&&x.dataset.r==='plataformas'))x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')})}
 const SCR={};function route(e){if(e&&e.oldURL){const o=(e.oldURL.split('#')[1]||'inicio');if(!/^(ver|info)\//.test(o))SCR[o]=window.scrollY}const r=location.hash.slice(1);S.det=null;S.lres=null;S.info=null;document.body.classList.toggle('enob',r==='bienvenida');
   if(r==='bienvenida'){S.route='ob';render();window.scrollTo(0,0);return}
+  if(r==='revisar'){S.route='inicio';S.revisar=true;render();setTimeout(()=>{const e=document.getElementById('revisar');if(e)e.scrollIntoView({block:'start'})},200);return}
   if(r==='hoy'){S.route='inicio';S.hoy=1;S.hoyN=S.hoyN||{};render();window.scrollTo(0,0);return}
   if(/^info\/[tm]\d+$/.test(r)){S.route='descubrir';S.info={k:r[5],id:+r.slice(6)};render();window.scrollTo(0,0);return}
   if(r.startsWith('ver/')){S.route='paraver';S.det=decodeURIComponent(r.slice(4));S.dseas=null}else if(r==='series'||r==='vuelven'){S.route='vuelven'}else if(r==='plan'){S.route='paraver';S.ptab='plan'}else{S.route=VIEWS[r]?r:'inicio';if(r==='paraver')S.ptab='lista'}
@@ -1376,6 +1387,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(d.regdes!=null){regDeshacer(d.regdes);return}
   if(d.depop!=null){const [id,k]=d.depop.split('|');D.depOp=D.depOp||{};D.depOp[id]=k;if(S.route!=='ob')depAgregarSub();save();render();return}
   if(d.wf!=null){S.wf=d.wf==='*'?null:d.wf;render();return}
+  if(d.revm!=null){revMover(d.revm,-1);return}
+  if(d.revp!=null){revMover(d.revp,1);return}
   if(d.sigo!=null){const w=D.watch.find(z=>z.id===d.sigo);if(w){w.sigo=today();save();render();toast('Dale, te vuelvo a preguntar en un par de semanas si no avanza')}return}
   if(d.dejo!=null){const w=D.watch.find(z=>z.id===d.dejo);if(w)dejar(w);return}
   if(d.despues!=null){D.despues=d.despues;save();render();const w=D.watch.find(z=>z.id===d.despues);toast('Listo: después sigue '+(w?w.t:''));return}
@@ -1453,6 +1466,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     case 'obprueba':S.prueba=1;D=D0();obNuevo();document.body.insertAdjacentHTML('beforeend','<div class="prueba">Probando la bienvenida: nada se guarda <button type="button" onclick="location.replace(\'#ajustes\');location.reload()">Salir</button></div>');location.hash='bienvenida';break;
     case 'anivi':{const x=D.series[+d.i];if(x&&x.prox&&x.prox.ani){x.aniVis=(x.aniVis||[]).concat(x.prox.ani);x.prox=null;delete x.chk;save();render();toast('Listo. Busco qué sigue después');serCheck(x).then(()=>{save();render()}).catch(()=>{})}break}
     case 'estplan':{const x=D.series.find(z=>z.id===d.id);if(x){x.plan=d.v;save();render();toast(d.v==='juntas'?'Listo: la sumo al plan el día que sale':'Listo: la ponés primera apenas termines lo de ahora')}break}
+    case 'revok':D.revisado=today();S.revisar=false;save();render();toast('¡Gracias! Te vuelvo a preguntar en una semana');break;
     case 'sigueno':D.sigue=null;save();render();break;
     case 'vsin':S.vsin=!S.vsin;render();break;
     case 'vterm':S.vterm=!S.vterm;render();break;
