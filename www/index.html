@@ -1209,12 +1209,12 @@ const VIEWS={ob:vOb,inicio:vInicio,plataformas:()=>{const h=vPlataformas();retur
 function render(){
   $('#view').innerHTML=ayuMeter(VIEWS[S.route]());
   document.querySelectorAll('nav.tabs a').forEach(x=>{if(x.dataset.r===S.route||(S.route==='promos'&&x.dataset.r==='plataformas'))x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')})}
-function route(){const r=location.hash.slice(1);S.det=null;S.lres=null;S.info=null;document.body.classList.toggle('enob',r==='bienvenida');
+const SCR={};function route(e){if(e&&e.oldURL){const o=(e.oldURL.split('#')[1]||'inicio');if(!/^(ver|info)\//.test(o))SCR[o]=window.scrollY}const r=location.hash.slice(1);S.det=null;S.lres=null;S.info=null;document.body.classList.toggle('enob',r==='bienvenida');
   if(r==='bienvenida'){S.route='ob';render();window.scrollTo(0,0);return}
   if(r==='hoy'){S.route='inicio';S.hoy=1;S.hoyN=S.hoyN||{};render();window.scrollTo(0,0);return}
   if(/^info\/[tm]\d+$/.test(r)){S.route='descubrir';S.info={k:r[5],id:+r.slice(6)};render();window.scrollTo(0,0);return}
   if(r.startsWith('ver/')){S.route='paraver';S.det=decodeURIComponent(r.slice(4));S.dseas=null}else if(r==='series'||r==='vuelven'){S.route='vuelven'}else if(r==='plan'){S.route='paraver';S.ptab='plan'}else{S.route=VIEWS[r]?r:'inicio';if(r==='paraver')S.ptab='lista'}
-  render();window.scrollTo(0,0)}
+  render();const y=!r.startsWith('ver/')&&SCR[r||'inicio'];window.scrollTo(0,y||0);if(y)requestAnimationFrame(()=>window.scrollTo(0,y))}
 window.addEventListener('hashchange',route);
 
 /* ===== eventos ===== */
