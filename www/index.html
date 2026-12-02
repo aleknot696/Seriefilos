@@ -1445,7 +1445,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     case 'pgcero':{const x=C.watch.find(z=>z.id===S.preg);if(x)x.preg=1;S.preg=null;save();render();toast('Listo: arrancás desde el principio');break}
     case 'pgno':S.preg=null;render();break;
     case 'pgok':{const x=C.watch.find(z=>z.id===S.preg),E=x&&EPC[x.tvm];if(!E)break;const A=aired(E.e),ss=[...new Set(A.map(e=>e.s))],s0=S.pgs!=null&&ss.includes(S.pgs)?S.pgs:ss[0],es=A.filter(e=>e.s===s0),e0=es.find(e=>e.id===S.pge)||es[0],k=A.indexOf(e0);
-      x.vistos=A.slice(0,k+1).map(e=>e.id);x.preg=1;progUpd(x,E.e);x.progd=today();S.preg=null;save();render();scheduleNotifs();toast('Marqué '+pl(k+1,'episodio')+' de '+x.t);break}
+      x.vistos=A.slice(0,k+1).map(e=>e.id);x.preg=1;progUpd(x,E.e);x.progd=today();S.preg=null;if(aVuelven(x,E.e)){save();location.hash='vuelven';scheduleNotifs();break}save();render();scheduleNotifs();toast('Marqué '+pl(k+1,'episodio')+' de '+x.t);break}
     case 'obnext':S.ob.p++;render();scrollTo(0,0);break;
     case 'obskip':obFin();break;
     case 'obotra':S.ob.sel=null;render();break;
