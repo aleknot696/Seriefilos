@@ -33,6 +33,9 @@ jobs:
       - name: Instalar dependencias
         run: npm ci
 
+      - name: Revisar que el código de la app no tenga errores de escritura
+        run: |
+          node -e "const s=require('fs').readFileSync('www/index.html','utf8');let bad=0;(s.match(/<script>([\s\S]*?)<\/script>/g)||[]).forEach((x,i)=>{try{new Function(x.replace(/<\/?script>/g,''))}catch(e){console.error('Error en el script',i,':',e.message);bad=1}});process.exit(bad)"
       - name: Clave de TMDB (secreto TMDB_KEY; no se guarda en el repositorio)
         env:
           TMDB_KEY: ${{ secrets.TMDB_KEY }}
