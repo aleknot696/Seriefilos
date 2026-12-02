@@ -175,7 +175,7 @@ let CAT=null;try{CAT=JSON.parse(localStorage.getItem(KCAT)||'null')}catch(e){}
 const S={tsel:'all',route:'inicio',pf:null,bj:null,nw:{t:'',svc:'',tipo:'Serie'},jw:'',ns:'',np:'',nc:{n:'',m:'',mon:'ARS'},sq:'',sres:null,sbusy:false,ssel:null,sult:'1',wq:'',wres:null,wbusy:false,wsel:null,wman:false,wf:null,det:null,ptab:'lista',dseas:null,lres:null,lbusy:false,df:null,dbusy:false,derr:false,sadd:false};
 let cpT=0;function save(){if(S.prueba)return;try{const h=today();D.watch.forEach(w=>{const n=(w.vistos||[]).length;if(w.vn!==n||!w.vf){w.vn=n;w.vf=h}})}catch(e){}try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){toast('No se pudo guardar')}scheduleNotifs();clearTimeout(cpT);cpT=setTimeout(copiaNativa,3000)}
 /* copia en el almacenamiento nativo: entra seguro en la copia de seguridad de Android (cuenta de Google) */
-function copiaNativa(){try{if(TL()&&TL().copiaGuardar)TL().copiaGuardar({datos:JSON.stringify(D)});if(TL()&&TL().novDatos)TL().novDatos({series:JSON.stringify(D.series.filter(x=>x.tvm).map(x=>({id:x.id,t:x.t,tvm:x.tvm,ult:+x.ult||0,estado:x.prox&&x.prox.estado||'',f:x.prox&&x.prox.f||''})))})}catch(e){}}
+function copiaNativa(){try{if(TL()&&TL().copiaGuardar)TL().copiaGuardar({datos:JSON.stringify(D)});if(TL()&&TL().novDatos)TL().novDatos({series:JSON.stringify(D.series.filter(x=>x.tvm||x.anime).map(x=>Object.assign({id:x.id,t:x.t,tvm:x.tvm,ult:+x.ult||0,estado:x.prox&&x.prox.estado||'',f:x.prox&&x.prox.f||''},x.anime?{ani:{n:x.prox&&x.prox.ani||0,p:x.aniPrev||0,peli:!!(x.prox&&x.prox.peli),t:x.prox&&x.prox.t||''}}:{}))))})}catch(e){}}
 const resumenUrl=x=>'https://www.youtube.com/results?search_query='+encodeURIComponent(x.t.replace(/\s*\(T\d+\)$/,'')+' temporada '+x.ult+' resumen');
 function irPedido(){try{if(TL()&&TL().ir)TL().ir().then(r=>{if(r&&r.ir==='vuelven'){S.qr=false;location.hash='vuelven'}}).catch(()=>{})}catch(e){}}
 
@@ -257,7 +257,7 @@ async function aniCadena(x){const z=ms=>new Promise(r=>setTimeout(r,ms));
   return ch}
 /* lo que sigue después de lo que el usuario ya vio (hasta la fecha en que terminó su última temporada) */
 async function aniSigue(x,hasta){const ch=await aniCadena(x);if(!ch)return null;const vis=new Set(x.aniVis||[]),h=hasta||'0000';
-  const nx=ch.find(m=>!vis.has(m.id)&&(!aniF(m)||aniF(m)>h)&&(m.status!=='FINISHED'||aniF(m)>h));if(!nx)return{fin:ch[ch.length-1].status==='FINISHED'};
+  const nx=ch.find(m=>!vis.has(m.id)&&(!aniF(m)||aniF(m)>h)&&(m.status!=='FINISHED'||aniF(m)>h)),k=nx?ch.indexOf(nx):ch.length;x.aniPrev=k>0?ch[k-1].id:0;if(!nx)return{fin:ch[ch.length-1].status==='FINISHED'};
   const f=aniF(nx),d=nx.startDate||{},mes=d.year&&d.month?d.year+'-'+String(d.month).padStart(2,'0'):'';
   return{m:nx,peli:nx.format==='MOVIE',t:aniT(nx),f,mes,anio:d.year||null}}
 async function serCheck(x){if(!x.tvm)return;
