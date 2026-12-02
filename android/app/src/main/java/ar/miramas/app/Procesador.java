@@ -204,8 +204,9 @@ public class Procesador {
         JSONArray resto = new JSONArray();
         for (int i = k; i < eps.length(); i++) resto.put(eps.get(i));
         w.put("eps", resto).put("resto", c);
+        boolean fin = resto.length() == 0 && hechos.length() > 0;
         return new JSONObject().put("tipo", "hecho").put("wid", w.optString("id")).put("t_", w.optString("t")).put("eps", hechos)
-            .put("min", minReal).put("t", t).put("sam", sam).put("ult", ult).put("resto", c);
+            .put("min", minReal).put("t", t).put("sam", sam).put("ult", ult).put("resto", c).put("fin", fin);
     }
 
     private static void avisar(Context c, JSONObject D, JSONArray res) {
@@ -217,7 +218,8 @@ public class Procesador {
                 JSONObject r = res.getJSONObject(i);
                 if ("hecho".equals(r.optString("tipo"))) {
                     int n = r.getJSONArray("eps").length();
-                    if (n > 0) L.add("Marqué " + n + (n == 1 ? " episodio de " : " episodios de ") + r.optString("t_") + (r.optString("ult").isEmpty() ? "" : " (vas por " + r.optString("ult").replace("·", " ") + ")"));
+                    if (n > 0 && r.optBoolean("fin")) L.add("Terminaste " + r.optString("t_") + ": abrí Mirá+ para elegir con cuál seguís");
+                    else if (n > 0) L.add("Marqué " + n + (n == 1 ? " episodio de " : " episodios de ") + r.optString("t_") + (r.optString("ult").isEmpty() ? "" : " (vas por " + r.optString("ult").replace("·", " ") + ")"));
                 } else {
                     preg++;
                     String sv = nom != null ? nom.optString(r.optString("svc"), r.optString("svc")) : r.optString("svc");

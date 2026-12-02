@@ -974,7 +974,7 @@ async function regProcesar(){if(!TL()||!TL().regTomar||!Object.keys(catS()).leng
   if(!L.length){regDatosEnviar();return}
   D.regPreg=D.regPreg||[];D.regResto=D.regResto||{};let cambio=false;
   for(const r of L){if(r.tipo==='hecho'){const w=D.watch.find(z=>z.id===r.wid);if(!w)continue;const v=new Set(w.vistos||[]);(r.eps||[]).forEach(e=>v.add(e));w.vistos=[...v];D.regResto[w.id]=r.resto||0;if(!r.manual)habSumar(r.T||[]);
-      if(r.eps&&r.eps.length){logVistos(r.eps.length);w.progd=today();cambio=true;try{progUpd(w,await epLoad(w.tvm))}catch(e){}}
+      if(r.eps&&r.eps.length){logVistos(r.eps.length);w.progd=today();cambio=true;try{const E=await epLoad(w.tvm);progUpd(w,E);if(aVuelven(w,E))continue}catch(e){}}
       if(!r.manual){D.regHechos=(D.regHechos||[]).concat({id:uid(),wid:w.id,eps:r.eps||[],min:r.min,t:r.t,sam:r.sam,ult:r.ult,resto:r.resto});if(r.eps&&r.eps.length){const lim=Date.now()-35*864e5;D.regLog=(D.regLog||[]).filter(z=>z.t>lim).concat({wid:w.id,n:r.eps.length,t:r.t})}}}
     else D.regPreg.push({id:uid(),svc:r.svc,min:r.min,t:r.t,T:r.T,sam:r.sam,ev:r.ev?{n:r.ev}:undefined})}
   save();render();if(cambio)scheduleNotifs();regDatosEnviar()}
