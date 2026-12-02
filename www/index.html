@@ -173,7 +173,7 @@ try{anualAl()}catch(e){}
 D.watch.forEach(w=>{if(!w.id)w.id=uid()});
 let CAT=null;try{CAT=JSON.parse(localStorage.getItem(KCAT)||'null')}catch(e){}
 const S={tsel:'all',route:'inicio',pf:null,bj:null,nw:{t:'',svc:'',tipo:'Serie'},jw:'',ns:'',np:'',nc:{n:'',m:'',mon:'ARS'},sq:'',sres:null,sbusy:false,ssel:null,sult:'1',wq:'',wres:null,wbusy:false,wsel:null,wman:false,wf:null,det:null,ptab:'lista',dseas:null,lres:null,lbusy:false,df:null,dbusy:false,derr:false,sadd:false};
-let cpT=0;function save(){if(S.prueba)return;try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){toast('No se pudo guardar')}scheduleNotifs();clearTimeout(cpT);cpT=setTimeout(copiaNativa,3000)}
+let cpT=0;function save(){if(S.prueba)return;try{const h=today();D.watch.forEach(w=>{const n=(w.vistos||[]).length;if(w.vn!==n||!w.vf){w.vn=n;w.vf=h}})}catch(e){}try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){toast('No se pudo guardar')}scheduleNotifs();clearTimeout(cpT);cpT=setTimeout(copiaNativa,3000)}
 /* copia en el almacenamiento nativo: entra seguro en la copia de seguridad de Android (cuenta de Google) */
 function copiaNativa(){try{if(TL()&&TL().copiaGuardar)TL().copiaGuardar({datos:JSON.stringify(D)});if(TL()&&TL().novDatos)TL().novDatos({series:JSON.stringify(D.series.filter(x=>x.tvm).map(x=>({id:x.id,t:x.t,tvm:x.tvm,ult:+x.ult||0,estado:x.prox&&x.prox.estado||'',f:x.prox&&x.prox.f||''})))})}catch(e){}}
 const resumenUrl=x=>'https://www.youtube.com/results?search_query='+encodeURIComponent(x.t.replace(/\s*\(T\d+\)$/,'')+' temporada '+x.ult+' resumen');
@@ -371,7 +371,7 @@ function vExtras(){if(!D.ob||D.extraNo)return '';const it=[];
 function vInicio(){subVencidas();const st=subTot(),pag=D.subs.filter(x=>subPaga(x)).length,rotAh=D.subs.filter(x=>!subPaga(x)).reduce((a,x)=>a+subFin(x),0),proAh=D.subs.filter(x=>subPaga(x)&&promoAct(x,nowK())).reduce((a,x)=>a+subFin(x)-subFinK(x),0);
   gastoGuardar();$('#hero').innerHTML=vGasto();gmSwipe();
   const al=alerts(),sg=sugerencia(),nx=D.series.filter(x=>x.prox&&x.prox.f&&dias(x.prox.f)>=0).sort((a,b)=>a.prox.f<b.prox.f?-1:1).slice(0,4);
-  let h=vSigue()+(S.hoy?vHoy():'')+vExtras();
+  let h=vSigue()+vQuietas()+(S.hoy?vHoy():'')+vExtras();
   if(D.intro&&!D.subs.length)h+='<div class="card"><h2>Mirá más, pagá menos</h2><p class="hint" style="margin-top:8px">Cargá tus plataformas, armá tu lista de lo que querés ver y sumá las series que esperan temporada nueva. Mirá+ te dice qué plataforma activar cada mes, cuándo darte de baja sin quedarte a medias y si una promo te conviene.</p><div class="acts"><a class="btn" href="#plataformas">Cargar mis plataformas</a><button class="btn ghost" data-act="introx">Cerrar</button></div></div>';
   if(LN&&!D.notifOk)h+='<div class="card"><p style="margin:0 0 8px"><b>Activá las notificaciones</b> para que te avise de estrenos, de cuándo se corta una plataforma y del fin de tus promos.</p><button class="btn" data-act="notifs">Activar avisos</button></div>';
   h+=al+vVuelvePronto();
@@ -447,15 +447,20 @@ async function epLoad(id){if(EPC[id]&&EPC[id].d===today())return EPC[id].e;const
 const aired=eps=>eps.filter(e=>e.f&&e.f<=today());
 /* Una serie de Mi lista que ya viste completa (al día) pasa a Vuelven, para avisarte de la próxima temporada */
 /* Al terminar una serie, la app pregunta con cuál seguís (si no contestás, sigue la recomendada por el plan) */
-function terminada(x,avisar){if(!x||!PL().cfg)return;const eraAhora=x.ahora||ahoraList().L.some(w=>w.id===x.id);if(!eraAhora)return;
-  x.ahora=false;setTimeout(()=>{if(!sigueOps().length)return;D.sigue={t:x.t.replace(/\s*\(T\d+\)$/,''),f:today()};save();render();
+function dejar(x){terminada(x,false,true);x.visto=true;x.dejada=today();x.ahora=false;save();render();scheduleNotifs();toast('Listo: dejaste '+x.t+'. No cuenta más para el plan')}
+/* ¿la seguís? si una serie de "Ahora" no avanza hace 2 semanas mientras otras sí */
+function quietas(){if(!PL().cfg)return[];const h=today(),lim=addD(h,0,-14),hay=D.watch.some(w=>w.vf&&w.vf>lim)||D.teleReg||D.teleSam;if(!hay)return[];
+  return ahoraList().L.filter(w=>!w.visto&&w.vf&&w.vf<=lim&&!(w.sigo&&w.sigo>lim))}
+function vQuietas(){return quietas().slice(0,1).map(w=>'<div class="alert alp">'+poster(w.img,w.t)+'<div><p><b>Hace '+(entreD(w.vf,today())>=21?Math.floor(entreD(w.vf,today())/7)+' semanas':'2 semanas')+' que no ves '+esc(w.t)+'.</b> ¿La seguís?</p><div class="acts"><button class="btn sm" data-sigo="'+esc(w.id)+'">Sí, la sigo</button><button class="btn ghost sm" data-dejo="'+esc(w.id)+'">La dejé</button></div></div></div>').join('')}
+function terminada(x,avisar,dejo){if(!x||!PL().cfg)return;const eraAhora=x.ahora||ahoraList().L.some(w=>w.id===x.id);if(!eraAhora)return;
+  x.ahora=false;setTimeout(()=>{if(!sigueOps().length)return;D.sigue={t:x.t.replace(/\s*\(T\d+\)$/,''),f:today(),dejo:!!dejo};save();render();
     if(avisar&&LN)LN.schedule({notifications:[{id:hid('sigue'+x.id),title:'Terminaste '+D.sigue.t+'. ¿Con cuál seguís?',body:'Tocá para elegir: te digo cuál conviene según tus plataformas.',extra:{hash:'inicio'},schedule:{at:new Date(Date.now()+3000)}}]}).catch(()=>{})},50)}
 function sigueOps(){const A=new Set(D.watch.filter(w=>w.ahora&&!w.visto).map(w=>w.id)),rec=ahoraList(),r0=rec.auto&&rec.L[0];
   const W=D.watch.filter(w=>!w.visto&&!A.has(w.id)&&w.svc&&(restEps(w).n||w.tipo==='Película')).sort((a,b)=>(r0&&b.id===r0.id)-(r0&&a.id===r0.id)||(a.ord!=null?a.ord:1e9)-(b.ord!=null?b.ord:1e9)).map(w=>({w,rec:r0&&w.id===r0.id}));
   const V=vGrupos(D.series).salio.filter(x=>!x.prox.peli).map(x=>({s:x}));return W.slice(0,4).concat(V.slice(0,2))}
 function sigueNota(svc){const sub=D.subs.find(z=>z.svc===svc),n=esc(svcName(svc));if(sub&&!sub.rot&&!sub.pausa)return '<span class="ok">ya pagás '+n+'</span>';const sa=subActual(svc);if(sa){const c=subCorte(sa);return '<span class="ok">ya pagás '+n+(c?' hasta el '+fDM(c):'')+'</span>'}return n+' · la tendrías que activar'}
 function vSigue(){if(!D.sigue)return '';const O=sigueOps();if(!O.length){D.sigue=null;return ''}
-  return '<div class="card sigue"><h2>Terminaste '+esc(D.sigue.t)+'. ¿Con cuál seguís?</h2>'+O.map(o=>{if(o.s){const x=o.s;return '<button class="sop" data-sigues="'+esc(x.id)+'">'+poster(x.img,x.t)+'<span><b>'+esc(x.t)+' (T'+esc(x.prox.temp||+x.ult+1)+')</b><small>Temporada nueva, ya salió · '+sigueNota(x.svc)+'</small></span></button>'}
+  return '<div class="card sigue"><h2>'+(D.sigue.dejo?'Dejaste ':'Terminaste ')+esc(D.sigue.t)+'. ¿Con cuál seguís?</h2>'+O.map(o=>{if(o.s){const x=o.s;return '<button class="sop" data-sigues="'+esc(x.id)+'">'+poster(x.img,x.t)+'<span><b>'+esc(x.t)+' (T'+esc(x.prox.temp||+x.ult+1)+')</b><small>Temporada nueva, ya salió · '+sigueNota(x.svc)+'</small></span></button>'}
     const w=o.w,e=restEps(w),pc=planCalc(),p=pc.pasos.find(q=>q.it.some(z=>z.id===w.id)),alc=o.rec&&p&&p.ok;
     return '<button class="sop'+(o.rec?' rec':'')+'" data-sigue="'+esc(w.id)+'">'+poster(w.img,w.t)+'<span><b>'+(o.rec?'⭐ ':'')+esc(w.t)+'</b><small>'+(o.rec?'Recomendada: ':'')+sigueNota(w.svc)+(e.n?' · '+pl(e.n,'episodio'):'')+(alc?', te alcanza para verla entera':'')+'</small></span></button>'}).join('')+
     '<div class="acts"><a class="btn ghost sm" href="#paraver">Ver toda mi lista</a><button class="btn ghost sm" data-act="sigueno">Después elijo</button></div></div>'}
@@ -494,7 +499,8 @@ function vParaver(){$('#hero').innerHTML='';if(S.det)return vDet();if(S.info)ret
   if(LV.length)h+='<header class="sh"><h2>Viendo</h2><b>'+pl(LV.length,'título')+'</b></header><div class="grid3">'+LV.map(gi).join('')+'</div>';
   if(LP.length||!LV.length)h+='<header class="sh"'+(LV.length?' style="margin-top:18px"':'')+'><h2>Pendientes</h2><b>'+pl(LP.length,'título')+'</b></header>';
   h+=LP.length?'<div class="grid3">'+LP.map(gi).join('')+'</div>':LV.length?'':'<p class="empty">Tu lista está vacía. Buscá una serie arriba o mirá qué se estrena en Descubrir.</p>';
-  if(w.some(x=>x.visto))h+='<details style="margin-top:16px"><summary>Vistos ('+w.filter(x=>x.visto).length+')</summary>'+w.filter(x=>x.visto).map(x=>'<div class="row"><span class="mut">✓ '+esc(x.t)+' · '+esc(svcName(x.svc))+'</span><button class="btn ghost sm" data-unw="'+w.indexOf(x)+'">Deshacer</button></div>').join('')+'</details>';
+  const DJ=w.filter(x=>x.visto&&x.dejada);if(DJ.length)h+='<details style="margin-top:16px"><summary>Series que dejaste ('+DJ.length+')</summary>'+DJ.map(x=>'<div class="row"><span class="mut">'+esc(x.t)+' · '+esc(svcName(x.svc))+(x.vistos&&x.vistos.length?' · '+pl(x.vistos.length,'episodio')+' vistos':'')+'</span><button class="btn ghost sm" data-unw="'+w.indexOf(x)+'">Retomar</button></div>').join('')+'</details>';
+  if(w.some(x=>x.visto&&!x.dejada))h+='<details style="margin-top:16px"><summary>Vistos ('+w.filter(x=>x.visto&&!x.dejada).length+')</summary>'+w.filter(x=>x.visto&&!x.dejada).map(x=>'<div class="row"><span class="mut">✓ '+esc(x.t)+' · '+esc(svcName(x.svc))+'</span><button class="btn ghost sm" data-unw="'+w.indexOf(x)+'">Deshacer</button></div>').join('')+'</details>';
   return h+'<p class="foot">Carátulas y capítulos: <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVmaze</a> (CC BY-SA)</p>'}
 function vDet(){const x=D.watch.find(z=>z.id===S.det);if(!x){S.det=null;return vParaver()}
 
@@ -518,7 +524,7 @@ function vDet(){const x=D.watch.find(z=>z.id===S.det);if(!x){S.det=null;return v
   if(!x.tvm&&(x.tipo||'Serie')!=='Película'){h+='<div class="card"><p style="margin:0 0 8px">Buscá la serie para ver su carátula y seguir los capítulos.</p>';
     if(S.lbusy)h+='<p class="mut">Buscando…</p>';else if(S.lres)h+=(S.lres.length?S.lres.map((s,j)=>'<button class="res" data-lr="'+j+'">'+(s.image&&s.image.medium?'<img src="'+esc(s.image.medium)+'" alt="" loading="lazy">':'<img alt="">')+'<span><b>'+esc(s.name)+'</b>'+(s._es?' <small class="mut">('+esc(s._es)+')</small>':'')+'<br><small class="mut">'+esc([s.premiered&&s.premiered.slice(0,4),(s.webChannel&&s.webChannel.name)||(s.network&&s.network.name)].filter(Boolean).join(' · '))+'</small></span></button>').join(''):'<p class="mut">No encontré resultados.</p>');
     else h+='<button class="btn ghost" data-act="wlink">Buscar “'+esc(x.t)+'”</button>';h+='</div>'}
-  h+='<div class="card" style="margin-top:14px"><label>Plataforma<select data-wsvc="'+i+'">'+svs.map(k=>'<option value="'+esc(k)+'"'+(x.svc===k?' selected':'')+'>'+esc(cs[k].n)+'</option>').join('')+'<option value=""'+(!x.svc?' selected':'')+'>Otra / no sé</option></select></label><div class="acts">'+(()=>{if(!TMDB_OK||(!x.tmdb&&!x.tvm))return trlBtn(null,x.t.replace(/\s*\(T\d+\)$/,''));const tk='w'+x.id;if(TRL[tk]===undefined)setTimeout(()=>trlFor(tk,x),0);return trlBtn(TRL[tk],x.t.replace(/\s*\(T\d+\)$/,''))})()+'<button class="btn ghost" data-act="wvisto">'+ico('check',18)+'Ya la vi</button><button class="btn ghost" data-act="wdel" style="color:var(--bad)">Quitar</button></div></div>';
+  h+='<div class="card" style="margin-top:14px"><label>Plataforma<select data-wsvc="'+i+'">'+svs.map(k=>'<option value="'+esc(k)+'"'+(x.svc===k?' selected':'')+'>'+esc(cs[k].n)+'</option>').join('')+'<option value=""'+(!x.svc?' selected':'')+'>Otra / no sé</option></select></label><div class="acts">'+(()=>{if(!TMDB_OK||(!x.tmdb&&!x.tvm))return trlBtn(null,x.t.replace(/\s*\(T\d+\)$/,''));const tk='w'+x.id;if(TRL[tk]===undefined)setTimeout(()=>trlFor(tk,x),0);return trlBtn(TRL[tk],x.t.replace(/\s*\(T\d+\)$/,''))})()+'<button class="btn ghost" data-act="wvisto">'+ico('check',18)+'Ya la vi</button>'+((x.vistos&&x.vistos.length)||x.ahora?'<button class="btn ghost" data-act="wdejar">La dejé</button>':'')+'<button class="btn ghost" data-act="wdel" style="color:var(--bad)">Quitar</button></div></div>';
   return h+'<p class="foot">Datos: <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVmaze</a> (CC BY-SA)</p>'}
 async function detLoad(x){const id=x.tvm;epBusy[id]=true;try{if(!x.img){try{const r=await fetchT(TVM+'/shows/'+id);if(r.ok){const sh=await r.json();if(sh.image&&sh.image.medium)x.img=sh.image.medium}}catch(e){}}const e=await epLoad(id);progUpd(x,e);save();delete epBusy[id]}catch(err){epBusy[id]='err'}if(S.route==='paraver'&&S.det===x.id)render()}
 /* progreso de toda la lista, sin apuro: una serie por vez */
@@ -1332,7 +1338,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(!V.contains(b))return;
   if(d.delsub!=null){const x=D.subs[+d.delsub];if(!await ask('¿Quitar '+subInfo(x).n+'?','Quitar'))return;D.subs.splice(+d.delsub,1);save();render();return}
   if(d.delw!=null){D.watch.splice(+d.delw,1);save();render();return}
-  if(d.unw!=null){D.watch[+d.unw].visto=false;save();render();return}
+  if(d.unw!=null){const x=D.watch[+d.unw],dj=x.dejada;x.visto=false;delete x.dejada;if(dj){x.vf=today();x.ahora=true}save();render();if(dj)toast('Listo: '+x.t+' vuelve a “Ahora estás viendo”');return}
   if(d.delser!=null){const x=D.series[+d.delser];if(!await ask('¿Quitar “'+x.t+'”?','Quitar'))return;D.series.splice(+d.delser,1);save();render();return}
   if(d.wr!=null){const s=S.wres[+d.wr];S.wsel={name:s.name,id:s.id,img:s.image&&s.image.medium||'',svc:svcFromNet((s.webChannel&&s.webChannel.name)||(s.network&&s.network.name)),info:[s.premiered&&s.premiered.slice(0,4),(s.webChannel&&s.webChannel.name)||(s.network&&s.network.name)].filter(Boolean).join(' · ')};render();return}
   if(d.lr!=null){const x=D.watch.find(z=>z.id===S.det),s=S.lres[+d.lr];if(x&&s){x.tvm=s.id;x.img=s.image&&s.image.medium||'';x.tipo='Serie';delete x.nolink;if(!x.svc)x.svc=svcFromNet((s.webChannel&&s.webChannel.name)||(s.network&&s.network.name));S.lres=null;save();render();toast('Listo: ya podés seguir los capítulos')}return}
@@ -1350,6 +1356,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(d.regdes!=null){regDeshacer(d.regdes);return}
   if(d.depop!=null){const [id,k]=d.depop.split('|');D.depOp=D.depOp||{};D.depOp[id]=k;if(S.route!=='ob')depAgregarSub();save();render();return}
   if(d.wf!=null){S.wf=d.wf==='*'?null:d.wf;render();return}
+  if(d.sigo!=null){const w=D.watch.find(z=>z.id===d.sigo);if(w){w.sigo=today();save();render();toast('Dale, te vuelvo a preguntar en un par de semanas si no avanza')}return}
+  if(d.dejo!=null){const w=D.watch.find(z=>z.id===d.dejo);if(w)dejar(w);return}
   if(d.sigue!=null){const w=D.watch.find(z=>z.id===d.sigue);if(w){w.ahora=true;D.sigue=null;save();render();scheduleNotifs();toast('Listo: ahora estás viendo '+w.t)}return}
   if(d.sigues!=null){const x=D.series.find(z=>z.id===d.sigues);if(x){const P=x.prox||{},tp=P.temp||+x.ult+1;D.watch.push({id:uid(),t:tp>1?x.t+' (T'+tp+')':x.t,svc:x.svc||'',img:x.img||'',tvm:x.tvm,tmdb:x.tmdb,ahora:true});x.ult=tp;x.prox=null;delete x.chk;D.sigue=null;save();render();progRefresh&&progRefresh();toast('Listo: ahora estás viendo '+x.t)}return}
   if(d.qr!=null){const k=+d.qr;if(QR.sel.has(k))QR.sel.delete(k);else QR.sel.add(k);render();return}
@@ -1395,6 +1403,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     case 'wadd':{const s=S.wsel;if(!s)break;if(C.watch.some(w=>w.tvm===s.id&&!w.visto)){toast('Ya está en tu lista');break}const x={id:uid(),t:s.name,svc:s.svc||'',tipo:'Serie',tvm:s.id,img:s.img};C.watch.push(x);S.wsel=null;S.wres=null;S.wq='';save();render();toast('“'+s.name+'” agregada');epLoad(x.tvm).then(e=>{progUpd(x,e);x.progd=today();save();render()}).catch(()=>{});break}
     case 'epnext':{const x=C.watch.find(z=>z.id===S.det),E=x&&EPC[x.tvm];if(!E)break;const v=new Set(x.vistos||[]),nx=aired(E.e).find(e=>!v.has(e.id));if(!nx)break;v.add(nx.id);logVistos(1);x.vistos=[...v];progUpd(x,E.e);x.progd=today();S.dseas=null;save();render();toast('T'+nx.s+'E'+nx.n+' vista');break}
     case 'epseason':{const x=C.watch.find(z=>z.id===S.det),E=x&&EPC[x.tvm];if(!E)break;const v=new Set(x.vistos||[]),n0=v.size;aired(E.e).filter(e=>e.s===+d.s).forEach(e=>v.add(e.id));if(v.size-n0<=3)logVistos(v.size-n0);x.vistos=[...v];progUpd(x,E.e);x.progd=today();save();render();break}
+    case 'wdejar':{const x=C.watch.find(z=>z.id===S.det);if(!x)break;dejar(x);location.hash='paraver';break}
     case 'wvisto':{const x=C.watch.find(z=>z.id===S.det);if(!x)break;terminada(x);x.visto=true;save();location.hash='paraver';toast('Marcada como vista');break}
     case 'wdel':{const x=C.watch.find(z=>z.id===S.det);if(!x||!await ask('¿Quitar “'+x.t+'” de tu lista?','Quitar'))break;C.watch.splice(C.watch.indexOf(x),1);save();location.hash='paraver';break}
     case 'wlink':{const x=C.watch.find(z=>z.id===S.det);if(!x)break;S.lbusy=true;render();try{S.lres=await tvmSearch(x.t.replace(/\s*\(T\d+\)$/,''))}catch(err){S.lres=[];toast('Sin conexión')}S.lbusy=false;render();break}
