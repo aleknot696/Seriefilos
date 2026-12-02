@@ -93,17 +93,23 @@ public class Pregunta extends BroadcastReceiver {
             if (registrada(p, D, s.optString("svc"), desde)) continue;
             String wid = s.optString("id");
             int nid = 7000 + (Math.abs(wid.hashCode()) % 900);
+            int q = eps.length();
+            String txt = q == 1 ? "La tele no lo registró hoy. Si lo viste en otro lado, la doy por terminada." : "La tele no la registró hoy. Si la viste en otro lado, tocá cuántos episodios" + (q == 2 ? " (te quedan 2)." : "; si no, ignorala.");
             NotificationCompat.Builder b = new NotificationCompat.Builder(c, CANAL)
                 .setSmallIcon(R.drawable.ic_stat_miramas)
-                .setContentTitle("¿Viste " + s.optString("t") + "?")
-                .setContentText("La tele no la registró hoy. Si la viste en otro lado, tocá cuántos episodios.")
-                .setStyle(new NotificationCompat.BigTextStyle().bigText("La tele no la registró hoy. Si la viste en otro lado, tocá cuántos episodios; si no, ignorala."))
+                .setContentTitle(q == 1 ? "¿Viste el último capítulo de " + s.optString("t") + "?" : "¿Viste " + s.optString("t") + "?")
+                .setContentText(txt)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(txt))
                 .setContentIntent(abrir)
                 .setAutoCancel(true)
                 .setGroup("diario");
-            for (int n = 1; n <= 3 && n <= eps.length(); n++) {
+            for (int n = 1; n <= 3 && n <= q; n++) {
                 Intent vi = new Intent(c, Pregunta.class).setAction(VI).putExtra("wid", wid).putExtra("n", n).putExtra("nid", nid);
-                b.addAction(0, "Vi " + n, PendingIntent.getBroadcast(c, nid * 10 + n, vi, fl()));
+                b.addAction(0, q == 1 ? "Sí, lo vi" : "Vi " + n, PendingIntent.getBroadcast(c, nid * 10 + n, vi, fl()));
+            }
+            if (q <= 2) {
+                Intent no = new Intent(c, Pregunta.class).setAction(VI).putExtra("wid", wid).putExtra("n", 0).putExtra("nid", nid);
+                b.addAction(0, q == 1 ? "No" : "No vi", PendingIntent.getBroadcast(c, nid * 10, no, fl()));
             }
             nm.notify(nid, b.build());
         }
@@ -111,7 +117,7 @@ public class Pregunta extends BroadcastReceiver {
 
     /** Marca los próximos n episodios de esa serie, igual que lo haría el seguimiento. */
     static void marcar(Context c, String wid, int n, int nid) throws Exception {
-        synchronized (Procesador.class) {
+        if (n > 0) synchronized (Procesador.class) {
             SharedPreferences p = TeleServicio.prefs(c);
             JSONObject D = new JSONObject(p.getString("datos", "{}"));
             JSONArray S = D.optJSONArray("series");
