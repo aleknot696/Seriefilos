@@ -238,6 +238,28 @@ const norm=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u03
 /* temporadas ya emitidas (con estreno hasta hoy) */
 async function serTemps(id){if(!id)return 0;const r=await fetch(TVM+'/shows/'+id+'/seasons');if(!r.ok)throw 0;const hoy=today();
   return(await r.json()).filter(z=>z.premiereDate&&z.premiereDate<=hoy&&+z.number>0).reduce((m,z)=>Math.max(m,+z.number),0)}
+/* ===== Anime: AniList sabe qué sigue después de cada temporada (otra temporada, una película o un especial) ===== */
+const ANI='https://graphql.anilist.co',AF='id type format status title{romaji english} startDate{year month day} relations{edges{relationType node{id type format}}}';
+async function aniQ(q,v){const c=new AbortController(),t=setTimeout(()=>c.abort(),9000);try{const r=await fetch(ANI,{method:'POST',signal:c.signal,headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({query:q,variables:v})});if(!r.ok)throw new Error('anilist '+r.status);return(await r.json()).data}finally{clearTimeout(t)}}
+const aniM=id=>aniQ('query($id:Int){Media(id:$id){'+AF+'}}',{id}).then(d=>d.Media);
+const aniOk=e=>e.node.type==='ANIME'&&['TV','TV_SHORT','ONA','MOVIE'].includes(e.node.format);
+const aniF=m=>{const d=m.startDate||{};return d.year&&d.month&&d.day?d.year+'-'+String(d.month).padStart(2,'0')+'-'+String(d.day).padStart(2,'0'):''};
+const aniT=m=>(m.title&&(m.title.english||m.title.romaji))||'';
+async function esAnime(x){if(x.anime!=null)return x.anime;if(x.svc==='crunchyroll')return x.anime=true;
+  if(x.tmdb&&TMDB_OK)try{const r=await fetchT(TMDB+'/tv/'+x.tmdb+'?api_key='+TMDB_KEY);if(r.ok){const j=await r.json();return x.anime=j.original_language==='ja'&&(j.genres||[]).some(g=>g.id===16)}}catch(e){}
+  return false}
+async function aniCadena(x){const z=ms=>new Promise(r=>setTimeout(r,ms));
+  if(!x.aniR){const d=await aniQ('query($s:String){Page(perPage:6){media(search:$s,type:ANIME,sort:SEARCH_MATCH){id format}}}',{s:x.t.replace(/\s*\(T\d+\)$/,'')});const m=((d.Page||{}).media||[]).find(m=>['TV','TV_SHORT','ONA'].includes(m.format));if(!m)return null;x.aniR=m.id}
+  let m=await aniM(x.aniR);const vis=new Set([m.id]);
+  for(let k=0;k<8;k++){const pre=m.relations.edges.find(e=>e.relationType==='PREQUEL'&&aniOk(e)&&e.node.format!=='MOVIE');if(!pre||vis.has(pre.node.id))break;vis.add(pre.node.id);await z(250);m=await aniM(pre.node.id)}
+  x.aniR=m.id;const ch=[m];
+  for(let k=0;k<14;k++){const nx=m.relations.edges.find(e=>e.relationType==='SEQUEL'&&aniOk(e));if(!nx||ch.some(c=>c.id===nx.node.id))break;await z(250);m=await aniM(nx.node.id);ch.push(m)}
+  return ch}
+/* lo que sigue después de lo que el usuario ya vio (hasta la fecha en que terminó su última temporada) */
+async function aniSigue(x,hasta){const ch=await aniCadena(x);if(!ch)return null;const vis=new Set(x.aniVis||[]),h=hasta||'0000';
+  const nx=ch.find(m=>!vis.has(m.id)&&(!aniF(m)||aniF(m)>h)&&(m.status!=='FINISHED'||aniF(m)>h));if(!nx)return{fin:ch[ch.length-1].status==='FINISHED'};
+  const f=aniF(nx),d=nx.startDate||{},mes=d.year&&d.month?d.year+'-'+String(d.month).padStart(2,'0'):'';
+  return{m:nx,peli:nx.format==='MOVIE',t:aniT(nx),f,mes,anio:d.year||null}}
 async function serCheck(x){if(!x.tvm)return;
   const[sh,se]=await Promise.all([fetch(TVM+'/shows/'+x.tvm).then(r=>r.json()),fetch(TVM+'/shows/'+x.tvm+'/seasons').then(r=>r.json())]);
   const n=+x.ult+1,s=(se||[]).find(z=>+z.number===n);let P=null;
@@ -245,12 +267,15 @@ async function serCheck(x){if(!x.tvm)return;
   if(P&&s.endDate&&s.endDate>s.premiereDate)P.fin=s.endDate;
   if(!P&&s)P={temp:n,estado:'confirmada'};
   if(!P&&sh&&sh.status==='Ended')P={temp:n,estado:'terminada'};
+  if(await esAnime(x))try{const s0=(se||[]).find(z=>+z.number===+x.ult),A=await aniSigue(x,s0&&(s0.endDate||s0.premiereDate));
+    if(A&&A.m&&(A.peli||!P||P.estado==='terminada')){P={temp:n,estado:A.f?'fecha':'confirmada',ani:A.m.id};if(A.f)P.f=A.f;if(A.mes&&!A.f)P.mes=A.mes;if(A.peli){P.peli=1;P.t=A.t}}
+    else if(A&&A.fin&&!P)P={temp:n,estado:'terminada'}}catch(e){}
   if(x.prox&&x.prox.manual&&(!P||P.estado!=='fecha'))P=x.prox;
   x.prox=P;x.chk=today();if(sh&&sh.image&&sh.image.medium&&!x.img)x.img=sh.image.medium;if(!x.svc&&sh){const s2=svcFromNet((sh.webChannel&&sh.webChannel.name)||(sh.network&&sh.network.name));if(s2)x.svc=s2}}
 async function serRefresh(force){const L=D.series.filter(x=>x.tvm&&(force||x.chk!==today()||!x.img));if(!L.length)return;let err=0;
   for(const x of L){try{await serCheck(x)}catch(e){err++}await new Promise(r=>setTimeout(r,350))}
   save();render();if(force)toast(err?'Algunas no se pudieron revisar (¿sin conexión?)':'Series actualizadas')}
-function serPlan(x){const P=x.prox;if(!P||!P.f)return '';const sv=catS()[x.svc],nm=sv?sv.n:'la plataforma',sub=D.subs.find(z=>z.svc===x.svc);
+function serPlan(x){const P=x.prox;if(!P||!P.f)return '';if(P.peli)return dias(P.f)<0?'Si todavía no está en una plataforma, suele llegar unos meses después del cine.':'Suele estrenarse primero en cines y llegar a las plataformas unos meses después.';const sv=catS()[x.svc],nm=sv?sv.n:'la plataforma',sub=D.subs.find(z=>z.svc===x.svc);
   const porCap=P.fin&&P.fin>P.f,cuando=porCap?P.fin:P.f,ml=lab(cuando.slice(0,7)),sem=porCap?' Sale por capítulos: si esperás al final ('+fDM(P.fin)+') la ves entera pagando un solo mes.':'';
   if(dias(cuando)<0){if(!sv)return 'Ya salió: activá la plataforma el mes que la quieras ver.';if(sub&&!sub.rot&&!sub.pausa)return '<span class="ok">Ya pagás '+esc(nm)+'</span>: podés verla ahora.';return(sub?'Rotás ':'No tenés ')+esc(nm)+': '+(sub?'activala':'suscribite')+' el mes que la quieras ver.'}
   if(!sv)return 'Fijate en qué plataforma sale y activala en '+esc(ml)+'.';
@@ -270,8 +295,8 @@ const NAT=(()=>{const C=window.Capacitor;if(!C||!C.isNativePlatform||!C.isNative
 const hid=s=>{let h=7;for(const c of s)h=(h*31+c.charCodeAt(0))|0;return Math.abs(h)%2000000000+1};
 function notifPlan(){const out=[],now=Date.now(),at=(f,h)=>{const d=dObj(f);d.setHours(h||10,0,0,0);return d};
   const add=(key,f,title,body,extra)=>{const d=at(f);if(d.getTime()>now+60000)out.push({id:hid(key),title,body,extra,isExactNotification:false,schedule:{at:d,allowWhileIdle:true}})};
-  D.series.forEach(x=>{const P=x.prox;if(!P||!P.f)return;const nueva=!+x.ult,t=nueva?x.t:'Temporada '+(P.temp||+x.ult+1)+' de '+x.t;const plan=serPlan(x).replace(/<[^>]+>/g,'');
-    add('se1'+x.id+P.f,addD(P.f,0,-(+D.avisoEstreno||7)),t+(nueva?' se estrena el ':' sale el ')+fDM(P.f),plan);add('se0'+x.id+P.f,P.f,t+(nueva?': ¡se estrena hoy!':': ¡sale hoy!'),plan);
+  D.series.forEach(x=>{const P=x.prox;if(!P||!P.f)return;const nueva=!+x.ult&&!P.peli,t=P.peli?'La película de '+x.t+' ('+(P.t||'')+')':nueva?x.t:'Temporada '+(P.temp||+x.ult+1)+' de '+x.t;const plan=serPlan(x).replace(/<[^>]+>/g,'');
+    add('se1'+x.id+P.f,addD(P.f,0,-(+D.avisoEstreno||7)),t+(nueva||P.peli?' se estrena el ':' sale el ')+fDM(P.f),plan);add('se0'+x.id+P.f,P.f,t+(nueva||P.peli?': ¡se estrena hoy!':': ¡sale hoy!'),plan);
     if(+x.ult>=1)add('rec'+x.id+P.f,addD(P.f,0,-3),'¿Te acordás cómo terminó '+x.t+'?','La temporada '+(+x.ult+1)+' sale el '+fDM(P.f)+'. Tocá para ver un resumen de la temporada '+x.ult+'.',{url:resumenUrl(x)});
     if(P.fin&&P.fin>P.f)add('sef'+x.id+P.fin,P.fin,t+': ya salió completa','Si rotás '+svcName(x.svc)+', este es el momento de activarla.')});
   D.subs.forEach(x=>{const f=subCorte(x),nm=subInfo(x).n;if(x.baja&&f&&!(x.bajaSF&&!x.hasta)){const pw=pend(x.svc);if(pw.length){const tl=pw.slice(0,3).map(w=>w.t).join(', ');
@@ -1158,22 +1183,24 @@ function vQR(){if(!QR.L.length&&!QR.busy)setTimeout(qrLoad,0);const n=QR.sel.siz
     (QR.busy?'<p class="mut" style="text-align:center">Cargando…</p>':QR.p<QR.tp?'<div class="acts" style="justify-content:center"><button class="btn ghost" data-act="qrmas">Ver más</button></div>':'')+
     '<p class="mut" style="font-size:13px;text-align:center">¿No está? Buscala con “Agregar” en Vuelven.</p>'+
     '<div class="qrbar"><button class="btn" data-act="qrok"'+(n?'':' disabled')+'>'+(n?'Agregar '+pl(n,'serie'):'Elegí las series')+'</button></div>'}
+function proxLbl(x,larga){const P=x.prox||{};if(P.peli)return(larga?'La historia sigue en una película: ':'Película: ')+esc(P.t||'');return +x.ult?'Temporada '+esc(P.temp||+x.ult+1):'Estreno'}
 function vGrupos(L){const G={salio:[],fecha:[],conf:[],sin:[],term:[]},h=today();
   L.forEach(x=>{const P=x.prox;if(P&&P.estado==='terminada')G.term.push(x);else if(P&&P.f)(P.f<=h?G.salio:G.fecha).push(x);else if(P)G.conf.push(x);else G.sin.push(x)});
   G.fecha.sort((a,b)=>a.prox.f<b.prox.f?-1:1);G.salio.sort((a,b)=>a.prox.f<b.prox.f?1:-1);return G}
 function vRow(x,l1,l2,right,small){const i=D.series.indexOf(x),P=x.prox||{};
   return '<div class="vrow'+(small?' sm':'')+'">'+poster(x.img,x.t)+'<div style="flex:1;min-width:0"><b>'+esc(x.t)+'</b><div class="mut" style="font-size:13px">'+l1+'</div>'+(l2?'<div style="font-size:13px;margin-top:2px">'+l2+'</div>':'')+
-    '<details class="vmas"><summary>Más</summary><div class="acts" style="margin-top:6px">'+(+x.ult>=1&&P.estado!=='terminada'?'<a class="btn ghost sm" href="'+esc(resumenUrl(x))+'" target="_blank" rel="noopener">¿Cómo terminó la T'+esc(x.ult)+'?</a>':'')+'<a class="btn ghost sm" href="'+esc(JW(x.t))+'" target="_blank" rel="noopener">JustWatch</a><button class="btn ghost sm" data-delser="'+i+'">Quitar</button></div>'+
-    '<p class="mut" style="font-size:12.5px;margin:6px 0 4px">'+esc(svcName(x.svc))+' · '+(+x.ult?'viste hasta la T'+esc(x.ult):'todavía no se estrenó')+'</p><div class="form"><label>Temporada<input inputmode="numeric" data-ser="'+i+'" data-f="temp" value="'+esc(P.temp||+x.ult+1)+'"></label><label>Estreno<input type="date" data-ser="'+i+'" data-f="f" value="'+esc(P.f||'')+'"></label><label>Último capítulo<input type="date" data-ser="'+i+'" data-f="fin" value="'+esc(P.fin||'')+'"></label></div></details></div>'+(right||'')+'</div>'}
+    (+x.ult>=1&&P.estado!=='terminada'?'<div class="acts" style="margin-top:6px"><a class="btn ghost sm" href="'+esc(resumenUrl(x))+'" target="_blank" rel="noopener">▶ ¿Cómo terminó la T'+esc(x.ult)+'?</a></div>':'')+
+    '<details class="vmas"><summary>Más</summary><div class="acts" style="margin-top:6px"><a class="btn ghost sm" href="'+esc(JW(x.t))+'" target="_blank" rel="noopener">JustWatch</a><button class="btn ghost sm" data-delser="'+i+'">Quitar</button></div>'+
+    '<p class="mut" style="font-size:12.5px;margin:6px 0 4px">'+esc(svcName(x.svc))+' · '+(+x.ult?'viste hasta la T'+esc(x.ult):'todavía no se estrenó')+'</p><div class="form"><label>Temporada<input inputmode="numeric" data-ser="'+i+'" data-f="temp" value="'+esc(P.temp||+x.ult+1)+'"></label><label>Estreno<input type="date" data-ser="'+i+'" data-f="f" value="'+esc(P.f||'')+'"></label><label>Final de temporada<input type="date" data-ser="'+i+'" data-f="fin" value="'+esc(P.fin||'')+'"></label></div><p class="mut" style="font-size:12px;margin:4px 0 0">Si sale de a un capítulo por semana, poné cuándo sale el último: te digo cuándo conviene activar la plataforma para verla entera pagando un solo mes. La app lo completa sola cuando lo sabe.</p></details></div>'+(right||'')+'</div>'}
 function vVuelvePronto(){const L=D.series;if(!L.length)return '';const G=vGrupos(L),up=G.fecha[0]||G.salio[0],resto=L.filter(x=>x!==up&&!(x.prox&&x.prox.estado==='terminada'));
   if(!up)return '<a class="card" href="#vuelven" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)"><div style="flex:1"><b>'+pl(resto.length,'serie esperando','series esperando')+' que vuelvan</b><br><small class="mut">Ninguna tiene fecha todavía. Te aviso apenas la tengan.</small></div><span style="color:var(--amb);font-weight:700">Ver ›</span></a>';
   const d=dias(up.prox.f),P=up.prox,plan=serPlan(up);
-  return '<div class="card" style="padding:0;overflow:hidden"><a href="#vuelven" class="hero2" style="height:170px;border:0;border-radius:0;text-decoration:none;color:var(--ink);'+(up.img?'background-image:url(\''+esc(up.img)+'\')':'background-color:'+pcol(up.t))+'"><span class="tag amb">'+(d<=0?'Ya volvió':'Vuelve pronto')+'</span><div class="hb"><div style="flex:1;min-width:0"><h2 style="font-size:24px">'+esc(up.t)+'</h2><p>'+(+up.ult?'Temporada '+esc(P.temp||+up.ult+1)+' · ':'Estreno · ')+(d<=0?'salió el '+fDM(P.f):fDM(P.f))+'</p></div>'+(d>0?'<div class="cd"><b>'+d+'</b><small>'+(d===1?'día':'días')+'</small></div>':'')+'</div></a>'+
+  return '<div class="card" style="padding:0;overflow:hidden"><a href="#vuelven" class="hero2" style="height:170px;border:0;border-radius:0;text-decoration:none;color:var(--ink);'+(up.img?'background-image:url(\''+esc(up.img)+'\')':'background-color:'+pcol(up.t))+'"><span class="tag amb">'+(d<=0?'Ya volvió':'Vuelve pronto')+'</span><div class="hb"><div style="flex:1;min-width:0"><h2 style="font-size:24px">'+esc(up.t)+'</h2><p>'+proxLbl(up)+' · '+(d<=0?'salió el '+fDM(P.f):fDM(P.f))+'</p></div>'+(d>0?'<div class="cd"><b>'+d+'</b><small>'+(d===1?'día':'días')+'</small></div>':'')+'</div></a>'+
     '<div style="padding:10px 14px 12px">'+(plan?'<div style="font-size:14px">'+plan+'</div>':'')+(resto.length?'<a href="#vuelven" style="display:flex;align-items:center;gap:10px;margin-top:10px;text-decoration:none;color:var(--ink)"><div class="vstack">'+resto.slice(0,3).map(x=>poster(x.img,x.t)).join('')+'</div><div style="flex:1;font-size:13px;color:var(--mut)">Y '+resto.length+' más esperando: '+esc(resto.slice(0,2).map(x=>x.t).join(', '))+(resto.length>2?'…':'')+'</div><span style="font-size:13px;font-weight:700;color:var(--amb);white-space:nowrap">Ver todas ›</span></a>':'')+'</div></div>'}
 function vSeries(){$('#hero').innerHTML='';if(S.qr)return vQR();const cs=catS(),L=D.series;let h='';
   const G=vGrupos(L),up=G.fecha[0];let top='';
   if(L.length)top+='<div class="vchips">'+(G.salio.length?'<span class="vchip"><i style="background:var(--ok)"></i>'+pl(G.salio.length,'ya salió','ya salieron')+'</span>':'')+(G.fecha.length?'<span class="vchip"><i style="background:var(--amb)"></i>'+G.fecha.length+' con fecha</span>':'')+(G.conf.length?'<span class="vchip"><i style="background:#5b9cff"></i>'+pl(G.conf.length,'confirmada','confirmadas')+'</span>':'')+(G.sin.length?'<span class="vchip"><i style="background:#71717a"></i>'+G.sin.length+' sin novedades</span>':'')+'</div>';
-  if(up){const d=dias(up.prox.f),P=up.prox;top+='<div class="hero2" style="height:150px;margin-bottom:4px;'+(up.img?'background-image:url(\''+esc(up.img)+'\')':'background-color:'+pcol(up.t))+'"><span class="tag amb">Vuelve primero</span><div class="hb"><div style="flex:1;min-width:0"><h2 style="font-size:22px">'+esc(up.t)+'</h2><p>'+(+up.ult?'Temporada '+esc(P.temp||+up.ult+1)+' · ':'Estreno · ')+fDM(P.f)+(P.fin&&P.fin>P.f?' · por capítulos':'')+'</p></div><div class="cd"><b>'+d+'</b><small>'+(d===1?'día':'días')+'</small></div></div></div>'}
+  if(up){const d=dias(up.prox.f),P=up.prox;top+='<div class="hero2" style="height:150px;margin-bottom:4px;'+(up.img?'background-image:url(\''+esc(up.img)+'\')':'background-color:'+pcol(up.t))+'"><span class="tag amb">Vuelve primero</span><div class="hb"><div style="flex:1;min-width:0"><h2 style="font-size:22px">'+esc(up.t)+'</h2><p>'+proxLbl(up)+' · '+fDM(P.f)+(P.fin&&P.fin>P.f?' · por capítulos':'')+'</p></div><div class="cd"><b>'+d+'</b><small>'+(d===1?'día':'días')+'</small></div></div></div>'}
   const abrir=S.sadd||!L.length;
   h+='<header class="sh" style="margin-top:6px"><h2>Vuelven</h2>'+(abrir?'':'<button class="btn ghost sm" data-act="saddopen">'+ico('plus',16)+'Agregar serie</button>')+'</header>'+top;
   const qr=TMDB_OK&&L.length<8?'<button class="card qrcta" data-act="qrabrir"'+(L.length?' style="margin-top:18px"':'')+'><b>¿Qué series quedaste esperando?</b><span class="mut">Elegilas tocando las carátulas, en un minuto.</span></button>':'';if(!L.length)h+=qr;
@@ -1185,9 +1212,9 @@ function vSeries(){$('#hero').innerHTML='';if(S.qr)return vQR();const cs=catS(),
     else if(S.sres)h+=S.sres.length?S.sres.map((s,j)=>'<button class="res" data-sr="'+j+'">'+(s.image&&s.image.medium?'<img src="'+esc(s.image.medium)+'" alt="" loading="lazy">':'<img alt="">')+'<span><b>'+esc(s.name)+'</b>'+(s._es?' <small class="mut">('+esc(s._es)+')</small>':'')+'<br><small class="mut">'+esc([s.premiered&&s.premiered.slice(0,4),(s.webChannel&&s.webChannel.name)||(s.network&&s.network.name)].filter(Boolean).join(' · '))+'</small></span></button>').join('')+'<p style="margin:10px 0 0"><button class="btn ghost sm" data-act="sermanual">No está: cargarla a mano</button></p>':'<p class="mut">No encontré resultados.</p><button class="btn ghost sm" data-act="sermanual">Cargarla a mano</button>'}
   h+='</div>'}
   const grp=(c,t,A,fn,extra)=>A.length?'<div class="vsec"><i style="background:'+c+'"></i><h2>'+t+'</h2><span>'+A.length+'</span>'+(extra||'')+'</div><div class="card" style="padding:2px 14px">'+A.map(fn).join('')+'</div>':'';
-  h+=grp('var(--ok)','Ya salieron',G.salio,x=>vRow(x,'Salió el '+fDM(x.prox.f),'<button class="btn sm" data-act="sertow" data-i="'+L.indexOf(x)+'">Pasar a “Para ver”</button>'));
-  h+=grp('var(--amb)','Con fecha',G.fecha,x=>{const d=dias(x.prox.f);return vRow(x,(+x.ult?'T'+esc(x.prox.temp||+x.ult+1)+' · sale':'Se estrena')+' el '+fDM(x.prox.f),serPlan(x),'<div class="cd sm"><b>'+d+'</b><small>'+(d===1?'día':'días')+'</small></div>')});
-  h+=grp('#5b9cff','Confirmada, sin fecha',G.conf,x=>vRow(x,(+x.ult?'Temporada '+esc((x.prox&&x.prox.temp)||+x.ult+1)+' confirmada':'Estreno confirmado'),'Te aviso apenas tenga fecha'));
+  h+=grp('var(--ok)','Ya salieron',G.salio,x=>vRow(x,(x.prox.peli?proxLbl(x)+' · ':'')+'Salió el '+fDM(x.prox.f),x.prox.peli?'<div class="acts" style="margin-top:4px"><button class="btn sm" data-act="anivi" data-i="'+L.indexOf(x)+'">Ya la vi</button><button class="btn ghost sm" data-act="sertow" data-i="'+L.indexOf(x)+'">A “Para ver”</button></div>':'<button class="btn sm" data-act="sertow" data-i="'+L.indexOf(x)+'">Pasar a “Para ver”</button>'));
+  h+=grp('var(--amb)','Con fecha',G.fecha,x=>{const d=dias(x.prox.f);return vRow(x,x.prox.peli?proxLbl(x)+' · se estrena el '+fDM(x.prox.f):(+x.ult?'T'+esc(x.prox.temp||+x.ult+1)+' · sale':'Se estrena')+' el '+fDM(x.prox.f),serPlan(x),'<div class="cd sm"><b>'+d+'</b><small>'+(d===1?'día':'días')+'</small></div>')});
+  h+=grp('#5b9cff','Confirmada, sin fecha',G.conf,x=>vRow(x,x.prox.peli?proxLbl(x,1):(+x.ult?'Temporada '+esc((x.prox&&x.prox.temp)||+x.ult+1)+' confirmada':'Estreno confirmado'),(x.prox.mes?'Prevista para '+esc(lab(x.prox.mes))+'. ':'')+'Te aviso apenas tenga fecha'));
   const sinV=S.vsin?G.sin:G.sin.slice(0,3);
   h+=grp('#71717a','Sin novedades',sinV,x=>vRow(x,+x.ult?'Esperando noticias de la T'+(+x.ult+1)+(x.chk?' · revisado '+(x.chk===today()?'hoy':'el '+fDM(x.chk)):''):'Todavía sin fecha de estreno','',null,true),G.sin.length>3?'<button class="btn ghost sm" data-act="vsin">'+(S.vsin?'Ver menos':'Ver todas')+'</button>':'');
   if(G.term.length)h+='<div class="vsec"><i style="background:#ff6b6b"></i><h2>Terminadas o canceladas</h2><span>'+G.term.length+'</span><button class="btn ghost sm" data-act="vterm">'+(S.vterm?'Ocultar':'Ver')+'</button></div>'+(S.vterm?'<div class="card" style="padding:2px 14px">'+G.term.map(x=>vRow(x,cancW(x)?'Cancelada: no va a haber temporada '+(+x.ult+1):'Terminó: no hay temporada '+(+x.ult+1),'',null,true)).join('')+'</div>':'');
@@ -1363,6 +1390,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     case 'dgcopiar':diagCopiar();break;
     case 'dgborrar':S.dg={L:[],log:{}};render();break;
     case 'obprueba':S.prueba=1;D=D0();obNuevo();document.body.insertAdjacentHTML('beforeend','<div class="prueba">Probando la bienvenida: nada se guarda <button type="button" onclick="location.replace(\'#ajustes\');location.reload()">Salir</button></div>');location.hash='bienvenida';break;
+    case 'anivi':{const x=D.series[+d.i];if(x&&x.prox&&x.prox.ani){x.aniVis=(x.aniVis||[]).concat(x.prox.ani);x.prox=null;delete x.chk;save();render();toast('Listo. Busco qué sigue después');serCheck(x).then(()=>{save();render()}).catch(()=>{})}break}
     case 'vsin':S.vsin=!S.vsin;render();break;
     case 'vterm':S.vterm=!S.vterm;render();break;
     case 'qrabrir':S.qr=true;location.hash='vuelven';render();scrollTo(0,0);break;
@@ -1384,7 +1412,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     case 'seradd':{const s=S.ssel;if(!s.name.trim()){toast('Poné el nombre');break}const x={id:uid(),t:s.name,svc:s.svc||'',ult:Math.max(1,pn(S.sult)||1),tvm:s.id||null,img:s.img||'',prox:null};C.series.push(x);S.ssel=null;S.sres=null;S.sq='';S.sadd=false;save();render();
       if(x.tvm){try{await serCheck(x);save();render()}catch(err){}}toast('Agregada');break}
     case 'serref':toast('Revisando…');serRefresh(true);break;
-    case 'sertow':{const x=C.series[+d.i],P=x.prox||{},tp=P.temp||+x.ult+1;C.watch.push({id:uid(),t:tp>1?x.t+' (T'+tp+')':x.t,svc:x.svc,tipo:'Serie',tvm:x.tvm||null,img:x.img||''});x.ult=tp;x.prox=null;delete x.chk;save();render();toast('En “Para ver”. Queda en espera de la T'+(tp+1));if(x.tvm)serCheck(x).then(()=>{save();render()}).catch(()=>{});break}
+    case 'sertow':{const x=C.series[+d.i],P=x.prox||{},tp=P.temp||+x.ult+1;if(P.peli){C.watch.push({id:uid(),t:P.t||x.t,tipo:'Película',svc:x.svc||'',img:x.img||''});x.aniVis=(x.aniVis||[]).concat(P.ani);x.prox=null;delete x.chk;save();render();toast('En “Para ver”. Sigo atento a lo que viene después');setTimeout(()=>serCheck(x).then(()=>{save();render()}).catch(()=>{}),500);break}C.watch.push({id:uid(),t:tp>1?x.t+' (T'+tp+')':x.t,svc:x.svc,tipo:'Serie',tvm:x.tvm||null,img:x.img||''});x.ult=tp;x.prox=null;delete x.chk;save();render();toast('En “Para ver”. Queda en espera de la T'+(tp+1));if(x.tvm)serCheck(x).then(()=>{save();render()}).catch(()=>{});break}
     case 'exp':{const txt=JSON.stringify({app:'seriefilos',version:1,exportado:new Date().toISOString(),datos:D},null,1),nom='mira-mas-copia-'+today()+'.json';
       if(NAT){/* En Android: se guarda en la app y se abre "Compartir" para mandarla a Drive, mail, WhatsApp o Archivos */
         try{const w=await NAT.FS.writeFile({path:nom,data:txt,directory:'CACHE',encoding:'utf8'});
