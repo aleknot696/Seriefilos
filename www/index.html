@@ -1220,7 +1220,7 @@ function vSeries(){$('#hero').innerHTML='';if(S.qr)return vQR();const cs=catS(),
   if(G.term.length)h+='<div class="vsec"><i style="background:#ff6b6b"></i><h2>Terminadas o canceladas</h2><span>'+G.term.length+'</span><button class="btn ghost sm" data-act="vterm">'+(S.vterm?'Ocultar':'Ver')+'</button></div>'+(S.vterm?'<div class="card" style="padding:2px 14px">'+G.term.map(x=>vRow(x,cancW(x)?'Cancelada: no va a haber temporada '+(+x.ult+1):'Terminó: no hay temporada '+(+x.ult+1),'',null,true)).join('')+'</div>':'');
   if(L.length)h+=qr;
   if(L.some(x=>x.tvm))h+='<div class="acts"><button class="btn ghost sm" data-act="serref">Actualizar fechas</button></div>';
-  return h+'<p class="foot">Datos de series: <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVmaze</a> (CC BY-SA)</p>'}
+  return h+'<p class="foot">Datos de series: <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVmaze</a> (CC BY-SA) · anime: <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a></p>'}
 function vPromos(){$('#hero').innerHTML='';const cs=catS(),L=[];Object.keys(cs).forEach(id=>pubPromos(id).forEach(p=>L.push({id,p})));
   const tengo=id=>D.subs.some(x=>x.svc===id);L.sort((a,b)=>(tengo(b.id)-tengo(a.id))||(pend(b.id).length-pend(a.id).length));
   return '<div class="card"><header><h2>Promos públicas</h2><b>'+L.length+'</b></header><p class="hint">Promos vigentes en Argentina'+(CAT&&CAT.promosActualizado?', revisadas el '+esc(CAT.promosActualizado):'')+'. Suelen ser para nuevos o ex suscriptores: si rotás una plataforma, al volver podés entrar con promo.</p>'+
