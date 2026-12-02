@@ -122,6 +122,22 @@ body.enob nav.tabs{display:none}body.enob main{padding-bottom:24px}
 .numcar{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 0 6px;margin:16px -16px;padding-left:16px;scroll-padding-left:16px;scrollbar-width:none;-webkit-mask:linear-gradient(90deg,#000 80%,transparent);mask:linear-gradient(90deg,#000 80%,transparent)}.numcar::-webkit-scrollbar{display:none}.numcar button{flex:0 0 96px;min-height:64px;font:700 24px/1 inherit;border-radius:14px;background:var(--card);border:1px solid var(--line);color:var(--ink);scroll-snap-align:start}.numcar button[aria-pressed=true]{background:var(--amb);color:#0b0b0c;border-color:var(--amb)}.numcar:after{content:'';flex:0 0 40px}.beta{font-size:14px;color:var(--mut);margin:10px 0}.beta .tag{margin-right:4px}.hoyr{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.stp{display:flex;align-items:center;gap:6px}.stp button{width:44px;height:44px;border-radius:12px;background:var(--card);border:1px solid var(--line);color:var(--ink);font-size:22px}.stp button:disabled{opacity:.35}.stp span{min-width:28px;text-align:center;font:700 20px/1 inherit}.obq{font-size:24px;margin:6px 0 8px}.obq2{font-size:18px;margin:16px 0 8px}.obseg{margin:16px 0}.obseg button{min-height:56px;font-size:20px}
 .obnext{width:100%;min-height:48px;margin-top:14px}.obya{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}.obya span{display:inline-flex;align-items:center;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:13px;color:var(--ok)}
 .foot{font-size:13px;color:var(--mut);text-align:center;margin:20px 0 6px}
+.sk{background:linear-gradient(100deg,var(--soft) 30%,#2c2c31 50%,var(--soft) 70%);background-size:300% 100%;border-color:transparent}.skl{height:10px;border-radius:5px;margin-top:8px;width:70%;background:var(--soft)}
+.okfx{position:fixed;left:50%;top:42%;width:92px;height:92px;margin:-46px 0 0 -46px;border-radius:50%;background:#000c;z-index:60;pointer-events:none;display:flex;align-items:center;justify-content:center;opacity:0;animation:fxOk .9s ease both}.okfx svg{width:58px;height:58px;fill:none;stroke:var(--amb);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}.okfx path{stroke-dasharray:40;stroke-dashoffset:40;animation:fxTilde .35s .12s ease-out forwards}
+@keyframes fxOk{0%{opacity:0;transform:scale(.7)}15%{opacity:1;transform:scale(1)}75%{opacity:1}100%{opacity:0;transform:scale(.95)}}@keyframes fxTilde{to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:no-preference){
+#view.vin{animation:fxIn .24s ease-out}@keyframes fxIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.vin .grid3>div,.vin .hrow>div{animation:fxPop .38s ease-out both}.vin .grid3>div:nth-child(2),.vin .hrow>div:nth-child(2){animation-delay:35ms}.vin .grid3>div:nth-child(3),.vin .hrow>div:nth-child(3){animation-delay:70ms}.vin .grid3>div:nth-child(4),.vin .hrow>div:nth-child(4){animation-delay:105ms}.vin .grid3>div:nth-child(5),.vin .hrow>div:nth-child(5){animation-delay:140ms}.vin .grid3>div:nth-child(6),.vin .hrow>div:nth-child(6){animation-delay:175ms}.vin .grid3>div:nth-child(7),.vin .hrow>div:nth-child(7){animation-delay:210ms}.vin .grid3>div:nth-child(8),.vin .hrow>div:nth-child(8){animation-delay:245ms}.vin .grid3>div:nth-child(9),.vin .hrow>div:nth-child(9){animation-delay:280ms}.vin .grid3>div:nth-child(10),.vin .hrow>div:nth-child(10){animation-delay:315ms}.vin .grid3>div:nth-child(11),.vin .hrow>div:nth-child(11){animation-delay:350ms}.vin .grid3>div:nth-child(12),.vin .hrow>div:nth-child(12){animation-delay:385ms}
+@keyframes fxPop{from{opacity:0;transform:translateY(12px) scale(.96)}to{opacity:1;transform:none}}
+.vin .bar i{transform-origin:left;animation:fxBar .8s .15s cubic-bezier(.2,.8,.2,1) both}@keyframes fxBar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.btn,.chip,button.add,.ib,.gmf{transition:transform .12s ease}.btn:active,.chip:active,button.add:active,.ib:active,.gmf:active{transform:scale(.94)}
+.cd.pulso{animation:fxLate 1.8s ease-in-out infinite}@keyframes fxLate{50%{transform:scale(1.08)}}
+.brillo{position:relative;overflow:hidden}.vin .brillo::after{content:'';position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,210,63,.28) 50%,transparent 70%);transform:translateX(-100%);animation:fxSheen 1.6s ease-in-out .35s 2;pointer-events:none}@keyframes fxSheen{to{transform:translateX(100%)}}
+.llega{animation:fxLlega .7s cubic-bezier(.2,.8,.2,1) both;border-radius:12px;box-shadow:0 0 0 2px var(--amb)}@keyframes fxLlega{from{opacity:0;transform:translateX(48px)}to{opacity:1;transform:none}}
+.sk{animation:fxSk 1.3s linear infinite}@keyframes fxSk{to{background-position:-150% 0}}
+.obhero .logo{animation:fxLogo .9s cubic-bezier(.3,1.5,.5,1) both}@keyframes fxLogo{0%{opacity:0;transform:scale(.4) rotate(-12deg)}60%{opacity:1;transform:scale(1.08) rotate(3deg)}100%{transform:none}}
+.obhero .logo circle,.obhero .logo circle+path{transform-origin:78px 22px;animation:fxMas .5s .7s cubic-bezier(.3,1.6,.5,1) both}@keyframes fxMas{from{transform:scale(0)}to{transform:scale(1)}}
+}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
 </style>
 </head>
@@ -505,13 +521,13 @@ function vSigue(){if(!D.sigue)return '';const O=sigueOps();if(!O.length){D.sigue
     '<div class="acts"><a class="btn ghost sm" href="#paraver">Ver toda mi lista</a><button class="btn ghost sm" data-act="sigueno">Después elijo</button></div></div>'}
 function aVuelven(x,E,manual){if(!x||(x.tipo&&x.tipo!=='Serie')||!x.tvm)return false;const A=aired(E||[]);if(!A.length)return false;const v=new Set(x.vistos||[]);if(A.some(e=>!v.has(e.id)))return false;
   const ult=Math.max(...A.map(e=>+e.s||1));if(enEmision(E))return false;const _u=ult,t=x.t.replace(/\s*\(T\d+\)$/,''),z=D.series.find(y=>y.tvm===x.tvm);
-  if(z){if(+z.ult<ult){z.ult=ult;z.prox=null;delete z.chk}}else D.series.push({id:uid(),t,svc:x.svc||'',ult,tvm:x.tvm,img:x.img||'',tmdb:x.tmdb,prox:null,deLista:1});
+  if(z){z._nuevo=Date.now();if(+z.ult<ult){z.ult=ult;z.prox=null;delete z.chk}}else D.series.push({id:uid(),t,svc:x.svc||'',ult,tvm:x.tvm,img:x.img||'',tmdb:x.tmdb,prox:null,deLista:1,_nuevo:Date.now()});
   terminada(x,S.marcaNotif);D.watch=D.watch.filter(w=>w!==x);if(S.det===x.id)S.det=null;
   toast((manual?'':'Viste todo lo que salió de '+t+'. ')+'Te aviso apenas haya novedades de la temporada '+(ult+1));setTimeout(()=>serRefresh(false),1500);return true}
 /* Una serie de Mi lista que todavía no se estrenó pasa sola a Vuelven; cuando sale, se pasa de nuevo a Para ver */
 function aEspera(x,E){if(!x||x.visto||(x.tipo&&x.tipo!=='Serie')||(x.vistos||[]).length||aired(E||[]).length)return false;
   if(D.series.some(z=>z.tvm&&z.tvm===x.tvm)){D.watch=D.watch.filter(w=>w!==x);return true}
-  D.series.push({id:uid(),t:x.t,svc:x.svc||'',ult:0,tvm:x.tvm,img:x.img||'',prox:null,deLista:1});D.watch=D.watch.filter(w=>w!==x);
+  D.series.push({id:uid(),t:x.t,svc:x.svc||'',ult:0,tvm:x.tvm,img:x.img||'',prox:null,deLista:1,_nuevo:Date.now()});D.watch=D.watch.filter(w=>w!==x);
   toast(x.t+' todavía no se estrenó: la pasé a Vuelven');setTimeout(()=>serRefresh(false),1500);return true}
 function progUpd(x,eps){const a=aired(eps),v=new Set(x.vistos||[]),w=a.filter(e=>v.has(e.id)),nx=a.find(e=>!v.has(e.id));
   x.prog={v:w.length,t:a.length,s:(nx||w[w.length-1]||a[0]||{s:1}).s,fut:eps.length-a.length};const pe=enEmision(eps);if(pe)x.prog.nf=pe.f||'';else delete x.prog.nf}
@@ -605,7 +621,7 @@ function vDesc(){if(!DESC||DESC.d!==today()||DESC.n<14){if(!S.dbusy&&!S.derr)set
   const tchips=tall.length>1?'<div class="chips" role="group" aria-label="Plataforma del ranking"><button class="chip" data-tp="all" aria-pressed="'+(S.tsel==='all')+'">'+(solo?'Todas las mías':'Todas')+'</button>'+tall.map(k=>'<button class="chip" data-tp="'+k+'" aria-pressed="'+(S.tsel===k)+'">'+esc(svcName(k))+'</button>').join('')+'</div>':'';
   if(TL)estPedir(TL.it.map(z=>z.id));const enT=new Set(D.watch.map(w=>w.tmdb).filter(Boolean)),r3=(TL?TL.it:[]).map(z=>'<div><a href="#info/m'+z.id+'" aria-label="Ver ficha de '+esc(z.n)+'">'+poster(z.img,z.n,'★ '+String(z.v.toFixed(1)).replace('.',','))+'</a><div class="meta"><small>'+(cancId(z.id)?'<b class="bad">Cancelada</b><br>':'')+esc(z.y||'')+'</small>'+(enT.has(z.id)?'<button class="add" disabled aria-label="'+esc(z.n)+' ya está en tu lista">'+ico('check',16)+'</button>':'<button class="add" data-tadd="'+z.id+'" aria-label="Agregar '+esc(z.n)+' a Para ver">'+ico('plus',16)+'</button>')+'</div></div>').join('')+(TL&&TL.p<TL.tp?'<div><button class="pst more" data-act="topmore"'+(S.tbusy?' disabled':'')+'>'+(S.tbusy?'<span>Cargando…</span>':ico('plus',22)+'<span>Ver más</span>')+'</button></div>':'');
   const prog=S.dbusy?'<p class="mut" style="font-size:13px">Buscando estrenos… ('+(DESC?DESC.n:0)+' de 14 días)</p>':'';
-  const row=(t,sub,html,vac)=>'<section class="dsec"><h2>'+t+'</h2><p class="hint">'+sub+'</p>'+(html?'<div class="hrow">'+html+'</div>':'<p class="mut" style="font-size:14px">'+(S.dbusy?'Buscando…':vac)+'</p>')+'</section>';
+  const row=(t,sub,html,vac)=>'<section class="dsec"><h2>'+t+'</h2><p class="hint">'+sub+'</p>'+(html?'<div class="hrow">'+html+'</div>':S.dbusy?skelFila(5):'<p class="mut" style="font-size:14px">'+vac+'</p>')+'</section>';
   return(mias.size?'<div class="chips" role="group" aria-label="Plataformas"><button class="chip" data-df="mias" aria-pressed="'+(S.df==='mias')+'">En mis plataformas</button><button class="chip" data-df="todas" aria-pressed="'+(S.df==='todas')+'">Todas</button></div>':'')+prog+
    (S.derr&&!S.dbusy?'<div class="alert"><p>No pude traer toda la programación (¿sin conexión?).</p><div class="acts"><button class="btn sm" data-act="dretry">Reintentar</button></div></div>':'')+
    row('Estrenan esta semana','Episodios y temporadas nuevas '+(solo?'en lo que ya pagás':'en las plataformas que hay en Argentina')+'.',r1,'No encontré estrenos para estos días.')+
@@ -659,11 +675,11 @@ const pagoAhora=()=>new Set(D.subs.filter(x=>x.svc&&!x.pausa&&(!x.rot||x.alta)).
 const provBadge=z=>z.svc==null?'':!z.svc.length?'No está':(()=>{const P=pagoAhora(),o=z.svc.slice().sort((a,b)=>P.has(b)-P.has(a));return (P.has(o[0])?'● ':'')+svcName(o[0])+(o.length>1?' +'+(o.length-1):'')})();
 function catItem(z,enT,badge,pago){return '<div><a href="#info/m'+z.id+'" aria-label="Ver ficha de '+esc(z.n)+'">'+(pago?poster(z.img,z.n,badge).replace('<em>','<em class="pg">'):poster(z.img,z.n,badge))+'</a><div class="meta"><small>'+(cancId(z.id)?'<b class="bad">Cancelada</b><br>':'')+esc(z.y||'')+(z.v?' · ★ '+String(z.v.toFixed(1)).replace('.',','):'')+'</small>'+(enT.has(z.id)?'<button class="add" disabled aria-label="'+esc(z.n)+' ya está en tu lista">'+ico('check',16)+'</button>':'<button class="add" data-tadd="'+z.id+'" aria-label="Agregar '+esc(z.n)+' a Para ver">'+ico('plus',16)+'</button>')+'</div></div>'}
 function catHTML(){const enT=new Set(D.watch.map(w=>w.tmdb).filter(Boolean));
-  if(S.cq){const B=CBUS[S.cq];if(!B)return '<p class="mut" style="font-size:14px">'+(S.cbusy?'Buscando…':S.cerr?'No pude buscar (¿sin conexión?).':'')+'</p>';
+  if(S.cq){const B=CBUS[S.cq];if(!B)return S.cbusy?skel(6):'<p class="mut" style="font-size:14px">'+(S.cerr?'No pude buscar (¿sin conexión?).':'')+'</p>';
     if(!B.it.length)return '<p class="mut" style="font-size:14px">No encontré series con ese nombre.</p>';
     estPedir(B.it.map(z=>z.id));
     return '<div class="grid3 cgrid">'+B.it.map(z=>catItem(z,enT,provBadge(z),z.svc&&z.svc.some(k=>pagoAhora().has(k)))).join('')+'</div><p class="mut" style="font-size:12px;margin-top:8px">“No está”: no aparece en ninguna plataforma de suscripción en Argentina.</p>'}
-  const L=CATL[catKey()];if(!L)return '<p class="mut" style="font-size:14px">'+(S.cerr?'No pude traer el catálogo (¿sin conexión?).':'Cargando el catálogo…')+'</p>';
+  const L=CATL[catKey()];if(!L)return S.cerr?'<p class="mut" style="font-size:14px">No pude traer el catálogo (¿sin conexión?).</p>':skel(9);
   if(!L.it.length)return '<p class="mut" style="font-size:14px">No encontré series con esos filtros.</p>';
   estPedir(L.it.map(z=>z.id));
   const todas=S.csvc==='todas';
@@ -1120,11 +1136,11 @@ function vGasto(){const st=subTot(),pag=D.subs.filter(x=>subPaga(x)).length,rotA
   return '<div class="hero gm" data-i0="'+i0+'" data-n="'+L.length+'"><div class="gmr">'+fl(-1)+'<div class="gmv"><div class="gmtrack" style="transform:translateX('+(-i*100)+'%)">'+L.map(slide).join('')+'</div></div>'+fl(1)+'</div>'+
     '<div class="gmd" aria-hidden="true">'+L.map((m,j)=>'<span'+(j===i?' class="on"':'')+'></span>').join('')+'</div></div>'}
 /* carrusel: mueve la tira de meses sin volver a dibujar la pantalla */
-function gmIr(g,anim){const h=$('#hero .gm');if(!h)return;const i0=+h.dataset.i0,n=+h.dataset.n;S.gm=Math.max(-i0,Math.min(n-1-i0,g));const i=i0+S.gm,t=h.querySelector('.gmtrack');
+function gmIr(g,anim){const h=$('#hero .gm');if(!h)return;const i0=+h.dataset.i0,n=+h.dataset.n,b0=numDe(h.querySelector('.gms[aria-hidden=false] .big'));S.gm=Math.max(-i0,Math.min(n-1-i0,g));const i=i0+S.gm,t=h.querySelector('.gmtrack');
   t.style.transition=anim===false?'none':'transform .32s cubic-bezier(.2,.8,.2,1)';t.style.transform='translateX('+(-i*100)+'%)';
   h.querySelectorAll('.gmd span').forEach((d,j)=>d.classList.toggle('on',j===i));
   h.querySelector('[data-act=gmprev]').disabled=i<=0;h.querySelector('[data-act=gmnext]').disabled=i>=n-1;
-  h.querySelectorAll('.gms').forEach((x,j)=>x.setAttribute('aria-hidden',j===i?'false':'true'))}
+  h.querySelectorAll('.gms').forEach((x,j)=>x.setAttribute('aria-hidden',j===i?'false':'true'));if(anim!==false&&b0)contar(h.querySelectorAll('.gms')[i].querySelector('.big'),b0,450)}
 let gmTouch=false;function gmSwipe(){if(gmTouch)return;const h=$('#hero');if(!h)return;gmTouch=true;let x0=null,y0=null,dir=null,w=1;
   h.addEventListener('touchstart',e=>{const v=h.querySelector('.gmv');if(!v)return;x0=e.touches[0].clientX;y0=e.touches[0].clientY;dir=null;w=v.offsetWidth||1},{passive:true});
   h.addEventListener('touchmove',e=>{if(x0==null)return;const dx=e.touches[0].clientX-x0,dy=e.touches[0].clientY-y0;if(!dir&&(Math.abs(dx)>8||Math.abs(dy)>8))dir=Math.abs(dx)>Math.abs(dy)?'x':'y';if(dir!=='x')return;
@@ -1292,17 +1308,17 @@ function vGrupos(L){const G={salio:[],fecha:[],conf:[],sin:[],term:[]},h=today()
   L.forEach(x=>{const P=x.prox;if(P&&P.estado==='terminada')G.term.push(x);else if(P&&P.f)(P.f<=h?G.salio:G.fecha).push(x);else if(P)G.conf.push(x);else G.sin.push(x)});
   G.fecha.sort((a,b)=>a.prox.f<b.prox.f?-1:1);G.salio.sort((a,b)=>a.prox.f<b.prox.f?1:-1);return G}
 function vRow(x,l1,l2,right,small){const i=D.series.indexOf(x),P=x.prox||{};
-  return '<div class="vrow'+(small?' sm':'')+'">'+poster(x.img,x.t)+'<div style="flex:1;min-width:0"><b>'+esc(x.t)+'</b><div class="mut" style="font-size:13px">'+l1+'</div>'+(l2?'<div style="font-size:13px;margin-top:2px">'+l2+'</div>':'')+
+  return '<div class="vrow'+(small?' sm':'')+(P.f&&P.f<=today()&&P.estado!=='terminada'?' brillo':'')+(x._nuevo&&Date.now()-x._nuevo<20000?' llega':'')+'">'+poster(x.img,x.t)+'<div style="flex:1;min-width:0"><b>'+esc(x.t)+'</b><div class="mut" style="font-size:13px">'+l1+'</div>'+(l2?'<div style="font-size:13px;margin-top:2px">'+l2+'</div>':'')+
     '<div class="acts" style="margin-top:6px">'+(+x.ult>=1&&P.estado!=='terminada'?'<a class="btn ghost sm" href="'+esc(resumenUrl(x))+'" target="_blank" rel="noopener">▶ ¿Cómo terminó la T'+esc(x.ult)+'?</a>':'')+'<button class="btn ghost sm" data-delser="'+i+'" style="color:var(--bad)">Quitar</button></div></div>'+(right||'')+'</div>'}
 function vVuelvePronto(){const L=D.series;if(!L.length)return '';const G=vGrupos(L),up=G.fecha[0]||G.salio[0],resto=L.filter(x=>x!==up&&!(x.prox&&x.prox.estado==='terminada'));
   if(!up)return '<a class="card" href="#vuelven" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)"><div style="flex:1"><b>'+pl(resto.length,'serie esperando','series esperando')+' que vuelvan</b><br><small class="mut">Ninguna tiene fecha todavía. Te aviso apenas la tengan.</small></div><span style="color:var(--amb);font-weight:700">Ver ›</span></a>';
   const d=dias(up.prox.f),P=up.prox,plan=serPlan(up);
-  return '<div class="card" style="padding:0;overflow:hidden"><a href="#vuelven" class="hero2" style="height:170px;border:0;border-radius:0;text-decoration:none;color:var(--ink);'+(up.img?'background-image:url(\''+esc(up.img)+'\')':'background-color:'+pcol(up.t))+'"><span class="tag amb">'+(d<=0?'Ya volvió':'Vuelve pronto')+'</span><div class="hb"><div style="flex:1;min-width:0"><h2 style="font-size:24px">'+esc(up.t)+'</h2><p>'+proxLbl(up)+' · '+(d<=0?'salió el '+fDM(P.f):fDM(P.f))+'</p></div>'+(d>0?'<div class="cd"><b>'+d+'</b><small>'+(d===1?'día':'días')+'</small></div>':'')+'</div></a>'+
+  return '<div class="card" style="padding:0;overflow:hidden"><a href="#vuelven" class="hero2" style="height:170px;border:0;border-radius:0;text-decoration:none;color:var(--ink);'+(up.img?'background-image:url(\''+esc(up.img)+'\')':'background-color:'+pcol(up.t))+'"><span class="tag amb">'+(d<=0?'Ya volvió':'Vuelve pronto')+'</span><div class="hb"><div style="flex:1;min-width:0"><h2 style="font-size:24px">'+esc(up.t)+'</h2><p>'+proxLbl(up)+' · '+(d<=0?'salió el '+fDM(P.f):fDM(P.f))+'</p></div>'+(d>0?'<div class="cd'+(d<=3?' pulso':'')+'"><b>'+d+'</b><small>'+(d===1?'día':'días')+'</small></div>':'')+'</div></a>'+
     '<div style="padding:10px 14px 12px">'+(plan?'<div style="font-size:14px">'+plan+'</div>':'')+(resto.length?'<a href="#vuelven" style="display:flex;align-items:center;gap:10px;margin-top:10px;text-decoration:none;color:var(--ink)"><div class="vstack">'+resto.slice(0,3).map(x=>poster(x.img,x.t)).join('')+'</div><div style="flex:1;font-size:13px;color:var(--mut)">Y '+resto.length+' más esperando: '+esc(resto.slice(0,2).map(x=>x.t).join(', '))+(resto.length>2?'…':'')+'</div><span style="font-size:13px;font-weight:700;color:var(--amb);white-space:nowrap">Ver todas ›</span></a>':'')+'</div></div>'}
 function vSeries(){$('#hero').innerHTML='';if(S.qr)return vQR();const cs=catS(),L=D.series;let h='';
-  const G=vGrupos(L),up=G.fecha[0];let top='';
+  const G=vGrupos(L),nu=x=>x._nuevo&&Date.now()-x._nuevo<20000;if(G.sin.some(nu))S.vsin=true;if(G.term.some(nu))S.vterm=true;const up=G.fecha[0];let top='';
   if(L.length)top+='<div class="vchips">'+(G.salio.length?'<span class="vchip"><i style="background:var(--ok)"></i>'+pl(G.salio.length,'ya salió','ya salieron')+'</span>':'')+(G.fecha.length?'<span class="vchip"><i style="background:var(--amb)"></i>'+G.fecha.length+' con fecha</span>':'')+(G.conf.length?'<span class="vchip"><i style="background:#5b9cff"></i>'+pl(G.conf.length,'confirmada','confirmadas')+'</span>':'')+'</div>';
-  if(up){const d=dias(up.prox.f),P=up.prox;top+='<div class="hero2" style="height:150px;margin-bottom:4px;'+(up.img?'background-image:url(\''+esc(up.img)+'\')':'background-color:'+pcol(up.t))+'"><span class="tag amb">Vuelve primero</span><div class="hb"><div style="flex:1;min-width:0"><h2 style="font-size:22px">'+esc(up.t)+'</h2><p>'+proxLbl(up)+' · '+fDM(P.f)+(P.fin&&P.fin>P.f?' · por capítulos':'')+'</p></div><div class="cd"><b>'+d+'</b><small>'+(d===1?'día':'días')+'</small></div></div></div>'}
+  if(up){const d=dias(up.prox.f),P=up.prox;top+='<div class="hero2" style="height:150px;margin-bottom:4px;'+(up.img?'background-image:url(\''+esc(up.img)+'\')':'background-color:'+pcol(up.t))+'"><span class="tag amb">Vuelve primero</span><div class="hb"><div style="flex:1;min-width:0"><h2 style="font-size:22px">'+esc(up.t)+'</h2><p>'+proxLbl(up)+' · '+fDM(P.f)+(P.fin&&P.fin>P.f?' · por capítulos':'')+'</p></div><div class="cd'+(d<=3?' pulso':'')+'"><b>'+d+'</b><small>'+(d===1?'día':'días')+'</small></div></div></div>'}
   const abrir=S.sadd;
   h+='<header class="sh" style="margin-top:6px"><h2>Vuelven</h2></header>'+top;
   const qr=TMDB_OK?'<button class="card qrcta" data-act="qrabrir"'+(L.length?' style="margin-top:18px"':'')+'><b>¿Quedaste esperando varias?</b><span class="mut">Cargalas juntas tocando las carátulas, en un minuto.</span></button>':'';if(!L.length)h+='<p class="hint" style="margin:4px 0 12px">Acá aparecen solas las series que esperan temporada nueva: buscalas en Para ver o en Descubrir y contame hasta dónde viste.</p>'+qr;
@@ -1334,8 +1350,22 @@ function vAjustes(){$('#hero').innerHTML='';
    '<div class="card"><h2>¿Algo no anda o tenés una idea?</h2><p class="hint">Contame qué pasó o qué te gustaría que haga la app. El mail ya lleva la versión que tenés instalada.</p><div class="acts"><a class="btn" href="'+esc(fbMail())+'">Enviar comentarios</a></div></div>'+
    '<div class="card"><h2>Acerca de</h2><p class="hint" style="margin-top:6px"><button type="button" data-act="vertap" style="all:unset;cursor:default">Mirá+ '+VERSION+(BUILD.startsWith('__')?'':' (prueba '+BUILD+')')+'</button>. Precios y promos de referencia para Argentina, revisados una vez por mes; pueden variar. Datos de series de TVmaze (CC BY-SA). “Mejor puntuadas”: datos y carátulas de TMDB; esta app usa la API de TMDB pero no está avalada ni certificada por TMDB. Disponibilidad en plataformas: JustWatch. Búsquedas en JustWatch. Mirá+ no está afiliada a ninguna plataforma.</p><a class="btn ghost" href="https://aleknot696.github.io/Seriefilos/privacidad.html" target="_blank" rel="noopener">Política de privacidad</a></div>'}
 const VIEWS={ob:vOb,inicio:vInicio,plataformas:()=>{const h=vPlataformas();return pSeg('plat')+h},paraver:vParaver,descubrir:()=>{$('#hero').innerHTML='';return S.info?vInfo():vDesc()},ayuda:vAyuda,promos:()=>pSeg('promos')+vPromos(),vuelven:()=>{$('#hero').innerHTML='';return vSeries()},ajustes:vAjustes};
+
+/* ===== efectos ===== */
+let fxK='',fxT=0;
+const fxMov=()=>!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+function vib(ms){try{if(navigator.vibrate)navigator.vibrate(ms||12)}catch(e){}}
+function okFx(){vib(18);const e=document.createElement('div');e.className='okfx';e.setAttribute('aria-hidden','true');e.innerHTML='<svg viewBox="0 0 52 52"><path d="M15 27l7 7 15-15"/></svg>';document.body.append(e);setTimeout(()=>e.remove(),950)}
+const numDe=el=>+((el&&el.textContent||'').replace(/\D/g,''))||0;
+function contar(sel,from,ms){const el0=typeof sel==='string'?$(sel):sel;if(!el0)return;const to=numDe(el0),txt=el0.textContent;if(!fxMov()||to===from)return;const t0=performance.now(),D_=ms||700;
+  const paso=t=>{const el=typeof sel==='string'?$(sel):sel;if(!el||numDe(el)!==to&&el.textContent!==txt&&!el.dataset.fx)return;el.dataset.fx=1;const k=Math.min(1,(t-t0)/D_),e=1-Math.pow(1-k,3),n=Math.round(from+(to-from)*e);el.textContent=txt.replace(/[\d.]+/,n.toLocaleString('es-AR'));if(k<1)requestAnimationFrame(paso);else delete el.dataset.fx};requestAnimationFrame(paso)}
+function fxEntrada(){const fk=[S.route,S.ptab,!!S.det,!!S.info,!!S.qr].join('|');if(fk===fxK)return;fxK=fk;const v=$('#view');v.classList.remove('vin');void v.offsetWidth;v.classList.add('vin');clearTimeout(fxT);fxT=setTimeout(()=>v.classList.remove('vin'),1600);
+  if(S.route==='inicio'){let k=0;const prob=()=>{if(numDe($('#hero .gms[aria-hidden=false] .big'))>0)contar('#hero .gms[aria-hidden=false] .big',0,800);else if(k++<40)setTimeout(prob,60)};setTimeout(prob,40)}}
+const skel=n=>'<div class="grid3 cgrid">'+'<div><div class="pst sk"></div><div class="skl"></div></div>'.repeat(n)+'</div>';
+const skelFila=n=>'<div class="hrow">'+'<div><div class="pst sk"></div><div class="skl"></div></div>'.repeat(n)+'</div>';
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('[data-act],[data-dadd],[data-tadd]');if(!a)return;const k=a.dataset.act;if(a.dataset.dadd!=null||a.dataset.tadd!=null||['wadd','subbaja','dncero','dnviendo','qrok','sertow','addw'].includes(k))vib(12)},true);
 function render(){
-  $('#view').innerHTML=ayuMeter(VIEWS[S.route]());if(S.donde&&S.route!=='ob'){const dn=vDonde();if(dn)$('#view').insertAdjacentHTML('afterbegin',dn)}
+  $('#view').innerHTML=ayuMeter(VIEWS[S.route]());if(S.donde&&S.route!=='ob'){const dn=vDonde();if(dn)$('#view').insertAdjacentHTML('afterbegin',dn)}fxEntrada();
   document.querySelectorAll('nav.tabs a').forEach(x=>{if(x.dataset.r===S.route||(S.route==='promos'&&x.dataset.r==='plataformas'))x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')})}
 const SCR={};function route(e){if(e&&e.oldURL){const o=(e.oldURL.split('#')[1]||'inicio');if(!/^(ver|info)\//.test(o))SCR[o]=window.scrollY}const r=location.hash.slice(1);S.det=null;S.lres=null;S.info=null;document.body.classList.toggle('enob',r==='bienvenida');
   if(r==='bienvenida'){S.route='ob';render();window.scrollTo(0,0);return}
@@ -1473,7 +1503,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     case 'wmanual':S.wman=true;S.nw={t:S.wq.trim(),svc:S.nw.svc||'',tipo:'Película'};S.wres=null;render();break;
     case 'wcancel':S.wman=false;S.wsel=null;S.wres=null;render();break;
     case 'wadd':{const s=S.wsel;if(!s)break;if(C.watch.some(w=>w.tvm===s.id&&!w.visto)){toast('Ya está en tu lista');break}const x={id:uid(),t:s.name,svc:s.svc||'',tipo:'Serie',tvm:s.id,img:s.img,tmdb:s._tmdb||undefined};C.watch.push(x);S.wsel=null;S.wres=null;S.wq='';save();dondeAbrir(x);render();toast('“'+s.name+'” agregada');setTimeout(()=>avisoCancel(x),1800);epLoad(x.tvm).then(e=>{progUpd(x,e);x.progd=today();save();render()}).catch(()=>{});break}
-    case 'epnext':{const x=C.watch.find(z=>z.id===S.det),E=x&&EPC[x.tvm];if(!E)break;const v=new Set(x.vistos||[]),nx=aired(E.e).find(e=>!v.has(e.id));if(!nx)break;v.add(nx.id);logVistos(1);x.vistos=[...v];progUpd(x,E.e);x.progd=today();S.dseas=null;if(aVuelven(x,E.e)){save();location.hash='vuelven';scheduleNotifs();break}save();render();toast('T'+nx.s+'E'+nx.n+' vista');break}
+    case 'epnext':{const x=C.watch.find(z=>z.id===S.det),E=x&&EPC[x.tvm];if(!E)break;const v=new Set(x.vistos||[]),nx=aired(E.e).find(e=>!v.has(e.id));if(!nx)break;v.add(nx.id);logVistos(1);x.vistos=[...v];progUpd(x,E.e);x.progd=today();S.dseas=null;okFx();if(aVuelven(x,E.e)){save();location.hash='vuelven';scheduleNotifs();break}save();render();toast('T'+nx.s+'E'+nx.n+' vista');break}
     case 'epseason':{const x=C.watch.find(z=>z.id===S.det),E=x&&EPC[x.tvm];if(!E)break;hastaTemp(x,E.e,+d.s);break}
     case 'wfin':{const x=C.watch.find(z=>z.id===S.det),E=x&&EPC[x.tvm];if(x&&E&&aVuelven(x,E.e)){save();location.hash='vuelven';scheduleNotifs()}break}
     case 'wdejar':{const x=C.watch.find(z=>z.id===S.det);if(!x)break;dejar(x);location.hash='paraver';break}
@@ -1497,7 +1527,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     case 'dncero':{const x=D.watch.find(z=>z.id===S.donde);S.donde=null;if(x){x.preg=1;save()}render();toast('Queda en Para ver, para cuando la empieces');break}
     case 'dnviendo':{const x=D.watch.find(z=>z.id===S.donde);if(!x)break;S.preg=x.id;S.pgs=null;S.pge=null;render();break}
     case 'dnespera':{const x=D.watch.find(z=>z.id===S.donde);S.donde=null;if(x&&EPC[x.tvm]&&aEspera(x,EPC[x.tvm].e)){save();location.hash='vuelven'}else render();break}
-    case 'dntodo':{const x=D.watch.find(z=>z.id===S.donde),E=x&&EPC[x.tvm]&&EPC[x.tvm].e;S.donde=null;if(!E){render();break}const v=new Set(x.vistos||[]);aired(E).forEach(e=>v.add(e.id));x.vistos=[...v];x.preg=1;progUpd(x,E);x.progd=today();
+    case 'dntodo':{const x=D.watch.find(z=>z.id===S.donde),E=x&&EPC[x.tvm]&&EPC[x.tvm].e;S.donde=null;if(!E){render();break}const v=new Set(x.vistos||[]);aired(E).forEach(e=>v.add(e.id));x.vistos=[...v];x.preg=1;progUpd(x,E);x.progd=today();okFx();
       if(aVuelven(x,E)){save();location.hash='vuelven';scheduleNotifs();break}save();render();scheduleNotifs();toast(x.prog&&x.prog.nf!=null?'Al día con '+x.t+'. Te pregunto cuando salga el próximo capítulo':'Listo: '+x.t+' al día');break}
     case 'widfondo':D.widFondo=d.v;save();render();widNativo();toast('Listo: el widget se actualiza en un momento');break;
     case 'ayureset':D.ayu={};save();toast('Listo: vuelven a aparecer las ayudas');break;
@@ -1523,7 +1553,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     case 'qrok':qrAgregar();break;
     case 'extrano':D.extraNo=1;save();render();break;
     case 'extra':{const x=d.x,ir=(h,id)=>{location.hash=h;setTimeout(()=>{const e=document.getElementById(id);if(e)e.scrollIntoView({behavior:'smooth',block:'start'})},350)};if(x==='tele')ir('ajustes','telaj');else if(x==='dep')ir('ajustes','depaj');else{S.qr=true;location.hash='vuelven';render()}break}
-    case 'hoyok':{const N=S.hoyN||{},ks=Object.keys(N).filter(k=>N[k]>0);S.hoy=null;S.hoyN={};if(location.hash==='#hoy')history.replaceState(null,'','#inicio');for(const k of ks)await marcarSig(k,N[k]);if(!ks.length)render();break}
+    case 'hoyok':{const N=S.hoyN||{},ks=Object.keys(N).filter(k=>N[k]>0);S.hoy=null;S.hoyN={};if(location.hash==='#hoy')history.replaceState(null,'','#inicio');if(ks.length)okFx();for(const k of ks)await marcarSig(k,N[k]);if(!ks.length)render();break}
     case 'hoyno':S.hoy=null;S.hoyN={};if(location.hash==='#hoy')history.replaceState(null,'','#inicio');render();toast('Listo, mañana te pregunto de nuevo');break;
     case 'pcfgok':{const P=PL();P.cfg=true;P.desde=today();save();render();toast('Listo: este es tu plan');scheduleNotifs();break}
     case 'pritmovisto':{const rv=ritmoVisto();if(rv){PL().ritmo=Math.round(rv*100)/100;save();render();toast('Tu ritmo ahora es '+fmtR(rv))}break}
@@ -1549,7 +1579,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
 
 /* ===== arranque ===== */
 /* "¿Por dónde vas?": al poner una serie en Ahora o arriba de la fila, si todavía no marcaste nada */
-function hastaTemp(x,E,sn){const v=new Set(x.vistos||[]),n0=v.size;aired(E).filter(e=>e.s<=sn).forEach(e=>v.add(e.id));x.vistos=[...v];if(v.size-n0>0&&v.size-n0<=3)logVistos(v.size-n0);x.preg=1;progUpd(x,E);x.progd=today();S.preg=null;
+function hastaTemp(x,E,sn){okFx();const v=new Set(x.vistos||[]),n0=v.size;aired(E).filter(e=>e.s<=sn).forEach(e=>v.add(e.id));x.vistos=[...v];if(v.size-n0>0&&v.size-n0<=3)logVistos(v.size-n0);x.preg=1;progUpd(x,E);x.progd=today();S.preg=null;
   if(aVuelven(x,E)){save();location.hash='vuelven';scheduleNotifs();return}save();render();scheduleNotifs();toast('Listo: '+x.t+' vista hasta la temporada '+sn)}
 const pregNeed=x=>x&&x.tvm&&!x.visto&&!x.preg&&!(x.vistos&&x.vistos.length);
 function pregAbrir(x){if(!pregNeed(x))return;S.preg=x.id;S.pgs=null;S.pge=null;if(!EPC[x.tvm])epLoad(x.tvm).then(()=>render()).catch(()=>{S.preg=null;render()})}
