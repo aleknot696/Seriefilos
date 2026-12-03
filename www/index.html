@@ -1305,7 +1305,7 @@ function vLinea(pc,L,FF,auto){let h='';const hoyIds=new Set(L.map(x=>x.id));
   /* lo que sigue */
   const vistos={};let pasos='',gi=0;
   fut.forEach((o,ix)=>{const p=o.p,dup=!!(p.key&&p.key.indexOf('#')>0&&vistos[p.svc]);vistos[p.svc]=1;const okk=p.ok||p.alc;
-    const per=p.actual?'hasta el '+fDM(p.ok?p.finish:p.fin):fDM(p.start)+' → '+fDM(p.fin);
+    const largo=!p.ok&&(p.dos||p.pm>1&&p.alc)&&p.meses>1,finP=largo?addD(p.fin,p.meses-1):p.fin,per=p.actual&&!largo?'hasta el '+fDM(p.ok?p.finish:p.fin):(p.actual?'hasta el ':fDM(p.start)+' → ')+fDM(finP);
     const est=okk?'<span class="tok">✓ '+(p.ok?'alcanza':'con la promo')+'</span>':p.dos?'<span class="tok">'+pl(p.meses,'mes','meses')+'</span>':'<span class="tno">No alcanza</span>';
     pasos+='<div class="tgap" data-g="'+ix+'"><span>Nuevo paso acá</span></div>';
     pasos+='<div class="tnodo tpaso'+(dup?' dup':'')+(ix===fut.length-1?' tult':'')+'" data-svc="'+esc(p.svc)+'" data-ids="'+esc(o.it.filter(w=>!w.estr).map(w=>w.id).join(','))+'"><span class="tdot"></span><div class="tcont"><div class="tcaja"><div class="thd"><b class="tti">'+esc(svcName(p.svc))+'</b><small class="mut">'+per+'</small><span style="flex:1"></span>'+est+'</div>'+
