@@ -1378,14 +1378,15 @@ function vPromoPlan(pc){const b=promoPlan(pc);if(!b)return '';const N=esc(svcNam
     '<div class="acts"><button class="btn" data-act="promoplan" data-k="'+esc(b.k)+'">'+(b.mover?'Reacomodar mi plan':'Usar la promo')+'</button><button class="btn ghost" data-act="promono" data-k="'+esc(b.k)+'">No, gracias</button></div></div>'}
 /* un solo cuadro para lo que moviste a mano: qué hiciste, cuánto cuesta contra el recomendado y Deshacer */
 function vTuPlan(pc){const U=D.planUndo,rc=pc.pins?pc.rec:null,PC=D.planCambio&&entreD(D.planCambio.f,today())<=7?D.planCambio:null;
-  if(PC&&!U&&!rc)return '<div class="card ttuplan"><div style="display:flex;gap:10px"><div style="flex:1;font-size:14px"><b>Actualicé tu plan</b><br><span class="mut">'+esc(PC.t)+'. Salió un estreno o cambió una fecha: lo reacomodé para que gastes lo menos posible.</span></div><button class="x" aria-label="Cerrar" data-act="plancambiook">×</button></div></div>';
-  if(!U&&!rc)return '';let cmp='',btn='';
-  if(rc){const a=Math.round(pc.rotando),b=Math.round(rc.rotando);
-    cmp=b<a?'Con lo que fijaste pagás <b>'+fmt(a)+'</b>. El recomendado: '+fmt(b)+' (<b class="ok">'+fmt(a-b)+' menos</b>).':b>a?'Lo que fijaste te ahorra <b class="ok">'+fmt(b-a)+'</b> más que el recomendado.':'Lo que fijaste cuesta lo mismo que el recomendado.';
-    btn=b<a?'<button class="btn sm" data-act="ordrec">Usar el recomendado</button>':''}
-  return '<div class="card ttuplan"><div style="display:flex;align-items:flex-start;gap:10px"><div style="flex:1;font-size:14px">'+(U?'<b>'+esc(U.nota||'Plan reacomodado')+'</b>'+(cmp?'<br>':''):'')+(cmp?'<span'+(U?' class="mut"':'')+'>'+cmp+'</span>':'')+'</div>'+(U?'<button class="x" aria-label="Cerrar" data-act="planundook">×</button>':'')+'</div>'+
-    ((U||btn)?'<div class="acts" style="margin-top:8px">'+(U?'<button class="btn ghost sm" data-act="planundo">Deshacer</button>':'')+btn+'</div>':'')+
-    (rc&&!btn?'<button class="tlink" data-act="ordrec">Dejar que la app ordene todo</button>':'')+'</div>'}
+  const vPC=()=>PC?'<div class="card ttuplan"><div style="display:flex;gap:10px"><div style="flex:1;font-size:14px"><b>Actualicé tu plan</b><br><span class="mut">'+esc(PC.t)+'. Salió un estreno o cambió una fecha: lo reacomodé para que gastes lo menos posible.</span></div><button class="x" aria-label="Cerrar" data-act="plancambiook">×</button></div></div>':'';
+  if(!U&&!rc)return vPC();let cmp='',btn='';
+  let a=0,b=0;if(rc){a=Math.round(pc.rotando);b=Math.round(rc.rotando)}const caro=rc&&b<a;
+  cmp=!rc?'':caro?'Con lo que fijaste pagás <b>'+fmt(a)+'</b>. El recomendado: '+fmt(b)+' (<b class="ok">'+fmt(a-b)+' menos</b>).':b>a?'Te ahorra <b class="ok">'+fmt(b-a)+'</b> más que el recomendado.':'Cuesta lo mismo que el recomendado.';
+  /* recién hecho un movimiento: Listo o Deshacer */
+  if(U)return '<div class="card ttuplan"><div style="font-size:14px"><b>'+esc(U.nota||'Plan reacomodado')+'</b>'+(cmp?'<br><span class="mut">'+cmp+'</span>':'')+'</div><div class="acts" style="margin-top:8px"><button class="btn sm" data-act="planundook">Listo</button><button class="btn ghost sm" data-act="planundo">Deshacer</button>'+(caro?'<button class="btn ghost sm" data-act="ordrec">Usar el recomendado</button>':'')+'</div></div>';
+  /* después: solo si te cuesta más (y no dijiste "Dejarlo así" para esta misma diferencia) */
+  if(caro&&D.planOkDif!==a-b)return '<div class="card ttuplan"><div style="font-size:14px">'+cmp+'</div><div class="acts" style="margin-top:8px"><button class="btn sm" data-act="ordrec">Usar el recomendado</button><button class="btn ghost sm" data-act="plandifok" data-v="'+(a-b)+'">Dejarlo así</button></div></div>';
+  return vPC()}
 /* qué series de este paso se pueden pasar a un estreno de la misma plataforma sin pagar más (con lo que cuesta) */
 function opcEst(pc,p){if(!pc.ov||p.estr)return [];const E2=pc.pasos.filter(q=>q.estr&&!q.juntas&&q.svc===p.svc&&q.start>p.start).slice(0,2);if(!E2.length)return [];const c0=planNota(pc).costo,R=[];
   p.it.filter(w=>!w.estr&&!w.pin&&!w.ahora).forEach(w=>E2.forEach(q=>{try{const d=planNota(planCalc0(mezclaOv(pc.ov,{jest:{[w.id]:q.estr.id}}))).costo-c0;if(d<=0)R.push({w,e:q.estr,d})}catch(e){}}));
@@ -1420,7 +1421,7 @@ function vLinea(pc,L,FF,auto){let h='';const hoyIds=new Set(L.map(x=>x.id));
       (p.junto&&p.junto.length&&p.aMano?'<div class="topt"><span>Juntaste <b>'+esc(p.junto.join(', '))+'</b> con el estreno: una sola activación de '+esc(svcName(p.svc))+'.</span><button class="btn ghost sm" data-act="unjunta" data-est="'+esc(p.estr.id)+'">Separarlas</button></div>':p.junto&&p.junto.length?'<div class="topt"><span>Junté <b>'+esc(p.junto.join(', '))+'</b> con el estreno: una sola activación de '+esc(svcName(p.svc))+' y aprovechás mejor lo que pagás.</span><button class="btn ghost sm" data-act="noopt" data-svc="'+esc(p.svc)+'">Separarlas</button></div>':'')+'</div></div>';gi=ix+1});
   pasos+='<div class="tgap" data-g="'+gi+'"><span>Nuevo paso acá</span></div>';
   h+='<div class="card tlinea"><h2 style="margin:0 0 12px">Tu línea de tiempo</h2>'+hoy+pasos+'</div>';
-  if(fut.some(o=>o.it.some(w=>!w.estr)))h+='<p class="hint" style="margin:-6px 4px 12px">Arrastrá <b>⋮⋮</b> para cambiar el orden o para traer una serie a <b style="color:var(--amb)">Hoy</b>.</p>';
+  if(fut.some(o=>o.it.some(w=>!w.estr)))h+='<p class="hint" style="margin:-6px 4px 12px">Arrastrá <b>⋮⋮</b> para cambiar el orden o para traer una serie a <b style="color:var(--amb)">Hoy</b>.'+(ordPropio()?' <button class="tlink" style="margin:0" data-act="ordrec">Dejar que la app ordene todo</button>':'')+'</p>';
   if(pc.fijas.length)h+='<p class="mut" style="font-size:13px;margin:0 4px 10px">'+pc.fijas.map(g=>esc(svcName(g.svc))).join(', ')+' ya la pagás: '+pl(pc.fijas.reduce((a,g)=>a+g.it.length,0),'serie')+' para ver cuando quieras.</p>';
   if(pc.esperan.length)h+='<p class="mut" style="font-size:13px;margin:0 4px 10px">'+pc.esperan.map(g=>{const w=depProx(g.svc,120);return esc(svcName(g.svc))+' ('+pl(g.it.length,'título')+'): cuando la actives para '+esc(nombres(w.ns))+', desde el '+fDM(addD(w.desde,0,-2))}).join('. ')+'.</p>';
   return h}
@@ -1857,6 +1858,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
       const x=D.subs.find(z=>z.svc===b.p.svc);if(x){D.planUndo.promoAntes=x.promo||null;const pr=b.q.pct?{pct:+b.q.pct}:{m:+b.q.m};x.promo=Object.assign(pr,{meses:Math.max(1,+b.q.meses||1),desde:(b.mover?today():b.p.start).slice(0,7),nota:'Promo pública: '+b.q.t})}
       save();render();okFx();break}
     case 'planundo':{const U=D.planUndo;if(U){undoAplicar(U.ords);const x=D.subs.find(z=>z.svc===U.svc);if(x){if(U.promoAntes)x.promo=U.promoAntes;else delete x.promo}}D.planUndo=null;save();render();break}
+    case 'plandifok':D.planOkDif=+d.v;save();render();break;
     case 'plancambiook':D.planCambio=null;save();render();break;
     case 'planundook':D.planUndo=null;save();render();break;
     case 'swipe':D.swipeNo=d.v==='0';save();render();break;
