@@ -446,7 +446,7 @@ function vExtras(){if(!D.ob||D.extraNo)return '';const it=[];
 function vInicio(){subVencidas();const st=subTot(),pag=D.subs.filter(x=>subPaga(x)).length,rotAh=D.subs.filter(x=>!subPaga(x)).reduce((a,x)=>a+subFin(x),0),proAh=D.subs.filter(x=>subPaga(x)&&promoAct(x,nowK())).reduce((a,x)=>a+subFin(x)-subFinK(x),0);
   gastoGuardar();$('#hero').innerHTML=vGasto();gmSwipe();
   const al=alerts(),sg=sugerencia(),nx=D.series.filter(x=>x.prox&&x.prox.f&&dias(x.prox.f)>=0).sort((a,b)=>a.prox.f<b.prox.f?-1:1).slice(0,4);
-  let h=vSigue()+vRevisar()+vQuietas()+(S.hoy?vHoy():'')+vExtras();
+  let h=vSigue()+vRevisar()+vQuietas()+(S.hoy?vHoy():'')+vExtras()+(!D.notifTip&&(D.teleReg||D.teleSam)?vNotifTip(false):'');
   if(D.intro&&!D.subs.length)h+='<div class="card"><h2>Mirá más, pagá menos</h2><p class="hint" style="margin-top:8px">Cargá tus plataformas, armá tu lista de lo que querés ver y sumá las series que esperan temporada nueva. Mirá+ te dice qué plataforma activar cada mes, cuándo darte de baja sin quedarte a medias y si una promo te conviene.</p><div class="acts"><a class="btn" href="#plataformas">Cargar mis plataformas</a><button class="btn ghost" data-act="introx">Cerrar</button></div></div>';
   if(LN&&!D.notifOk)h+='<div class="card"><p style="margin:0 0 8px"><b>Activá las notificaciones</b> para que te avise de estrenos, de cuándo se corta una plataforma y del fin de tus promos.</p><button class="btn" data-act="notifs">Activar avisos</button></div>';
   h+=al+vVuelvePronto();
@@ -984,6 +984,10 @@ async function regParar(){try{await TL().regParar()}catch(e){}D.teleReg=null;D.t
 async function samReg(ip,auto){const M=(D.teles||{})[ip];if(!M||!M.ids||!M.ids.length)return;const on=S.reg&&S.reg.samIp===ip&&!auto;
   try{if(on){await TL().regSamsung({ip:''});D.teleSam=null;toast('Listo, no uso la Samsung')}else{await TL().regSamsung({ip,ids:JSON.stringify(M.ids)});D.teleSam=ip;if(!auto)toast('Listo: uso también la Samsung')}save()}catch(e){toast('No pude: '+(e.message||e))}
   setTimeout(regLeer,800)}
+/* la notificación fija del seguimiento: cómo ocultarla sin apagarlo */
+function vNotifTip(chico){if(!TL()||!TL().notifAjustes)return '';const t='<b>¿Te molesta la notificación fija?</b> Android obliga a mostrarla mientras el seguimiento está activo, pero la podés ocultar: en la pantalla que se abre, apagá <b>“Seguimiento automático”</b>. El marcado sigue funcionando igual y el resto de los avisos de Mirá+ no cambia.';
+  return chico?'<div class="tiptele" style="margin-top:10px;font-size:13px"><p style="margin:0">'+t+'</p><div class="acts" style="margin-top:6px"><button class="btn ghost sm" data-act="notifaj">Ocultar la notificación</button></div></div>'
+    :'<div class="card"><p style="margin:0;font-size:14px">'+t+'</p><div class="acts"><button class="btn sm" data-act="notifaj">Ocultarla</button><button class="btn ghost sm" data-act="notiftipok">Entendido</button></div></div>'}
 function vRegistro(){const R=S.reg;if(!TL()||!TL().regLeer)return '';const lg=Object.entries(D.teles||{}).filter(([ip,m])=>m.marca==='LG'&&m.reg);if(!lg.length&&!(R&&R.samIp))return '';
   if(!R){setTimeout(regLeer,0);return ''}
   const ip=D.teleReg||(lg[0]||[])[0],hoy=new Date();hoy.setHours(0,0,0,0);const desde=hoy.getTime()-864e5*2;
@@ -993,7 +997,7 @@ function vRegistro(){const R=S.reg;if(!TL()||!TL().regLeer)return '';const lg=Ob
     '<p style="margin:6px 0 0;font-size:13px">'+(habHoras()?'Tu horario de series: <b>'+esc(habTxt())+'</b>. Estoy atento en ese horario y en los de los deportes que seguís; el resto del día descanso.':'Todavía estoy aprendiendo tu horario de series (necesito unos 4 días con algo visto). Mientras tanto estoy atento todo el día.')+'</p>'+
     (habHoras()?'<label style="flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:14px;margin-top:6px"><input type="checkbox" data-habav'+(D.habAviso===false?'':' checked')+' style="width:20px;height:20px;min-height:0;margin:0"> Avisarme un rato antes de mi horario de series</label>':'')+
     (R.error?'<p class="bad" style="margin:6px 0 0;font-size:14px">Se perdió la conexión con la tele. Tocá Probar para volver a conectarla y después Activar.</p>':'')+
-    '<div class="acts">'+(R.activo?'<button class="btn ghost sm" data-act="regparar">Pausar</button>':ip?'<button class="btn sm" data-regini="'+esc(ip)+'">Activar</button>':'')+'<button class="btn ghost sm" data-act="regleer">Actualizar</button></div>';
+    '<div class="acts">'+(R.activo?'<button class="btn ghost sm" data-act="regparar">Pausar</button>':ip?'<button class="btn sm" data-regini="'+esc(ip)+'">Activar</button>':'')+'<button class="btn ghost sm" data-act="regleer">Actualizar</button></div>'+((R.activo||R.samIp)?vNotifTip(true):'');
   if(R.sApp)h+='<p style="margin:8px 0 0;font-size:14px">Samsung ahora: <b>'+esc(R.sApp)+'</b> en pantalla desde las '+hhmm(R.sDesde)+' ('+Math.round((Date.now()-R.sDesde)/6e4)+' min)</p>';
   if(R.app){const rp=R.rep+(R.repDesde?Date.now()-R.repDesde:0);h+='<p style="margin:8px 0 0;font-size:14px">Ahora: <b>'+esc(tvNom(R.app))+'</b> desde las '+hhmm(R.desde)+' ('+Math.round((Date.now()-R.desde)/6e4)+' min abierta'+(R.mdOk?', '+Math.round(rp/6e4)+' reproduciendo'+(R.repDesde?' · <b class="ok">reproduciendo ahora</b>':' · en pausa o en el menú'):'')+')</p>'}
   h+=L.length?'<div style="margin-top:8px;font-size:14px">'+L.map(s=>{const min=Math.round((s.hasta-s.desde)/6e4),pl2=!!svcFromNet(s.app),d=new Date(s.desde),dia=d.getTime()>=hoy.getTime()?'Hoy':d.getTime()>=hoy.getTime()-864e5?'Ayer':fDM(ymd(d));
@@ -1776,6 +1780,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     case 'ayureset':D.ayu={};save();toast('Listo: vuelven a aparecer las ayudas');break;
     case 'tvbuscar':tvBuscar();break;
     case 'regparar':regParar();break;
+    case 'notifaj':{D.notifTip=1;save();try{await TL().notifAjustes()}catch(e){toast('Abrí Ajustes › Apps › Mirá+ › Notificaciones y apagá “Seguimiento automático”')}render();break}
+    case 'notiftipok':D.notifTip=1;save();render();break;
     case 'regleer':regLeer();break;
     case 'obrehacer':obNuevo();location.hash='bienvenida';break;
     case 'vertap':{S.vtap=(S.vtap||0)+1;if(S.vtap>=7){S.vtap=0;D.tec=!D.tec;save();render();toast(D.tec?'Modo técnico activado: mirá Seguimiento automático':'Modo técnico desactivado')}break}

@@ -289,6 +289,26 @@ public class TelesPlugin extends Plugin {
         call.resolve();
     }
 
+    /** Abre los ajustes de Android de la notificación fija del seguimiento, para poder ocultarla. */
+    @PluginMethod
+    public void notifAjustes(PluginCall call) {
+        Context c = getContext();
+        android.content.Intent i;
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            i = new android.content.Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, c.getPackageName())
+                .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, "tele_min");
+        } else {
+            i = new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + c.getPackageName()));
+        }
+        i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+        try { c.startActivity(i); call.resolve(); }
+        catch (Exception e) {
+            try { c.startActivity(new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + c.getPackageName())).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); call.resolve(); }
+            catch (Exception e2) { call.reject("no se pudo abrir"); }
+        }
+    }
+
     /** Sección que pidió abrir una notificación nativa (se lee una sola vez). */
     @PluginMethod
     public void ir(PluginCall call) {
