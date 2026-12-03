@@ -1143,7 +1143,8 @@ const VIAS=[['directo','En la plataforma'],['tienda','Google Play o App Store'],
 function bajaInfo(x){if(!x.rot||x.pausa||x.baja)return null;const hoy=today(),sa=subActual(x.svc)?x:null;
   if(x.prueba&&x.prueba>=hoy)return{f:addD(x.prueba,0,-2),k:'prueba',corte:x.prueba};
   if(!x.alta&&!x.renueva)return null;
-  const p=(planCalc().pasos||[]).find(q=>q.svc===x.svc),m=p?Math.max(1,p.ok?1:p.meses):1;
+  /* solo cuenta el paso que usa lo que ya pagaste (si lo pasaste para más adelante, no hay que renovar ahora) */
+  const p=(planCalc().pasos||[]).find(q=>q.svc===x.svc&&q.start<=addD(hoy,0,1)),m=p?Math.max(1,p.ok?1:p.meses):1;
   /* si hace falta más de un mes: dejarla renovar y darse de baja el día siguiente al último cobro (por si cobran tarde ese día) */
   if(x.alta){const c=addD(x.alta,m-1,0),f=m>1?addD(c,0,1):c;return{f,k:p?'plan':'nada',m,corte:addD(c,1,0),cobro:m>1?c:''}}
   const R=proxRenov(x,hoy);if(!R)return null;
@@ -1284,10 +1285,12 @@ function planCalc0(ov){ov=ov||{};const P=PL(),r=+P.ritmo||1,hoy=today();
     while(rest.some(n=>n>1e-9)&&d<1500){const act=rest.map((n,i)=>n>1e-9?i:-1).filter(i=>i>=0),q=rR/act.length;act.forEach(i=>{rest[i]-=q;if(rest[i]<=1e-9&&fin[i]==null)fin[i]=d});d++}
     parNeed=new Map(conc.map((G,i)=>[G,(fin[i]!=null?fin[i]:d)+1]))}
   let cur=ini;const price=s=>{const x=D.subs.find(z=>z.svc===s);return x?subFinK(x):cheapest(s)};
-  const paso=(G,i)=>{const lejos=G.estr&&G.estr.a>hoy,sa0=subActual(G.svc),sa=sa0&&!(lejos&&subCorte(sa0)&&subCorte(sa0)<G.estr.a)?sa0:null,xr=!sa&&!lejos&&D.subs.find(x=>x.svc===G.svc&&x.rot&&!x.pausa&&!x.alta&&x.renueva),R=xr?proxRenov(xr,hoy):'',start=sa?(lejos?cur:sa.alta):R?hoy:cur,base=(sa&&!lejos)||R?(i===0&&uno?ini:hoy):cur,fin1=sa?subCorte(sa):R?addD(R,0,-1):addD(start,1,-1);
+  const paso=(G,i)=>{const lejos0=G.estr&&G.estr.a>hoy,sa1=subActual(G.svc),xr1=D.subs.find(x=>x.svc===G.svc&&x.rot&&!x.pausa&&!x.alta&&x.renueva),
+      /* otra vuelta que el usuario puso más adelante: si cae después de lo ya pagado, es una activación nueva */fuera=sepK(G)&&cur>(sa1&&subCorte(sa1)?subCorte(sa1):xr1?addD(proxRenov(xr1,hoy),0,-1):cur),lejos=lejos0||fuera,
+      sa0=fuera?null:sa1,sa=sa0&&!(lejos0&&subCorte(sa0)&&subCorte(sa0)<G.estr.a)?sa0:null,xr=!sa&&!lejos&&xr1,R=xr?proxRenov(xr,hoy):'',start=sa?(lejos?cur:sa.alta):R?hoy:cur,base=(sa&&!lejos)||R?(i===0&&uno?ini:hoy):cur,fin1=sa?subCorte(sa):R?addD(R,0,-1):addD(start,1,-1);
     const need=parNeed&&parNeed.has(G)?parNeed.get(G):G.estr?diasCon(base,G.estr.fe,G.eps-G.estr.pe,rR):Math.max(1,Math.ceil((G.eps+(i===0&&!uno?Fa:0))/rR)),finish=addD(base,0,need-1),ok=finish<=fin1,dos=!!P.dos[G.svc];
     const meses=ok?1:1+Math.ceil(entreD(fin1,finish)/30);cur=addD(finish,0,1);
-    const xp=D.subs.find(x=>x.svc===G.svc&&x.promo),pf=xp&&promoFin(xp),pm=pf&&pf>=nowK()&&!(lejos&&pf<G.estr.a.slice(0,7))?(+pf.slice(0,4)*12+ +pf.slice(5,7))-(+nowK().slice(0,4)*12+ +nowK().slice(5,7))+1:0;
+    const xp=D.subs.find(x=>x.svc===G.svc&&x.promo),pf=xp&&promoFin(xp),pm=pf&&pf>=nowK()&&!(lejos&&pf<(G.estr?G.estr.a:start).slice(0,7))?(+pf.slice(0,4)*12+ +pf.slice(5,7))-(+nowK().slice(0,4)*12+ +nowK().slice(5,7))+1:0;
     const act=!!sa||D.subs.some(x=>x.svc===G.svc&&x.rot&&!x.pausa&&!x.alta),uso=i===0&&uno&&act&&ini>hoy?{f:ini,dias:entreD(hoy,ini),t:FA.map(w=>w.t)}:null;
     return{...G,par:parNeed&&parNeed.has(G)?conc.length:0,uso,pm,alc:ok||(pm>1&&meses<=pm),ren:R,actual:!!sa,activa:!sa&&D.subs.some(x=>x.svc===G.svc&&x.rot&&!x.pausa&&!x.alta),start,fin:fin1,need,finish,ok,dos,meses,sobra:entreD(finish,fin1),falta:entreD(fin1,finish),precio:price(G.svc),costo:costoMeses(G.svc,start,meses),rAlc:Math.ceil(G.eps/Math.max(1,entreD(base,fin1)+1)*10)/10}};
   /* Estrenos de Vuelven: tienen prioridad sobre lo que todavía no arrancaste. Si salen mientras seguís viendo lo de ahora,
@@ -1443,7 +1446,9 @@ function vLinea(pc,L,FF,auto){let h='';const hoyIds=new Set(L.map(x=>x.id));
 function lineaAplicar(orden,mov){const o=[];orden.forEach(x=>{if(!x.ids.length||x.est)return;/* lo que va con un estreno lo maneja el cálculo (o tu 📌) */const u=o[o.length-1];if(u&&u.svc===x.svc)u.ids.push(...x.ids);else o.push({svc:x.svc,ids:x.ids.slice()})});
   const cnt={};let n=0;o.forEach(x=>{const c=cnt[x.svc]||0;cnt[x.svc]=c+1;x.ids.forEach(id=>{const w=D.watch.find(z=>z.id===id);if(!w)return;w.ord=n++;if(c)w.sep=c;else delete w.sep})});
   /* queda fija la que moviste; si quedó una plataforma partida en varios pasos, todas sus series (esa división la hiciste vos) */
-  if(mov){const w=D.watch.find(z=>z.id===mov);if(w){w.pin=1;delete w.juntaEst}}const part=new Set(Object.keys(cnt).filter(k=>cnt[k]>1));
+  if(mov){const w=D.watch.find(z=>z.id===mov);if(w){w.pin=1;delete w.juntaEst;
+    /* una serie de una plataforma que ya pagás, llevada a propósito más adelante: va en otra vuelta (no se la fuerza a lo ya pagado) */
+    const gi=o.findIndex(x=>x.ids.includes(w.id));if(gi>0&&yaPaga(w.svc)&&!o.slice(0,gi).some(x=>x.svc===w.svc)&&!o[gi].sep)o[gi].ids.forEach(id=>{const z=D.watch.find(q=>q.id===id);if(z){z.sep=Math.max(1,z.sep||0);z.pin=1}})}}const part=new Set(Object.keys(cnt).filter(k=>cnt[k]>1));
   D.watch.forEach(w=>{if(w.visto)return;if(part.has(w.svc)&&o.some(x=>x.ids.includes(w.id)))w.pin=1;else if(!w.pin){delete w.sep}});
   /* cada fijada recuerda detrás de qué serie quedó (no un número de posición, que se corre con lo que hay en Hoy) */
   const fl=o.flatMap(x=>x.ids);D.watch.forEach(w=>{if(!w.pin||w.visto)return;const i=fl.indexOf(w.id);if(i>=0)w.tras=i?fl[i-1]:''});save();render()}
