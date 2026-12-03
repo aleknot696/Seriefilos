@@ -1333,8 +1333,8 @@ function ritmoLbl(){const rv=ritmoVisto(),r=rv||+PL().ritmo||1;return(r>=1?(Math
 const hdots='<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
 /* lo que el usuario movió a mano queda fijo (📌); el resto lo acomoda la app */
 const pinsDe=()=>D.watch.filter(w=>!w.visto&&w.pin);const ordPropio=()=>pinsDe().length>0;
-const UNDO=()=>D.watch.map(w=>[w.id,w.ord,w.sep,w.pin,w.juntaEst]);
-function undoAplicar(L){L.forEach(([id,o,sp,pn,je])=>{const w=D.watch.find(z=>z.id===id);if(!w)return;if(o!=null)w.ord=o;else delete w.ord;if(sp)w.sep=sp;else delete w.sep;if(pn)w.pin=1;else delete w.pin;if(je)w.juntaEst=je;else delete w.juntaEst})}
+const UNDO=()=>D.watch.map(w=>[w.id,w.ord,w.sep,w.pin,w.juntaEst,w.tras]);
+function undoAplicar(L){L.forEach(([id,o,sp,pn,je,tr])=>{const w=D.watch.find(z=>z.id===id);if(!w)return;if(o!=null)w.ord=o;else delete w.ord;if(sp)w.sep=sp;else delete w.sep;if(pn)w.pin=1;else delete w.pin;if(je)w.juntaEst=je;else delete w.juntaEst;if(tr!=null)w.tras=tr;else delete w.tras})}
 function pinMigrar(){if(D.pinV)return;D.pinV=1;const S2=new Set(D.watch.filter(w=>w.sep).map(w=>w.svc));D.watch.forEach(w=>{if(S2.has(w.svc)&&!w.visto)w.pin=1;else delete w.ord})}
 /* días pagos sin ver de un plan y su costo: con eso se elige la mejor combinación */
 function planNota(pc){let pagos=0,ocio=0,sunk=0;pc.pasos.forEach(p=>{pagos+=p.meses||1;if(p.ok||p.dos||p.alc){const fin=addD(p.fin,(p.meses||1)-1);ocio+=Math.max(0,entreD(p.finish,fin))}});
@@ -1371,8 +1371,8 @@ function planCalc(){let k='';try{k=today()+JSON.stringify([D.watch,D.series.map(
   const P=pinsDe();if(!P.length){const v=planAuto({},()=>true,!PHIPO);PCC={k,v};return v}
   /* con fijaciones: armo el recomendado y meto lo fijado en su lugar (por posición); lo demás sigue el orden recomendado */
   const rc=planSinPins(),pid=new Set(P.map(w=>w.id)),R=[];rc.pasos.forEach(p=>p.it.forEach(w=>{if(!w.estr&&!pid.has(w.id)&&!R.includes(w.id))R.push(w.id)}));
-  const PS=P.slice().sort((a,b)=>(a.ord!=null?a.ord:1e9)-(b.ord!=null?b.ord:1e9)),seq=[];let r=0,q=0;
-  while(r<R.length||q<PS.length){if(q<PS.length&&(r>=R.length||(PS[q].ord!=null?PS[q].ord:1e9)<=seq.length))seq.push(PS[q++].id);else seq.push(R[r++])}
+  const PS=P.slice().sort((a,b)=>(a.ord!=null?a.ord:1e9)-(b.ord!=null?b.ord:1e9)),seq=R.slice();
+  PS.forEach(w=>{const i=w.tras!=null?(w.tras===''?-1:seq.indexOf(w.tras)):-2;if(i>=-1)seq.splice(i+1,0,w.id);else seq.splice(Math.min(w.ord!=null&&w.ord>=0?w.ord:seq.length,seq.length),0,w.id)});
   const ov={ord:{},sep:{}};seq.forEach((id,i)=>ov.ord[id]=i);R.forEach(id=>ov.sep[id]=0);
   const pSvc=new Set(P.map(w=>w.svc)),libre=sv=>!pSvc.has(sv);
   const v=planAuto(ov,libre,!PHIPO);v.pins=true;v.rec=rc;PCC={k,v};return v}
@@ -1444,7 +1444,9 @@ function lineaAplicar(orden,mov){const o=[];orden.forEach(x=>{if(!x.ids.length||
   const cnt={};let n=0;o.forEach(x=>{const c=cnt[x.svc]||0;cnt[x.svc]=c+1;x.ids.forEach(id=>{const w=D.watch.find(z=>z.id===id);if(!w)return;w.ord=n++;if(c)w.sep=c;else delete w.sep})});
   /* queda fija la que moviste; si quedó una plataforma partida en varios pasos, todas sus series (esa división la hiciste vos) */
   if(mov){const w=D.watch.find(z=>z.id===mov);if(w){w.pin=1;delete w.juntaEst}}const part=new Set(Object.keys(cnt).filter(k=>cnt[k]>1));
-  D.watch.forEach(w=>{if(w.visto)return;if(part.has(w.svc)&&o.some(x=>x.ids.includes(w.id)))w.pin=1;else if(!w.pin){delete w.sep}});save();render()}
+  D.watch.forEach(w=>{if(w.visto)return;if(part.has(w.svc)&&o.some(x=>x.ids.includes(w.id)))w.pin=1;else if(!w.pin){delete w.sep}});
+  /* cada fijada recuerda detrás de qué serie quedó (no un número de posición, que se corre con lo que hay en Hoy) */
+  const fl=o.flatMap(x=>x.ids);D.watch.forEach(w=>{if(!w.pin||w.visto)return;const i=fl.indexOf(w.id);if(i>=0)w.tras=i?fl[i-1]:''});save();render()}
 function lineaOrden(){return [...document.querySelectorAll('#view .tpaso')].map(e=>({svc:e.dataset.svc,est:e.dataset.est||'',ids:(e.dataset.ids||'').split(',').filter(Boolean)}))}
 /* arrastre en la línea de tiempo */
 let tArr=null;
@@ -1863,8 +1865,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     case 'juntar':{const W=D.watch.filter(w=>!w.visto&&w.svc===d.svc),m=Math.min(...W.map(w=>w.ord!=null?w.ord:1e9));W.forEach(w=>{delete w.sep;if(m<1e9)w.ord=m});save();render();toast('Listo: '+svcName(d.svc)+' en un solo paso');break}
     case 'conest':{const w=D.watch.find(z=>z.id===d.id),x=D.series.find(z=>z.id===d.est);if(!w||!x)break;D.planUndo={ords:UNDO(),svc:null,promoAntes:null,mov:1,nota:'Juntaste '+w.t+' con el estreno de '+x.t+'.'};w.juntaEst=d.est;w.pin=1;delete w.sep;delete w.diferir;save();render();break}
     case 'unjunta':{const W=D.watch.filter(z=>z.juntaEst===d.est);if(!W.length)break;D.planUndo={ords:UNDO(),svc:null,promoAntes:null,mov:1,nota:'Separaste '+nombres(W.map(z=>z.t))+' del estreno.'};W.forEach(z=>{delete z.juntaEst;delete z.pin;delete z.ord;delete z.sep});save();render();break}
-    case 'ordrec':D.planUndo={ords:UNDO(),svc:null,promoAntes:null,nota:'La app ordena todo de nuevo.'};D.watch.forEach(w=>{delete w.ord;delete w.sep;delete w.pin;delete w.juntaEst});save();render();toast('Listo: la app ordena todo');break;
-    case 'unpin':{const w=D.watch.find(z=>z.id===d.id);if(!w)break;if(!await ask('¿Que la app acomode '+w.t+'?','Sí, que la acomode'))break;D.planUndo={ords:UNDO(),svc:null,promoAntes:null,nota:w.t+' la acomoda la app.'};const solo=D.watch.filter(z=>!z.visto&&z.pin&&z.svc===w.svc&&z!==w);delete w.pin;delete w.juntaEst;delete w.ord;delete w.sep;if(!solo.some(z=>z.sep))solo.forEach(z=>delete z.sep);if(!D.watch.some(z=>!z.visto&&z.svc===w.svc&&z.sep&&z.pin))D.watch.filter(z=>z.svc===w.svc).forEach(z=>delete z.sep);save();render();break}
+    case 'ordrec':D.planUndo={ords:UNDO(),svc:null,promoAntes:null,nota:'La app ordena todo de nuevo.'};D.watch.forEach(w=>{delete w.ord;delete w.sep;delete w.pin;delete w.juntaEst;delete w.tras});save();render();toast('Listo: la app ordena todo');break;
+    case 'unpin':{const w=D.watch.find(z=>z.id===d.id);if(!w)break;if(!await ask('¿Que la app acomode '+w.t+'?','Sí, que la acomode'))break;D.planUndo={ords:UNDO(),svc:null,promoAntes:null,nota:w.t+' la acomoda la app.'};const solo=D.watch.filter(z=>!z.visto&&z.pin&&z.svc===w.svc&&z!==w);delete w.pin;delete w.juntaEst;delete w.tras;delete w.ord;delete w.sep;if(!solo.some(z=>z.sep))solo.forEach(z=>delete z.sep);if(!D.watch.some(z=>!z.visto&&z.svc===w.svc&&z.sep&&z.pin))D.watch.filter(z=>z.svc===w.svc).forEach(z=>delete z.sep);save();render();break}
     case 'promono':D.promoNo=D.promoNo||{};D.promoNo[d.k]=1;save();render();break;
     case 'promoplan':{const pc=planCalc(),b=promoPlan(pc);if(!b||b.k!==d.k){render();break}const W=D.watch.filter(w=>!w.visto&&!w.ahora&&w.svc===b.p.svc);
       D.planUndo={ords:UNDO(),svc:b.p.svc,promoAntes:null,nota:'Activá '+svcName(b.p.svc)+' con la promo'+(b.q.hasta?' antes del '+fDM(b.q.hasta):'')+'.'};
