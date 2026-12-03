@@ -448,7 +448,7 @@ function vExtras(){if(!D.ob||D.extraNo)return '';const it=[];
 function vInicio(){subVencidas();const st=subTot(),pag=D.subs.filter(x=>subPaga(x)).length,rotAh=D.subs.filter(x=>!subPaga(x)).reduce((a,x)=>a+subFin(x),0),proAh=D.subs.filter(x=>subPaga(x)&&promoAct(x,nowK())).reduce((a,x)=>a+subFin(x)-subFinK(x),0);
   gastoGuardar();$('#hero').innerHTML=vGasto();gmSwipe();
   const al=alerts(),sg=sugerencia(),nx=D.series.filter(x=>x.prox&&x.prox.f&&dias(x.prox.f)>=0).sort((a,b)=>a.prox.f<b.prox.f?-1:1).slice(0,4);
-  let h=vSigue()+vRevisar()+vQuietas()+(S.hoy?vHoy():'')+vExtras()+(!D.notifTip&&(D.teleReg||D.teleSam)?vNotifTip(false):'');
+  let h=vSigue()+vArranque()+vRevisar()+vQuietas()+(S.hoy?vHoy():'')+vExtras()+(!D.notifTip&&(D.teleReg||D.teleSam)?vNotifTip(false):'');
   if(D.intro&&!D.subs.length)h+='<div class="card"><h2>Mirá más, pagá menos</h2><p class="hint" style="margin-top:8px">Cargá tus plataformas, armá tu lista de lo que querés ver y sumá las series que esperan temporada nueva. Mirá+ te dice qué plataforma activar cada mes, cuándo darte de baja sin quedarte a medias y si una promo te conviene.</p><div class="acts"><a class="btn" href="#plataformas">Cargar mis plataformas</a><button class="btn ghost" data-act="introx">Cerrar</button></div></div>';
   if(LN&&!D.notifOk)h+='<div class="card"><p style="margin:0 0 8px"><b>Activá las notificaciones</b> para que te avise de estrenos, de cuándo se corta una plataforma y del fin de tus promos.</p><button class="btn" data-act="notifs">Activar avisos</button></div>';
   h+=al+vVuelvePronto();
@@ -1089,7 +1089,7 @@ async function regProcesar(){if(!TL()||!TL().regTomar||!Object.keys(catS()).leng
 let RDT=0;function regDatosEnviar(){clearTimeout(RDT);RDT=setTimeout(regDatosYa,1500)}
 async function regDatosYa(){if(S.prueba)return;if(!TL()||!TL().regDatos||!(D.teleReg||D.teleSam))return;const C=catS();if(!Object.keys(C).length)return;
   if(D.regHasta==null){D.regHasta=Date.now();save()}
-  const series=[],AH=ahoraList().L;for(const w of D.watch.filter(w=>!w.visto&&w.tvm&&w.svc&&(w.ahora||AH.some(z=>z.id===w.id)))){let eps=[];try{const E=await epLoad(w.tvm),v=new Set(w.vistos||[]);eps=aired(E).filter(e=>!v.has(e.id)).slice(0,20).map(e=>[e.id,+e.r||45,'T'+e.s+'·E'+e.n])}catch(e){}
+  const series=[],AH=ahoraList().L.concat(...arrDudas().map(d=>d.C));for(const w of D.watch.filter(w=>!w.visto&&w.tvm&&w.svc&&(w.ahora||AH.some(z=>z.id===w.id)))){let eps=[];try{const E=await epLoad(w.tvm),v=new Set(w.vistos||[]);eps=aired(E).filter(e=>!v.has(e.id)).slice(0,20).map(e=>[e.id,+e.r||45,'T'+e.s+'·E'+e.n])}catch(e){}
     series.push({id:w.id,t:w.t,svc:w.svc,eps,resto:(D.regResto||{})[w.id]||0})}
   const now=Date.now(),ev=[];eventos().forEach(e=>{if(!(D.dep||[]).includes(e.dep))return;const s=depBy(e.dep);if(!s)return;const sv=depOps(s).map(o=>o.svc).filter(Boolean);if(!sv.length)return;
     const a=Date.parse(e.ini)-REG('evAntes')*6e4,b=Date.parse(e.fin)+REG('evDespues')*6e4;if(b<now-2*864e5||a>now+14*864e5)return;ev.push([a,b,e.n,sv])});
@@ -1315,8 +1315,15 @@ function planCalc0(ov){ov=ov||{};const P=PL(),r=+P.ritmo||1,hoy=today();
 function ahoraFin(L,r){const rest=L.map(x=>restEps(x).n),fin={};let d=0;
   while(rest.some(n=>n>1e-9)&&d<730){const act=rest.map((n,i)=>n>1e-9?i:-1).filter(i=>i>=0),q=r/act.length;act.forEach(i=>{rest[i]-=q;if(rest[i]<=1e-9&&fin[i]==null)fin[i]=d});d++}
   return L.map((x,i)=>fin[i]!=null?addD(today(),0,fin[i]):null)}
-function ahoraList(){const sim=+PL().sim||1,A=D.watch.filter(w=>w.ahora&&!w.visto);if(A.length)return{L:A.slice(0,sim),auto:false};
+function ahoraList(){const sim=+PL().sim||1,A=D.watch.filter(w=>w.ahora&&!w.visto);if(A.length)return{L:A,auto:false};
   const pc=planCalc(),pr=pc.pasos.find(p=>!p.estr);return{L:pr?pr.it.filter(w=>!w.estr).slice(0,sim):[],auto:true}}
+/* plataformas a las que les toca el turno con 2 o más series sin empezar: hay que preguntar con cuál arrancás */
+function arrDudas(){if(!PL().cfg)return [];const hoy=today(),R=[];let pc;try{pc=planCalc()}catch(e){return []}
+  pc.pasos.filter(p=>!p.estr&&p.start<=hoy).forEach(p=>{if(R.some(z=>z.svc===p.svc))return;const it=p.it.filter(w=>!w.estr&&!w.visto);
+    const emp=D.watch.some(w=>!w.visto&&w.svc===p.svc&&(w.ahora||(w.vistos&&w.vistos.length)));if(emp)return;
+    const C=it.filter(w=>!(w.vistos&&w.vistos.length));if(C.length>=2)R.push({svc:p.svc,C})});return R}
+function vArranque(){if(D.arrLuego===today())return '';return arrDudas().map(d=>'<div class="card"><h2 style="font-size:18px">Le toca a '+esc(svcName(d.svc))+': ¿con cuál arrancás?</h2><p class="hint" style="margin:4px 0 8px">Así el seguimiento sabe qué estás viendo y marca solo los capítulos.</p>'+
+  d.C.map(w=>'<button class="sop" data-arr="'+esc(w.id)+'">'+poster(w.img,w.t)+'<span style="flex:1"><b>'+esc(w.t)+'</b><small>'+pl(restEps(w).n,'capítulo')+'</small></span></button>').join('')+'<div class="acts"><button class="btn ghost sm" data-act="arrluego">Todavía no arranqué</button></div></div>').join('')}
 function ritmoLbl(){const rv=ritmoVisto(),r=rv||+PL().ritmo||1;return(r>=1?(Math.round(r*10)/10+'').replace('.',','):'1 cada '+Math.round(1/r))+(r>=1?' episodio'+(r===1?'':'s')+' por día':' días')}
 
 /* ===== plan como línea de tiempo ===== */
@@ -1397,7 +1404,7 @@ function opcEst(pc,p){if(!pc.ov||p.estr)return [];const E2=pc.pasos.filter(q=>q.
   return R.sort((a,b)=>a.d-b.d).slice(0,2)}
 function vLinea(pc,L,FF,auto){let h='';const hoyIds=new Set(L.map(x=>x.id));
   if(pc.juntas>pc.rotando)h+='<div class="card tahorro"><small>Rotando una plataforma por vez</small><b>Ahorrás '+fmt(pc.juntas-pc.rotando)+'</b><small>'+(pc.span>1?'en los próximos '+pl(pc.span,'mes','meses')+' · ':'')+fmt(pc.rotando)+' en vez de '+fmt(pc.juntas)+'</small></div>';
-  const cu=vTuPlan(pc);h+=cu||vPromoPlan(pc);
+  h+=vArranque();const cu=vTuPlan(pc);h+=cu||vPromoPlan(pc);
   const fut=pc.pasos.map(p=>({p,it:p.it.filter(w=>w.estr||!hoyIds.has(w.id))})).filter(o=>o.it.length).sort((a,b)=>a.p.start<b.p.start?-1:a.p.start>b.p.start?1:0);
   /* Hoy */
   const fijos=[...new Set(D.subs.filter(x=>!x.rot&&!x.pausa&&x.svc).map(x=>svcName(x.svc)+' (fija)'))],act=pc.pasos.filter(p=>p.actual).map(p=>svcName(p.svc)+' hasta el '+fDM(p.fin));
@@ -1773,6 +1780,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(d.revp!=null){revMover(d.revp,1);return}
   if(d.sigo!=null){const w=D.watch.find(z=>z.id===d.sigo);if(w){w.sigo=today();save();render();toast('Dale, te vuelvo a preguntar en un par de semanas si no avanza')}return}
   if(d.dejo!=null){const w=D.watch.find(z=>z.id===d.dejo);if(w)dejar(w);return}
+  if(d.arr!=null){const w=D.watch.find(z=>z.id===d.arr);if(w){w.ahora=true;delete w.diferir;D.arrLuego=null;save();render();scheduleNotifs();regDatosEnviar();toast('Listo: arrancaste '+w.t)}return}
   if(d.despues!=null){D.despues=d.despues;save();render();const w=D.watch.find(z=>z.id===d.despues);toast('Listo: después sigue '+(w?w.t:''));return}
   if(d.sigue!=null){const w=D.watch.find(z=>z.id===d.sigue);if(w){w.ahora=true;D.sigue=null;save();render();scheduleNotifs();toast('Listo: ahora estás viendo '+w.t)}return}
   if(d.sigues!=null){const x=D.series.find(z=>z.id===d.sigues);if(x){const P=x.prox||{},tp=P.temp||+x.ult+1;D.watch.push({id:uid(),t:tp>1?x.t+' (T'+tp+')':x.t,svc:x.svc||'',img:x.img||'',tvm:x.tvm,tmdb:x.tmdb,ahora:true});x.ult=tp;x.prox=null;delete x.chk;D.sigue=null;save();render();progRefresh&&progRefresh();toast('Listo: ahora estás viendo '+x.t)}return}
@@ -1858,6 +1866,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
       const x=D.subs.find(z=>z.svc===b.p.svc);if(x){D.planUndo.promoAntes=x.promo||null;const pr=b.q.pct?{pct:+b.q.pct}:{m:+b.q.m};x.promo=Object.assign(pr,{meses:Math.max(1,+b.q.meses||1),desde:(b.mover?today():b.p.start).slice(0,7),nota:'Promo pública: '+b.q.t})}
       save();render();okFx();break}
     case 'planundo':{const U=D.planUndo;if(U){undoAplicar(U.ords);const x=D.subs.find(z=>z.svc===U.svc);if(x){if(U.promoAntes)x.promo=U.promoAntes;else delete x.promo}}D.planUndo=null;save();render();break}
+    case 'arrluego':D.arrLuego=today();save();render();break;
     case 'plandifok':D.planOkDif=+d.v;save();render();break;
     case 'plancambiook':D.planCambio=null;save();render();break;
     case 'planundook':D.planUndo=null;save();render();break;
