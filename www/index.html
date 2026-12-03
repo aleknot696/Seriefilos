@@ -985,7 +985,7 @@ async function samReg(ip,auto){const M=(D.teles||{})[ip];if(!M||!M.ids||!M.ids.l
   try{if(on){await TL().regSamsung({ip:''});D.teleSam=null;toast('Listo, no uso la Samsung')}else{await TL().regSamsung({ip,ids:JSON.stringify(M.ids)});D.teleSam=ip;if(!auto)toast('Listo: uso también la Samsung')}save()}catch(e){toast('No pude: '+(e.message||e))}
   setTimeout(regLeer,800)}
 /* la notificación fija del seguimiento: cómo ocultarla sin apagarlo */
-function vNotifTip(chico){if(!TL()||!TL().notifAjustes)return '';const t='<b>¿Te molesta la notificación fija?</b> Android obliga a mostrarla mientras el seguimiento está activo, pero la podés ocultar: en la pantalla que se abre, apagá <b>“Seguimiento automático”</b>. El marcado sigue funcionando igual y el resto de los avisos de Mirá+ no cambia.';
+function vNotifTip(chico){if(!TL()||!TL().notifAjustes)return '';const t='<b>¿Te molesta la notificación de seguimiento? Podemos ocultarla.</b><br><span class="mut">En la pantalla que se abre, apagá “Seguimiento automático”. El marcado sigue funcionando igual.</span>';
   return chico?'<div class="tiptele" style="margin-top:10px;font-size:13px"><p style="margin:0">'+t+'</p><div class="acts" style="margin-top:6px"><button class="btn ghost sm" data-act="notifaj">Ocultar la notificación</button></div></div>'
     :'<div class="card"><p style="margin:0;font-size:14px">'+t+'</p><div class="acts"><button class="btn sm" data-act="notifaj">Ocultarla</button><button class="btn ghost sm" data-act="notiftipok">Entendido</button></div></div>'}
 function vRegistro(){const R=S.reg;if(!TL()||!TL().regLeer)return '';const lg=Object.entries(D.teles||{}).filter(([ip,m])=>m.marca==='LG'&&m.reg);if(!lg.length&&!(R&&R.samIp))return '';
