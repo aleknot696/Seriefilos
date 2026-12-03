@@ -84,7 +84,7 @@ s{color:var(--mut);font-weight:400}
 .sh{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:4px 0 10px}.sh b{font-size:14px;color:var(--mut);font-weight:600}
 .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 12px}
 .gi{text-decoration:none;color:var(--ink);display:block}.gi small{display:block;color:var(--mut);font-size:12px;line-height:1.3;margin-top:6px}
-.bar{height:4px;border-radius:4px;background:var(--soft);overflow:hidden;margin-top:5px}.bar i{display:block;height:4px;background:var(--amb)}
+.bar{height:4px;border-radius:4px;background:rgba(0,0,0,.55);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);overflow:hidden;margin-top:5px}.bar i{display:block;height:4px;background:var(--amb)}
 .det{display:flex;gap:14px;margin:6px 0 14px}.det>.pst{width:100px;flex:none}
 .back{display:inline-flex;align-items:center;gap:4px;color:var(--mut);text-decoration:none;min-height:44px;font-size:15px;margin:-6px 0 4px -6px;padding-right:8px}
 .eps label{flex-direction:row;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line);color:var(--ink);font-size:15px}
@@ -1234,6 +1234,8 @@ function logVistos(n){if(!n)return;const L=PL().log,k=today();L[k]=(L[k]||0)+n;O
 function ritmoVisto(){const L=PL().log,k=today(),ds=Object.keys(L).filter(f=>entreD(f,k)<14);if(ds.length<4)return 0;return ds.reduce((a,f)=>a+L[f],0)/14}
 const esFijo=s=>D.subs.some(x=>x.svc===s&&!x.rot&&!x.pausa);
 const subActual=s=>D.subs.find(x=>x.svc===s&&x.rot&&x.alta&&subCorte(x)&&subCorte(x)>=today());
+/* ya la estás pagando (con fecha de alta o marcada como activa) */
+const yaPaga=s=>!!subActual(s)||D.subs.some(x=>x.svc===s&&x.rot&&!x.pausa&&!x.alta);
 function planCalc0(ov){ov=ov||{};const P=PL(),r=+P.ritmo||1,hoy=today();
   const pend2=D.watch.filter(w=>!w.visto&&w.svc&&!w.diferir),g={};
   const sepOf=w=>ov.sep&&ov.sep[w.id]!=null?ov.sep[w.id]:w.sep,ordOf=w=>ov.ord&&ov.ord[w.id]!=null?ov.ord[w.id]:w.ord;
@@ -1262,7 +1264,7 @@ function planCalc0(ov){ov=ov||{};const P=PL(),r=+P.ritmo||1,hoy=today();
   const eG=e=>({svc:e.x.svc,it:[{id:'est:'+e.x.id,t:e.x.t+' (T'+e.n+')',img:e.x.img,estr:1}],eps:e.eps,estr:{id:e.x.id,t:e.x.t,n:e.n,a:e.a},est:!e.x.prox.eps,ahora:false,ord:0});
   const finSi=(G,c)=>addD(c,0,Math.max(1,Math.ceil(G.eps/rR))-1);
   const pasos=[],Q=rot.slice(),E=EST.slice();let finAhora=null,held=null;
-  if(ov.junta){const j=Q.findIndex(q=>q.svc===ov.junta&&!sepK(q)&&!q.ahora&&!subActual(q.svc));if(j>=0)held=Q.splice(j,1)[0]}
+  if(ov.junta){const j=Q.findIndex(q=>q.svc===ov.junta&&!sepK(q)&&!q.ahora&&!yaPaga(q.svc));if(j>=0)held=Q.splice(j,1)[0]}
   while(Q.length||E.length){const G=Q[0],e=E[0],i=pasos.length;
     const ka=pasos.some(p=>!p.ahora&&!p.actual)?-1:Q.findIndex(g=>g.ahora||!sepK(g)&&(subActual(g.svc)||D.subs.some(x=>x.svc===g.svc&&x.rot&&!x.pausa&&!x.alta)));
     if(ka>=0){const G=Q.splice(ka,1)[0],p=paso(G,i);pasos.push(p);finAhora=finAhora&&finAhora>p.finish?finAhora:p.finish;continue}
@@ -1297,10 +1299,10 @@ let PCC={k:'',v:null};
 function planCalc(){if(ordPropio())return planCalc0();let k='';try{k=today()+JSON.stringify([D.watch,D.series.map(x=>[x.id,x.prox,x.plan,x.svc]),D.subs,PL(),D.noOpt||{},CAT?[CAT.actualizado,CAT.promosActualizado,Object.keys(catS()).length]:0,dolar(),rec()])}catch(e){}if(k&&PCC.k===k)return PCC.v;
   const base=planCalc0(),nb=planNota(base);let best=base,nbest=nb,opt=null;const mejor=n=>n.costo<nbest.costo||(n.costo===nbest.costo&&n.ocio<=nbest.ocio-4)||(n.costo===nbest.costo&&n.pagos<nbest.pagos);
   /* juntar lo pendiente de una plataforma con su estreno: una sola activación */
-  const estSvc=[...new Set(base.pasos.filter(p=>p.estr).map(p=>p.svc))].filter(sv=>!(D.noOpt||{})[sv]&&base.pasos.some(p=>!p.estr&&!p.actual&&p.svc===sv));
+  const estSvc=[...new Set(base.pasos.filter(p=>p.estr).map(p=>p.svc))].filter(sv=>!(D.noOpt||{})[sv]&&!yaPaga(sv)&&base.pasos.some(p=>!p.estr&&!p.actual&&p.svc===sv));
   estSvc.forEach(sv=>{const c=planCalc0({junta:sv}),n=planNota(c);if(mejor(n)){best=c;nbest=n;opt={tipo:'junta',svc:sv}}});
   /* separar una serie a otra vuelta de la misma plataforma si aprovecha mejor los días pagos */
-  base.pasos.filter(p=>!p.estr&&!p.actual&&!p.ok&&p.it.length>1&&!(D.noOpt||{})[p.svc]).forEach(p=>p.it.forEach(w=>{const c=planCalc0({sep:{[w.id]:1},ord:{[w.id]:1e8}}),n=planCalc0&&planNota(c);if(mejor(n)){best=c;nbest=n;opt={tipo:'sep',svc:p.svc,id:w.id,t:w.t}}}));
+  base.pasos.filter(p=>!p.estr&&!p.actual&&!p.activa&&!p.ok&&p.it.length>1&&!(D.noOpt||{})[p.svc]).forEach(p=>p.it.forEach(w=>{const c=planCalc0({sep:{[w.id]:1},ord:{[w.id]:1e8}}),n=planCalc0&&planNota(c);if(mejor(n)){best=c;nbest=n;opt={tipo:'sep',svc:p.svc,id:w.id,t:w.t}}}));
   if(opt){opt.antes=nb;opt.ahora=nbest;best.opt=opt}PCC={k,v:best};return best}
 function costoJuntas(id){const x=D.series.find(z=>z.id===id);if(!x)return 0;const a=x.plan;let r=0;try{const c0=planCalc().rotando;x.plan='juntas';r=planCalc().rotando-c0}finally{if(a)x.plan=a;else delete x.plan}return r}
 function planRec(){const bk=D.watch.map(w=>[w,w.ord,w.sep]);D.watch.forEach(w=>{delete w.ord;delete w.sep});let r;try{PCC.k='';r=planCalc()}finally{PCC.k='';bk.forEach(([w,o,sp])=>{if(o!=null)w.ord=o;if(sp)w.sep=sp})}return r}
