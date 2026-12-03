@@ -1441,8 +1441,10 @@ function swNo(t){return !!(t.closest&&t.closest('input,select,textarea,button.ch
 function swRuta(){if((S.donde&&S.dnAnc)||S.det||S.info||S.qr||S.route==='ob'||S.route==='ajustes'||D.swipeNo)return -1;const r=S.route==='promos'?'plataformas':S.route==='plan'?'paraver':S.route;return NAVR.indexOf(r)}
 /* arma la sección vecina para verla entrar pegada al dedo */
 function swVecina(r){const sr=S.route,hh=$('#hero').innerHTML;let v='',h='';try{S.route=r;v=ayuMeter(VIEWS[r]());h=$('#hero').innerHTML}catch(e){}S.route=sr;$('#hero').innerHTML=hh;
-  const o=document.createElement('div');o.id='swnx';o.setAttribute('aria-hidden','true');const top=Math.max(0,$('#hero').getBoundingClientRect().top);
-  o.style.cssText='position:fixed;left:0;right:0;top:'+top+'px;bottom:0;overflow:hidden;pointer-events:none;z-index:5;background:var(--bg)';o.innerHTML='<div>'+h+'</div><main>'+v+'</main>';document.body.append(o);return o}
+  /* la vecina se muestra en la misma altura en que la dejaste, así al soltar no salta */
+  const o=document.createElement('div');o.id='swnx';o.setAttribute('aria-hidden','true');const H0=$('#hero').getBoundingClientRect().top+scrollY,Y=Math.min(SCR[r]||0,1e6);
+  o.style.cssText='position:fixed;left:0;right:0;top:0;bottom:0;overflow:hidden;pointer-events:none;z-index:5';o.innerHTML='<div style="background:var(--bg);min-height:200vh"><div>'+h+'</div><main>'+v+'</main></div>';document.body.append(o);
+  const inn=o.firstChild,alto=inn.children[0].offsetHeight+inn.children[1].offsetHeight+(parseFloat(getComputedStyle(document.body).paddingBottom)||0),yMax=Math.max(0,H0+alto-innerHeight),y=Math.min(Y,yMax);inn.style.marginTop=(H0-y)+'px';return o}
 function swMover(g,dx,anim){const W=innerWidth,t=anim?'transform .26s cubic-bezier(.2,.8,.2,1)':'none';[$('#view'),$('#hero')].forEach(v=>{if(!v)return;v.style.transition=t;v.style.transform='translateX('+dx+'px)'});
   if(g.o){g.o.style.transition=t;g.o.style.transform='translateX('+(dx+(g.dir<0?W:-W))+'px)'}}
 function swLimpiar(g){if(g&&g.o)g.o.remove();[$('#view'),$('#hero')].forEach(v=>{if(!v)return;v.style.transition='';v.style.transform='';v.style.opacity=''})}
