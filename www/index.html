@@ -177,7 +177,7 @@ nav.tabs a{min-height:52px;padding:7px 2px 8px}
 .tdot{width:14px;height:14px;border-radius:50%;background:var(--card);border:2px solid var(--amb);flex:none;margin-top:4px;position:relative;z-index:1}.tdot.hoy{width:16px;height:16px;margin-left:-1px;background:var(--amb);box-shadow:0 0 0 5px rgba(255,210,63,.22)}.tpaso.dup .tdot{border-color:#f59e0b}
 .tcont{flex:1;min-width:0}.thd{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.tti{font:700 16px/1.3 var(--disp)}.thoy .tti{font-size:17px}.thd small{font-size:12.5px}.tok{font-size:12px;color:var(--ok)}.tno{font-size:12px;color:var(--bad);font-weight:700}
 .trow{display:flex;align-items:center;gap:10px;padding:6px 0}.tpst{width:32px;flex:none}.tpst .pst{border-radius:5px}.tpst .pst>em,.tpst .pst>span{display:none}.ttx{flex:1;min-width:0;display:flex;flex-direction:column}.ttx b{font-size:14.5px;line-height:1.25}.ttx small{font-size:12.5px}.ttx .bar{margin-top:5px}
-.tdh{width:40px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--mut);touch-action:none;cursor:grab;border-radius:10px;margin-right:-8px}.tfijo{width:32px;text-align:center;opacity:.6;font-size:14px}
+.trow.tpre .tdh{color:var(--amb);transform:scale(1.15);transition:transform .38s,color .38s}.tdh{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;width:40px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--mut);touch-action:pan-y;cursor:grab;border-radius:10px;margin-right:-8px}.tfijo{width:32px;text-align:center;opacity:.6;font-size:14px}
 .tmas{background:none;border:0;color:var(--mut);font-size:22px;line-height:1;width:40px;height:40px;border-radius:10px;margin-right:-8px}.tmenu{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .tnota{font-size:13px;margin:4px 0 0}.tdup{display:flex;align-items:center;gap:8px;margin-top:6px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.4);border-radius:10px;padding:8px 10px;font-size:13px}.tdup span{flex:1}
 .tcaja{border-radius:12px;transition:background .15s,box-shadow .15s}.tpaso.ton .tcaja{background:rgba(255,210,63,.08);box-shadow:0 0 0 1.5px rgba(255,224,120,.6);padding:0 8px;margin:0 -8px}.thoy.ton .tcont{background:rgba(255,210,63,.08);border-radius:12px;box-shadow:0 0 0 1.5px rgba(255,224,120,.6)}
@@ -1327,10 +1327,18 @@ function lineaAplicar(orden){const o=[];orden.forEach(x=>{if(!x.ids.length)retur
 function lineaOrden(){return [...document.querySelectorAll('#view .tpaso')].map(e=>({svc:e.dataset.svc,ids:(e.dataset.ids||'').split(',').filter(Boolean)}))}
 /* arrastre en la línea de tiempo */
 let tArr=null;
-document.addEventListener('pointerdown',e=>{const hnd=e.target.closest&&e.target.closest('#view .tdh');if(!hnd||e.button>0)return;const row=hnd.closest('.trow'),paso=row.closest('.tpaso');if(!row||!paso)return;e.preventDefault();
+let tEspera=null;
+document.addEventListener('pointerdown',e=>{const hnd=e.target.closest&&e.target.closest('#view .tdh');if(!hnd||e.button>0)return;const row=hnd.closest('.trow'),paso=row.closest('.tpaso');if(!row||!paso)return;
+  clearTimeout(tEspera&&tEspera.t);row.classList.add('tpre');tEspera={x:e.clientX,y:e.clientY,pid:e.pointerId,row,t:setTimeout(()=>{if(!tEspera||tEspera.row!==row)return;row.classList.remove('tpre');tEspera=null;tEmpezar(e,hnd,row,paso)},380)}},{passive:true});
+function tCancelarEspera(){if(!tEspera)return;clearTimeout(tEspera.t);tEspera.row.classList.remove('tpre');tEspera=null}
+document.addEventListener('pointermove',e=>{if(tEspera&&e.pointerId===tEspera.pid&&Math.hypot(e.clientX-tEspera.x,e.clientY-tEspera.y)>8)tCancelarEspera()},{passive:true});
+['pointerup','pointercancel'].forEach(k=>document.addEventListener(k,e=>{if(tEspera&&e.pointerId===tEspera.pid)tCancelarEspera()},{passive:true}));
+document.addEventListener('touchmove',e=>{if(tArr)e.preventDefault()},{passive:false});
+document.addEventListener('contextmenu',e=>{if(e.target.closest&&e.target.closest('.tdh'))e.preventDefault()});
+function tEmpezar(e,hnd,row,paso){
   const r=row.getBoundingClientRect(),fl=row.cloneNode(true);fl.className='trow tflot';fl.style.cssText='position:fixed;left:'+r.left+'px;top:'+r.top+'px;width:'+r.width+'px;z-index:60;pointer-events:none';document.body.append(fl);
   row.classList.add('tfant');document.body.classList.add('tdrag');vib(12);
-  tArr={row,fl,id:row.dataset.wid,svc:paso.dataset.svc,y0:e.clientY,t0:r.top,pid:e.pointerId,tgt:null,auto:0};try{hnd.setPointerCapture(e.pointerId)}catch(x){}});
+  tArr={row,fl,id:row.dataset.wid,svc:paso.dataset.svc,y0:e.clientY,t0:r.top,pid:e.pointerId,tgt:null,auto:0};try{hnd.setPointerCapture(e.pointerId)}catch(x){}}
 function tBlanco(x,y){const g=tArr;g.fl.style.display='none';const el=document.elementFromPoint(x,y);g.fl.style.display='';document.querySelectorAll('#view .ton').forEach(z=>z.classList.remove('ton'));g.tgt=null;if(!el)return;
   const hoy=el.closest('.thoy');if(hoy){hoy.classList.add('ton');g.tgt={hoy:1};return}
   const gap=el.closest('.tgap');if(gap){gap.classList.add('ton');g.tgt={g:+gap.dataset.g};return}
@@ -1356,11 +1364,11 @@ const hmMas=(hm,m)=>{const[h,mi]=hm.split(':').map(Number),t=(h*60+mi+m)%1440;re
 function vPlan(){const P=PL();if(!P.cfg)return wSeg('plan')+vPlanCfg(false);
   const pc=planCalc(),{L,auto}=ahoraList(),rv=ritmoVisto();let h=wSeg('plan')+(S.preg&&S.preg!==S.donde?vPreg():'');
   const FF=ahoraFin(L,pc.r);
-  h+=vDeportes();
   if(rv&&Math.abs(rv-pc.r)/pc.r>.3)h+='<div class="verd">Las últimas dos semanas viste unos <b>'+fmtR(rv)+'</b> (tu plan usa '+fmtR(pc.r)+').<div class="acts"><button class="btn sm" data-act="pritmovisto">Usar mi ritmo real</button></div></div>';
   h+=vLinea(pc,L,FF,auto);
   const dif=D.watch.filter(w=>!w.visto&&w.diferir);
   if(dif.length)h+='<div class="card"><h3>Para otra vuelta</h3>'+dif.map(w=>'<div class="row"><span>'+esc(w.t)+' <small class="mut">· '+esc(svcName(w.svc))+'</small></span><button class="btn ghost sm" data-pdif="'+esc(w.id)+'">Volver al plan</button></div>').join('')+'</div>';
+  h+=vDeportes();
   return h}
 function actTxt(p){const t=actTxt0(p);if(!p.uso)return t;const u=p.uso;return 'Vas a empezar a usar <b>'+esc(svcName(p.svc))+'</b> el '+fDM(u.f)+', cuando termines '+esc(nombres(u.t))+'. '+(p.pm>1?'Ojo: la promo corre igual mientras tanto. '+t:entreD(p.fin,u.f)>=10?'Hasta entonces la pagás sin usarla: <b>te conviene darla de baja ahora</b> (la seguís teniendo hasta el '+fDM(p.fin)+') y volver a activarla el '+fDM(addD(u.f,0,-1))+'. Desde ese día vas a necesitar unos '+pl(Math.max(1,Math.ceil(p.need/30)),'mes','meses')+'.':t)}
 function actTxt0(p){const N=esc(svcName(p.svc)),m=p.meses,ult=addD(p.start,m-1);
