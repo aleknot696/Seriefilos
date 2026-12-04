@@ -1956,7 +1956,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     case 'arrsig':S.arr.p=Math.min(2,S.arr.p+1);S.arr.res=null;render();scrollTo(0,0);break;
     case 'arrotra':toast('Las demás las sumás en Plataformas cuando termines');S.arr.otra=1;break;
     case 'arrfin':{D.ob=1;D.intro=false;const o=S.arr&&S.arr.otra;S.arr=null;save();scheduleNotifs();if(o){location.hash='plataformas';setTimeout(()=>{S.addPlat=true;render()},300)}else location.hash='inicio';break}
-    case 'pendir':location.hash=d.x;break;
+    case 'pendir':location.hash=d.x;if(d.x==='plan')setTimeout(()=>{if(!$('.trow .tdh'))toast('Cuando sumes otra serie te muestro cómo ordenarlas')},800);break;
     case 'pendocul':D.pendOcul=1;save();render();toast('Listo. La guía completa está en Ajustes');break;
     case 'introver':intro(true,false);break;
     case 'guiaver':D.tips={};D.pendOcul=0;save();location.hash='inicio';setTimeout(()=>intro(true,false),200);toast('Los consejos de cada sección vuelven a aparecer');break;
@@ -2185,7 +2185,9 @@ function guiaAgr(){const f=$('form[data-wa]'),sig=f&&f.nextElementSibling,dn=$('
 function guiaIniciar(){const P=PL();if(!P.cfg){P.cfg=true;P.desde=today();P.aviso=true}D.ob=1;D.intro=false;S.guia=0;save();scheduleNotifs();location.hash='paraver';setTimeout(guiaPintar,400)}
 function guiaFin(){S.guia=null;const g=$('#guia');if(g)g.remove();setTimeout(()=>{const p=$('#pend');if(p){p.scrollIntoView({behavior:'smooth',block:'center'});p.classList.add('tnuevo');setTimeout(()=>p.classList.remove('tnuevo'),1600)}},500);toast('¡Listo! Cuando quieras, la guía está en Ajustes')}
 function guiaIr(n){if(n>=GUIA.length){guiaFin();location.hash='inicio';return}S.guia=n;const st=GUIA[n];if(location.hash.slice(1)!==st.r)location.hash=st.r;setTimeout(guiaPintar,350)}
-const TIPS={plan:{ok:()=>S.route==='paraver'&&S.ptab==='plan'&&!S.det,t:()=>{const h=$('.trow .tdh');return h?h.closest('.trow'):$('.tlinea')},tit:'Mové series con ⋮⋮',txt:'Arrastrá una serie para cambiar el orden. Si te sale más caro, te digo cuánto.'},
+const TIPS={lista:{ok:()=>S.route==='paraver'&&S.ptab!=='plan'&&!S.det&&!S.donde&&!S.preg&&!S.wsel&&!S.wres&&!S.wbusy,t:()=>$('form[data-wa]'),tit:'Lo que estás viendo y lo que querés ver',txt:'Escribí el nombre de una serie y tocá Agregar. Tocá una serie para marcar episodios o decir hasta qué temporada viste; cuando te ponés al día, pasa sola a Vuelven.'},
+  plataformas:{ok:()=>S.route==='plataformas'&&!S.addPlat,t:()=>$('[data-act=addplat]')||$('#view .card'),tit:'Sumá las plataformas que pagás hoy',txt:'Decime si la pagás siempre o si la querés rotar, y el día que se te renueva. Los precios ya los tengo; si tenés una promo, cargala.'},
+  plan:{ok:()=>S.route==='paraver'&&S.ptab==='plan'&&!S.det&&!!$('.trow .tdh'),t:()=>{const h=$('.trow .tdh');return h?h.closest('.trow'):null},tit:'Mové series con ⋮⋮',txt:'Arrastrá una serie para cambiar el orden. Si te sale más caro, te digo cuánto.'},
   vuelven:{ok:()=>S.route==='vuelven'&&!S.qr&&!S.ssel&&!S.sres,t:()=>$('#view .hero2')||$('#view .vsec')||$('#view .qrbtn')||$('#view .vbus'),tit:'Las series que vuelven',txt:'Cuando terminás de ver una serie y se confirman nuevas temporadas, se suman a esta sección. Te aviso cuando vuelven y armo el plan para que no te pierdas el estreno.'},
   descubrir:{ok:()=>S.route==='descubrir'&&!S.info,t:()=>{const q=$('[data-cq]');return q?(q.closest('label')||q):null},tit:'Todas, en todas partes, al mismo tiempo',txt:'Buscá series en todas las plataformas al mismo tiempo, todo el catálogo disponible en un solo lugar.'}};
 function tipCheck(){if(!D.ob||S.guia!=null||S.tip||$('#intro')||S.route==='arr')return;const k=Object.keys(TIPS).find(k=>!tipOk(k)&&TIPS[k].ok());if(!k)return;if(!TIPS[k].t()){clearTimeout(tipCheck.t);tipCheck.t=setTimeout(tipCheck,800);return}S.tip=k;guiaPintar()}
