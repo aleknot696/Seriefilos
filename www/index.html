@@ -1115,7 +1115,7 @@ function regAlerts(){const out=[];
       (q.ev&&!hs?'<button class="btn sm" data-regp="'+q.id+'|dep">Sí, '+esc(q.ev.n.split(' · ')[1]||'eso')+'</button>':'')+C.map((w,j)=>'<button class="btn '+(q.ev&&!hs||j>0?'ghost ':'')+'sm" data-regp="'+q.id+'|'+esc(w.id)+'">'+esc(w.t)+'</button>').join('')+(q.ev&&hs?'<button class="btn ghost sm" data-regp="'+q.id+'|dep">'+esc(q.ev.n.split(' · ')[1]||'El deporte')+'</button>':'')+'<button class="btn ghost sm" data-regp="'+q.id+'|no">Otra cosa</button></div></div>')});
   return out}
 async function regResp(v){const [qid,r]=v.split('|'),q=(D.regPreg||[]).find(z=>z.id===qid);if(!q)return;D.regPreg=D.regPreg.filter(z=>z!==q);
-  if(r!=='dep'&&r!=='no'){const w=D.watch.find(z=>z.id===r);if(w){if(!w.ahora&&D.watch.filter(z=>z.ahora&&!z.visto).length<(+PL().sim||1))w.ahora=true;await regAsignar(w,q.min,q.t);habSumar(q.T)}}
+  if(r!=='dep'&&r!=='no'){const w=D.watch.find(z=>z.id===r);if(w){if(!w.ahora&&D.watch.filter(z=>z.ahora&&!z.visto).length<simEff())w.ahora=true;await regAsignar(w,q.min,q.t);habSumar(q.T)}}
   save();render();scheduleNotifs();if(r==='dep')toast('Listo: no lo cuento como serie')}
 function regDeshacer(id){const h=(D.regHechos||[]).find(z=>z.id===id);if(!h)return;const w=D.watch.find(z=>z.id===h.wid);
   if(w){const del=new Set(h.eps);w.vistos=(w.vistos||[]).filter(x=>!del.has(x));logVistos(-h.eps.length,w);D.regResto[w.id]=0;const E=EPC[w.tvm]&&EPC[w.tvm].e;if(E)progUpd(w,E)}
@@ -1246,15 +1246,23 @@ function restEps(x){if(x.tipo&&x.tipo!=='Serie'&&x.tipo!=='Anime')return{n:2,est
 function durW(w){if(!w)return 45;if(w.dur)return w.dur;const E=w.tvm&&EPC[w.tvm]&&EPC[w.tvm].e;if(E&&E.length){const rs=E.map(e=>+e.r).filter(x=>x>0);if(rs.length)w.dur=Math.round(rs.reduce((a,b)=>a+b,0)/rs.length)}return w.dur||45}
 const pesoW=w=>durW(w)/45;
 function logVistos(n,w){if(!n)return;const P=PL(),L=P.log,k=today();L[k]=(L[k]||0)+n;P.logMin=P.logMin||{};P.logMin[k]=Math.max(0,(P.logMin[k]||0)+n*durW(w));
-  [L,P.logMin].forEach(o=>Object.keys(o).forEach(f=>{if(entreD(f,k)>60)delete o[f]}))}
+  P.logSer=P.logSer||{};if(n>0&&w&&w.id){const a=P.logSer[k]||[];if(!a.includes(w.id))a.push(w.id);P.logSer[k]=a}
+  [L,P.logMin,P.logSer].forEach(o=>Object.keys(o).forEach(f=>{if(entreD(f,k)>60)delete o[f]}))}
 /* minutos por día de las últimas 4 semanas, sin contar pausas de 5 días o más sin ver nada */
 function ritmoMin(){const P=PL(),L=P.log||{},M=P.logMin||{},k=today(),v=[];for(let d=27;d>=0;d--){const f=addD(k,0,-d);v.push(M[f]!=null?M[f]:(L[f]||0)*45)}
   const ok=v.map(()=>true);let i=0;while(i<v.length){if(v[i]>0){i++;continue}let j=i;while(j<v.length&&v[j]<=0)j++;if(j-i>=5)for(let q=i;q<j;q++)ok[q]=false;i=j}
   const c=v.filter((x,i)=>ok[i]),dv=v.filter(x=>x>0).length;if(c.length<7||dv<4)return 0;return c.reduce((a,b)=>a+b,0)/c.length}
 /* ritmo que usa el plan (en "capítulos de 45 min" por día): el fijado a mano o el aprendido */
+/* cuántas series venís alternando: para cada día que viste algo, cuántas series estaban "en curso" (entre su primer y último día visto en 3 semanas) */
+function simMin(){const S2=PL().logSer||{},k=today(),ds=Object.keys(S2).filter(f=>entreD(f,k)<21&&S2[f].length).sort();if(ds.length<6)return 0;const span={};
+  ds.forEach(f=>S2[f].forEach(id=>{const z=span[id]||(span[id]=[f,f]);if(f<z[0])z[0]=f;if(f>z[1])z[1]=f}));const c=ds.map(f=>Object.values(span).filter(z=>z[0]<=f&&f<=z[1]).length);
+  return Math.max(1,Math.round(c.reduce((a,b)=>a+b,0)/c.length))}
+function simEff(){const P=PL();return P.simFijo||!P.simAuto?(+P.sim||1):P.simAuto}
 function rEff(){const P=PL();return P.ritmoFijo||!P.rAuto?(+P.ritmo||1):P.rAuto/45}
 /* una vez por semana, acercar el ritmo aprendido a lo que ves (máx. 25% de cambio) */
-function ritmoAjustar(){const P=PL();if(!P.cfg||P.ritmoFijo)return;const m=ritmoMin();if(!m)return;if(P.rAutoF&&entreD(P.rAutoF,today())<7)return;const o=P.rAuto||(+P.ritmo||1)*45;P.rAuto=Math.round(Math.min(o*1.25,Math.max(o*.75,m)));P.rAutoF=today();save()}
+function ritmoAjustar(){const P=PL();if(!P.cfg)return;
+  if(!P.ritmoFijo){const m=ritmoMin();if(m&&!(P.rAutoF&&entreD(P.rAutoF,today())<7)){const o=P.rAuto||(+P.ritmo||1)*45;P.rAuto=Math.round(Math.min(o*1.25,Math.max(o*.75,m)));P.rAutoF=today();save()}}
+  /* series a la vez: de a una por semana */if(!P.simFijo){const n=simMin();if(n&&!(P.simAutoF&&entreD(P.simAutoF,today())<7)){const o=P.simAuto||+P.sim||1;P.simAuto=Math.min(10,Math.max(1,n>o?o+1:n<o?o-1:o));P.simAutoF=today();save()}}}
 const fmtMin=m=>{m=Math.round(m/5)*5;return m>=60?Math.floor(m/60)+' h'+(m%60?' '+(m%60)+' min':''):Math.max(5,m)+' min'};
 function ritmoVisto(){const L=PL().log,k=today(),ds=Object.keys(L).filter(f=>entreD(f,k)<14);if(ds.length<4)return 0;return ds.reduce((a,f)=>a+L[f],0)/14}
 const esFijo=s=>D.subs.some(x=>x.svc===s&&!x.rot&&!x.pausa);
@@ -1288,7 +1296,7 @@ function planCalc0(ov){ov=ov||{};const P=PL(),r=rEff(),hoy=today();
   pend2.forEach(w=>{const e=restEps(w);if(!e.n)return;const sp=sepOf(w),k=w.svc+(sp?'#'+sp:'');(g[k]=g[k]||{svc:w.svc,key:k,opt:!!(ov.sep&&ov.sep[w.id]),it:[],eps:0,est:false,ord:1e9,ahora:false});g[k].it.push(w);g[k].eps+=e.n*pesoW(w);g[k].est=g[k].est||e.est;g[k].ord=Math.min(g[k].ord,ordOf(w)!=null?ordOf(w):1e9);g[k].ahora=g[k].ahora||!!w.ahora});
   Object.values(g).forEach(G=>G.it.sort((a,b)=>(ordOf(a)!=null?ordOf(a):1e9)-(ordOf(b)!=null?ordOf(b):1e9)));
   const all=Object.values(g),fijas=all.filter(x=>esFijo(x.svc)||depActivo(x.svc)),esperan=all.filter(x=>!fijas.includes(x)&&depProx(x.svc,120)),rot=all.filter(x=>!fijas.includes(x)&&!esperan.includes(x));
-  const sim=+P.sim||1,rR=r,Fa=D.watch.filter(w=>w.ahora&&!w.visto&&w.svc&&esFijo(w.svc)).reduce((a,w)=>a+restEps(w).n*pesoW(w),0);
+  const sim=simEff(),rR=r,Fa=D.watch.filter(w=>w.ahora&&!w.visto&&w.svc&&esFijo(w.svc)).reduce((a,w)=>a+restEps(w).n*pesoW(w),0);
   const price0=s=>{const x=D.subs.find(z=>z.svc===s);return x?subFinK(x):cheapest(s)};
   const act0=s=>subActual(s)||D.subs.some(x=>x.svc===s&&x.rot&&!x.pausa&&!x.alta)?1:0;const sepK=G=>!!(G.key&&G.key.indexOf('#')>0);rot.sort((a,b)=>(sepK(b)?0:act0(b.svc))-(sepK(a)?0:act0(a.svc))||(b.ahora?1:0)-(a.ahora?1:0)||a.ord-b.ord||b.it.length-a.it.length||(price0(a.svc)||9e9)-(price0(b.svc)||9e9));
   const FA=D.watch.filter(w=>w.ahora&&!w.visto&&w.svc&&esFijo(w.svc)),uno=sim===1&&Fa>0,ini=uno?addD(hoy,0,Math.ceil(Fa/rR)):hoy;
@@ -1334,7 +1342,7 @@ function planCalc0(ov){ov=ov||{};const P=PL(),r=rEff(),hoy=today();
 function ahoraFin(L,r){const rest=L.map(x=>restEps(x).n*pesoW(x)),fin={};let d=0;
   while(rest.some(n=>n>1e-9)&&d<730){const act=rest.map((n,i)=>n>1e-9?i:-1).filter(i=>i>=0),q=r/act.length;act.forEach(i=>{rest[i]-=q;if(rest[i]<=1e-9&&fin[i]==null)fin[i]=d});d++}
   return L.map((x,i)=>fin[i]!=null?addD(today(),0,fin[i]):null)}
-function ahoraList(){const sim=+PL().sim||1,A=D.watch.filter(w=>w.ahora&&!w.visto);if(A.length)return{L:A,auto:false};
+function ahoraList(){const sim=simEff(),A=D.watch.filter(w=>w.ahora&&!w.visto);if(A.length)return{L:A,auto:false};
   const pc=planCalc(),pr=pc.pasos.find(p=>!p.estr);return{L:pr?pr.it.filter(w=>!w.estr).slice(0,sim):[],auto:true}}
 /* plataformas a las que les toca el turno con 2 o más series sin empezar: hay que preguntar con cuál arrancás */
 function arrDudas(){if(!PL().cfg)return [];const hoy=today(),R=[];let pc;try{pc=planCalc()}catch(e){return []}
@@ -1507,7 +1515,7 @@ function tSoltar(e){const g=tArr;if(!g||(e&&e.pointerId!==g.pid))return;tArr=nul
   g.fl.classList.remove('up');g.fl.classList.add('baja');g.fl.style.top=dest+'px';
   setTimeout(()=>{g.fl.remove();g.hole.remove();g.row.classList.remove('tfant');document.body.classList.remove('tdrag');document.querySelectorAll('#view .ton').forEach(z=>z.classList.remove('ton'));document.querySelectorAll('#view .thole').forEach(z=>z.remove());
   if(!t)return;
-  if(t.hoy){const w=D.watch.find(z=>z.id===g.id),A=D.watch.filter(z=>z.ahora&&!z.visto);if(!w)return;if(A.length>=(+PL().sim||1)){toast('Ya estás viendo '+pl(A.length,'serie')+': pausá una o cambiá cuántas ves a la vez');return}w.ahora=true;delete w.diferir;pregAbrir(w);save();render();okFx();return}
+  if(t.hoy){const w=D.watch.find(z=>z.id===g.id),A=D.watch.filter(z=>z.ahora&&!z.visto);if(!w)return;if(false){toast('Ya estás viendo '+pl(A.length,'serie')+': pausá una o cambiá cuántas ves a la vez');return}w.ahora=true;delete w.diferir;pregAbrir(w);save();render();okFx();return}
   if(t.est){const w=D.watch.find(z=>z.id===g.id),x=D.series.find(z=>z.id===t.est);if(!w||!x)return;D.planUndo={ords:UNDO(),svc:null,promoAntes:null,mov:1,nota:'Juntaste '+w.t+' con el estreno de '+x.t+'.'};w.juntaEst=t.est;w.pin=1;delete w.sep;delete w.ahora;vib(10);save();render();return}
   const o=lineaOrden();o.forEach(x=>x.ids=x.ids.filter(id=>id!==g.id));if(t.k!=null)o[t.k].ids.splice(t.pos!=null?Math.min(t.pos,o[t.k].ids.length):o[t.k].ids.length,0,g.id);else o.splice(t.g,0,{svc:g.svc,ids:[g.id]});vib(10);const quiero=o.filter(x=>x.ids.length).findIndex(x=>x.ids.includes(g.id));
   const antes=UNDO(),wt=D.watch.find(z=>z.id===g.id);D.planUndo={ords:antes,svc:null,promoAntes:null,mov:1,nota:'Moviste '+(wt?wt.t:'una serie')+'.'};lineaAplicar(o,g.id);
@@ -1519,7 +1527,7 @@ function tSoltar(e){const g=tArr;if(!g||(e&&e.pointerId!==g.pid))return;tArr=nul
 document.addEventListener('pointerup',tSoltar);document.addEventListener('pointercancel',tSoltar);
 function vPlanCfg(enAjustes){const P=PL();
   return '<div class="card"><h2>'+(enAjustes?'Mi plan':'Armemos tu plan')+'</h2>'+(enAjustes?'':'<p class="hint">Con esto la app calcula cuánto tardás en ver cada cosa y qué plataforma te conviene activar en cada momento.</p>')+
-  (enAjustes&&!S.cfgEd?'<div class="sep" style="margin-top:10px"><p style="margin:0">Mirás <b>'+pl(+P.sim||1,'serie')+' a la vez</b> y tu ritmo es <b>'+ritmoLbl()+'</b>.</p><p class="hint" style="margin:4px 0 0">'+(P.ritmoFijo?'Lo fijaste vos: el plan no lo cambia.':P.rAuto?'Lo aprendí de lo que viste en las últimas semanas (sin contar las pausas). Se ajusta solo, de a poco.':'Por ahora uso el que elegiste; cuando marques lo que ves durante un par de semanas, lo ajusto solo.')+'</p><div class="acts"><button class="btn ghost sm" data-act="cfged">'+(P.ritmoFijo?'Cambiar':'Fijarlo a mano')+'</button>'+(P.ritmoFijo?'<button class="btn ghost sm" data-act="ritmoauto">Que lo aprenda solo</button>':'')+'</div></div>':
+  (enAjustes&&!S.cfgEd?'<div class="sep" style="margin-top:10px"><p style="margin:0">Mirás <b>'+pl(simEff(),'serie')+' a la vez</b> y tu ritmo es <b>'+ritmoLbl()+'</b>.</p><p class="hint" style="margin:4px 0 0">'+(P.ritmoFijo&&P.simFijo?'Lo fijaste vos: el plan no lo cambia.':(P.rAuto||P.simAuto)?'Lo aprendo de lo que viste en las últimas semanas (sin contar las pausas) y lo ajusto solo, de a poco.'+(P.ritmoFijo||P.simFijo?' '+(P.ritmoFijo?'El ritmo':'Las series a la vez')+' lo fijaste vos.':''):'Por ahora uso lo que elegiste; cuando marques lo que ves durante un par de semanas, lo ajusto solo.')+'</p><div class="acts"><button class="btn ghost sm" data-act="cfged">'+(P.ritmoFijo||P.simFijo?'Cambiar':'Fijarlo a mano')+'</button>'+(P.ritmoFijo||P.simFijo?'<button class="btn ghost sm" data-act="ritmoauto">Que lo aprenda solo</button>':'')+'</div></div>':
   '<h3 style="margin:14px 0 8px">¿Cuántas series mirás a la vez?</h3><div class="numcar" role="group" aria-label="Series a la vez">'+[1,2,3,4,5,6,7,8,9,10].map(n=>'<button type="button" data-psim="'+n+'" aria-pressed="'+(+P.sim===n)+'">'+n+'</button>').join('')+'</div>'+
   '<h3 style="margin:14px 0 8px">¿A qué ritmo?</h3><div class="card eps" style="padding:0 14px;margin:0">'+RITMOS.map((x,i)=>'<label><input type="radio" name="pritmo" data-pritmo="'+i+'"'+(Math.abs(P.ritmo-x[0])<.01?' checked':'')+'><span>'+x[1]+(x[2]?'<br><small class="mut">'+x[2]+'</small>':'')+'</span></label>').join('')+'</div>')+
   '<h3 style="margin:14px 0 8px">Aviso diario</h3><label style="flex-direction:row;align-items:center;gap:10px;color:var(--ink);font-size:15px"><input type="checkbox" data-paviso'+(P.aviso?' checked':'')+' style="width:22px;height:22px;min-height:0;margin:0">Preguntarme todos los días qué vi</label>'+
@@ -1756,7 +1764,7 @@ V.addEventListener('input',e=>{const t=e.target,d=t.dataset;
   if(d.subvia!=null){const x=D.subs[+d.subvia];if(t.value==='directo')delete x.via;else x.via=t.value;save();render();return}
   if(d.subprueba!=null){const x=D.subs[+d.subprueba];if(/^\d{4}-\d{2}-\d{2}$/.test(t.value))x.prueba=t.value;else delete x.prueba;save();render();return}
   if(d.subren!=null){const x=D.subs[+d.subren],v=parseInt(t.value,10);if(v>=1&&v<=31)x.renueva=v;else delete x.renueva;save();return}
-  if(d.pritmo!=null){const P=PL();P.ritmo=RITMOS[+d.pritmo][0];if(S.route==='ajustes'){P.ritmoFijo=1}save();render();return}
+  if(d.pritmo!=null){const P=PL();P.ritmo=RITMOS[+d.pritmo][0];if(S.route==='ajustes'){P.ritmoFijo=1;delete P.rAuto}save();render();return}
   if(d.paviso!=null){PL().aviso=t.checked;save();scheduleNotifs();render();return}
   if(d.presp!=null){if(t.value)PL().resp=t.value;save();scheduleNotifs();return}
   if(d.wsselsvc!=null&&S.wsel){S.wsel.svc=t.value;return}
@@ -1818,8 +1826,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(d.qr!=null){const k=+d.qr;if(QR.sel.has(k))QR.sel.delete(k);else QR.sel.add(k);render();return}
   if(d.dgtv!=null){diagTv(d.dgtv);return}
   if(d.hoyp!=null||d.hoym!=null){const k=d.hoyp??d.hoym,N=S.hoyN=S.hoyN||{};N[k]=Math.max(0,(N[k]||0)+(d.hoyp!=null?1:-1));render();return}
-  if(d.psim!=null){PL().sim=+d.psim;const A=D.watch.filter(w=>w.ahora&&!w.visto);A.slice(+d.psim).forEach(w=>delete w.ahora);save();render();return}
-  if(d.pahora!=null){const w=D.watch.find(z=>z.id===d.pahora),A=D.watch.filter(z=>z.ahora&&!z.visto);if(!w)return;if(A.length>=(+PL().sim||1)){toast('Ya estás viendo '+pl(A.length,'serie')+': pausá una o cambiá cuántas ves a la vez');return}w.ahora=true;delete w.diferir;pregAbrir(w);save();render();if(S.preg)scrollTo(0,0);return}
+  if(d.psim!=null){PL().sim=+d.psim;if(S.route==='ajustes'){PL().simFijo=1;delete PL().simAuto}const A=D.watch.filter(w=>w.ahora&&!w.visto);A.slice(+d.psim).forEach(w=>delete w.ahora);save();render();return}
+  if(d.pahora!=null){const w=D.watch.find(z=>z.id===d.pahora),A=D.watch.filter(z=>z.ahora&&!z.visto);if(!w)return;if(false){toast('Ya estás viendo '+pl(A.length,'serie')+': pausá una o cambiá cuántas ves a la vez');return}w.ahora=true;delete w.diferir;pregAbrir(w);save();render();if(S.preg)scrollTo(0,0);return}
   if(d.pquitar!=null){const w=D.watch.find(z=>z.id===d.pquitar);if(w)delete w.ahora;save();render();return}
   if(d.pdos!=null){const P=PL();if(P.dos[d.pdos])delete P.dos[d.pdos];else P.dos[d.pdos]=1;save();render();return}
   if(d.pdif!=null){const w=D.watch.find(z=>z.id===d.pdif);if(w){if(w.diferir)delete w.diferir;else{w.diferir=true;delete w.ahora}}save();render();return}
@@ -1899,7 +1907,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     case 'planundo':{const U=D.planUndo;if(U){undoAplicar(U.ords);const x=D.subs.find(z=>z.svc===U.svc);if(x){if(U.promoAntes)x.promo=U.promoAntes;else delete x.promo}}D.planUndo=null;save();render();break}
     case 'arrluego':D.arrLuego=today();save();render();break;
     case 'irrec':{const e=$('#usarrec');if(e)e.scrollIntoView({behavior:'smooth',block:'center'});break}
-    case 'ritmoauto':{const P=PL();delete P.ritmoFijo;P.rAutoF='';ritmoAjustar();save();render();toast('Listo: voy a aprender tu ritmo de lo que ves');break}
+    case 'ritmoauto':{const P=PL();delete P.ritmoFijo;delete P.simFijo;P.rAutoF='';P.simAutoF='';ritmoAjustar();save();render();toast('Listo: voy a aprender tu ritmo de lo que ves');break}
     case 'pausaok':D.pausaPreg=d.v;save();render();break;
     case 'pausamarcar':D.pausaPreg=d.v;save();location.hash='paraver';break;
     case 'introver':intro(true);break;
