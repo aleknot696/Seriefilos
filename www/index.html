@@ -2091,7 +2091,7 @@ if(obEs()&&!location.hash){D.introVisto=0;setTimeout(()=>intro(true,true),0)}
 /* animación de inicio: la tele entra, se prende con el logo y aparece Empezar; al tocarlo la cámara entra en el play y arranca la guía */
 /* ===== guía sobre la app real ===== */
 const GUIA=[
- {r:'paraver',ok:()=>S.pseg!=='plan',t:()=>$('#donde')||($('[data-wq]')&&$('[data-wq]').closest('.card,form,div')),tit:()=>$('#donde')?'Contame por dónde vas':'Agregá lo que estás viendo',txt:()=>$('#donde')?'Así sé cuánto te falta y lo pongo en tu plan. Después lo voy marcando solo.':'Escribí el nombre y tocá la serie: la plataforma la busco yo. Sumá también lo que tenés ganas de ver.',b:'Ya agregué'},
+ {r:'paraver',t:()=>guiaAgr().el,tit:()=>guiaAgr().tit,txt:()=>guiaAgr().txt,b:'Siguiente',b2:()=>guiaAgr().otra},
  {r:'plataformas',t:()=>{const a=$('[data-act=addplat]');return a||$('#view .card:last-of-type')},tit:()=>'Sumá las plataformas que pagás hoy',txt:()=>'Decime si la pagás siempre o si la querés rotar, y el día que se te renueva. Los precios ya los tengo; si tenés una promo, cargala.',b:'Ya las cargué'},
  {r:'plan',t:()=>$('.tlinea')||$('#view .card'),tit:()=>'Este es tu plan',txt:()=>'Se armó solo: qué activar, cuándo y qué ver. Arrastrá ⋮⋮ si querés cambiar el orden y te digo cuánto cuesta.',b:'Siguiente'},
  {r:'descubrir',t:()=>{const v=$('#view');return v&&(v.children[1]||v.children[0])},tit:()=>'Descubrí qué ver',txt:()=>'Lo que estrena en tus plataformas y lo que vuelve. Tocá + y lo sumo a tu lista y a tu plan.',b:'Siguiente'},
@@ -2102,13 +2102,25 @@ function vAvisosGuia(){const P=PL(),ok=D.notifOk;
   '<div class="card"><h3 style="margin:0">¿Qué viste hoy?</h3><p class="hint" style="margin:4px 0 10px">A la noche te pregunto qué viste, con un toque y sin abrir la app. Así aprendo tu ritmo.</p><label style="flex-direction:row;align-items:center;gap:10px;color:var(--ink);font-size:15px"><input type="checkbox" data-paviso'+(P.aviso?' checked':'')+' style="width:22px;height:22px;min-height:0;margin:0">Preguntarme todos los días a las '+esc(horaAviso())+'</label><p class="hint" style="margin:6px 0 0">La hora la cambiás en Ajustes.</p></div>'+
   '<div class="card"><h3 style="margin:0">Seguimiento automático <span class="tag">En prueba</span></h3><p class="hint" style="margin:4px 0 10px">Si tenés una Smart TV (LG o Samsung) en el mismo wifi, marco solo lo que mirás. Prendé la tele para buscarla.</p>'+tvLista(true)+'</div>'+
   '<button class="btn" style="width:100%;margin-top:6px" data-act="guiasig">Siguiente</button>'}
+/* paso 1 de la guía: acompaña cada momento de agregar una serie */
+function guiaAgr(){const f=$('form[data-wa]'),sig=f&&f.nextElementSibling,dn=$('#donde');
+  if(dn)return{el:dn,tit:'Contame por dónde vas',txt:'“La estoy viendo” y elegí el capítulo, o “La vi completa”. Si todavía no la empezaste, “No la empecé”.'};
+  if(S.wsel)return{el:sig,tit:'Confirmá la plataforma',txt:'Fijate que sea la plataforma donde la ves y tocá “Agregar a mi lista”.'};
+  if(S.wbusy||S.wres)return{el:sig&&sig.classList.contains('card')?sig:f,tit:'Tocá la serie correcta',txt:'Fijate el año y la plataforma. Si no aparece, probá con el nombre en inglés.'};
+  const n=D.watch.filter(w=>!w.visto).length;
+  if(n)return{el:f,tit:n===1?'¡Agregada! ¿Otra más?':'Ya tenés '+n+' en tu lista',txt:'Sumá otra que estés viendo o que quieras ver. Cuando termines, tocá Siguiente.'};
+  return{el:f,tit:'Agregá lo que estás viendo',txt:'Escribí el nombre de una serie y tocá Agregar.'}}
 function guiaIniciar(){const P=PL();if(!P.cfg){P.cfg=true;P.desde=today();P.aviso=true}D.ob=1;D.intro=false;S.guia=0;save();scheduleNotifs();location.hash='paraver';setTimeout(guiaPintar,400)}
 function guiaFin(){S.guia=null;const g=$('#guia');if(g)g.remove();setTimeout(()=>{const p=$('#pend');if(p){p.scrollIntoView({behavior:'smooth',block:'center'});p.classList.add('tnuevo');setTimeout(()=>p.classList.remove('tnuevo'),1600)}},500);toast('¡Listo! Cuando quieras, la guía está en Ajustes')}
 function guiaIr(n){if(n>=GUIA.length){guiaFin();location.hash='inicio';return}S.guia=n;const st=GUIA[n];if(location.hash.slice(1)!==st.r)location.hash=st.r;setTimeout(guiaPintar,350)}
 function guiaPintar(){if(S.guia==null)return;const st=GUIA[S.guia];let g=$('#guia');if(!g){g=document.createElement('div');g.id='guia';document.body.append(g)}
   const el=st.t();if(!el){g.innerHTML='';return}if(location.hash.slice(1)!==st.r){g.innerHTML='';return}const r0=el.getBoundingClientRect();if(r0.top<70||r0.top>innerHeight*.55){scrollBy(0,r0.top-90);}
-  const r=el.getBoundingClientRect(),H=innerHeight,top=Math.max(8,r.top-6),h=Math.min(r.height+12,H*.55),abajo=top+h+190<H;
-  g.innerHTML='<div class="gh" style="top:'+top+'px;height:'+h+'px;left:'+Math.max(6,r.left-6)+'px;width:'+Math.min(innerWidth-12,r.width+12)+'px"></div><div class="gt" style="'+(abajo?'top:'+(top+h+14):'bottom:'+(H-top+14))+'px"><i class="'+(abajo?'ar':'ab')+'"></i><small>GUÍA · '+(S.guia+1)+' DE '+GUIA.length+'</small><b>'+esc(st.tit())+'</b><p>'+esc(st.txt())+'</p><div><button type="button" data-guiasal>Saltar guía</button><button type="button" data-guiasig>'+esc(st.b)+'</button></div></div>'}
+  const r=el.getBoundingClientRect(),H=innerHeight,nav=($('nav.tabs')||{offsetHeight:80}).offsetHeight+24,top=Math.max(8,r.top-6);let h=Math.min(r.height+12,H-nav-top);
+  g.innerHTML='<div class="gh"></div><div class="gt"><i></i><small>GUÍA · '+(S.guia+1)+' DE '+GUIA.length+'</small><b>'+esc(st.tit())+'</b><p>'+esc(st.txt())+'</p><div><button type="button" data-guiasal>Saltar guía</button><button type="button" data-guiasig>'+esc(st.b)+'</button></div></div>';
+  const gt=g.querySelector('.gt'),gh=g.querySelector('.gh'),th=gt.offsetHeight,dAb=H-nav-(top+h),dAr=top-8;let pos;
+  if(dAb>=th+16)pos='abajo';else if(dAr>=th+16)pos='arriba';else{pos=dAb>=dAr?'abajo':'arriba';if(pos==='abajo')h=Math.max(60,H-nav-th-16-top);gt.classList.add('chico')}
+  gh.style.cssText='top:'+top+'px;height:'+h+'px;left:'+Math.max(6,r.left-6)+'px;width:'+Math.min(innerWidth-12,r.width+12)+'px';
+  if(pos==='abajo'){gt.style.top=Math.min(top+h+14,H-nav-th)+'px';gt.querySelector('i').className='ar'}else{gt.style.top=Math.max(6,top-th-14)+'px';gt.querySelector('i').className='ab'}}
 document.addEventListener('click',e=>{if(e.target.closest('[data-guiasig]')){guiaIr(S.guia+1);return}if(e.target.closest('[data-guiasal]'))guiaFin()});
 addEventListener('scroll',()=>{if(S.guia!=null){clearTimeout(guiaPintar.t);guiaPintar.t=setTimeout(guiaPintar,120)}},{passive:true});
 function intro(forzar,guia){if(!forzar&&D.introVisto)return false;D.introVisto=1;save();const red=matchMedia('(prefers-reduced-motion: reduce)').matches;
