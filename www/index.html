@@ -2160,18 +2160,25 @@ document.addEventListener('keydown',e=>{const hnd=e.target.closest&&e.target.clo
   if(e.key==='ArrowUp'&&row.previousElementSibling)L.insertBefore(row,row.previousElementSibling);else if(e.key==='ArrowDown'&&row.nextElementSibling)L.insertBefore(row.nextElementSibling,row);filaGuardar(L);const n=document.querySelector('.drow[data-wid="'+CSS.escape(id)+'"] .dh');if(n)n.focus()});
 /* Botón atrás de Android: cierra lo abierto, vuelve a la pantalla anterior y solo sale desde Inicio */
 const HST=[location.hash||'#inicio'];let hNav=false;
-window.addEventListener('hashchange',()=>{const h=location.hash||'#inicio';if(hNav){hNav=false;return}if(HST[HST.length-1]!==h)HST.push(h);if(HST.length>50)HST.splice(1,1)});
+const TABS=['#inicio','#plataformas','#paraver','#vuelven','#descubrir'];
+window.addEventListener('hashchange',()=>{const h=location.hash||'#inicio';if(hNav){hNav=false;return}if(TABS.includes(h)){HST.length=0;HST.push(h);return}if(HST[HST.length-1]!==h)HST.push(h);if(HST.length>20)HST.splice(1,1)});
 const irA=h=>{if((location.hash||'#inicio')===h)return;hNav=true;location.replace(h)};
 function atras(){
   if(S.route==='arr'&&S.arr&&S.arr.p>0){S.arr.p--;S.arr.res=null;render();scrollTo(0,0);return true}
   
   const m=document.querySelector('.modal');if(m){const c=m.querySelector('[data-a="0"]');if(c)c.click();else m.remove();return true}
+  if($('#gmenu')){gMenuCerrar();return true}
+  if(S.tip){tipFin();return true}
+  if(S.preg){S.preg=null;render();return true}
+  if(S.donde){S.donde=null;S.dnAnc=null;render();return true}
+  if(S.qr){S.qr=false;S.sres=null;S.ssel=null;S.sq='';render();return true}
   if(S.wsel||S.wres||S.wman||S.wbusy){S.wsel=null;S.wres=null;S.wman=false;render();return true}
   if(S.ssel||S.sres||(S.sadd&&D.series.length)){S.ssel=null;S.sres=null;S.sadd=false;render();return true}
   if(S.lres){S.lres=null;render();return true}
+  /* atrás por niveles: de una pantalla interna a la sección donde estabas; de cualquier sección a Inicio; desde Inicio, sale */
   if(HST.length>1){HST.pop();irA(HST[HST.length-1]);return true}
-  const up=S.route==='ayuda'?'#ajustes':S.det?'#paraver':S.info?'#descubrir':(S.route==='paraver'&&S.ptab==='plan')?'#paraver':S.route==='promos'?'#plataformas':S.route!=='inicio'?'#inicio':null;
-  if(up){HST[0]=up;irA(up);return true}
+  const h=location.hash||'#inicio';
+  if(h!=='#inicio'){const up=S.route==='ayuda'?'#ajustes':S.det?'#paraver':S.info?'#descubrir':h==='#plan'?'#paraver':h==='#promos'?'#plataformas':'#inicio';HST.length=0;HST.push(up);irA(up);return true}
   return false}
 if(NAT&&NAT.APP)try{NAT.APP.addListener('backButton',()=>{if(!atras())NAT.APP.exitApp()})}catch(e){}
 if(!localStorage.getItem(KEY)&&TL()&&TL().copiaLeer)TL().copiaLeer().then(r=>{if(r&&r.datos&&r.datos.length>20&&!localStorage.getItem(KEY)){localStorage.setItem(KEY,r.datos);sessionStorage.recup=1;location.replace('#inicio');location.reload()}}).catch(()=>{});
