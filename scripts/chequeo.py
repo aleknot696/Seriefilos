@@ -70,7 +70,7 @@ def espn(liga):
     return f"{len(j['events'])} eventos en la fecha"
 
 
-for liga, nom in [("soccer/arg.1", "Liga Profesional"), ("soccer/uefa.champions", "Champions"),
+for liga, nom in [("soccer/uefa.champions", "Champions"), ("soccer/eng.1", "Premier League"),
                   ("soccer/conmebol.libertadores", "Libertadores"), ("basketball/nba", "NBA"),
                   ("football/nfl", "NFL"), ("mma/ufc", "UFC")]:
     chequeo(f"ESPN · {nom}")(lambda liga=liga: espn(liga))
