@@ -1201,9 +1201,20 @@ let EVESPN=null;
 const ymdC=d=>d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
 async function espnJSON(u){try{const r=await fetchT(u,10000);if(r.ok)return await r.json()}catch(e){}
   try{if(TL()&&TL().http){const h=await TL().http({url:u,timeout:10000});if(h&&h.status===200&&h.body)return JSON.parse(h.body)}}catch(e){}return null}
-async function evDeps(forzar){const ids=(D.dep||[]).filter(id=>espnDe(id).length);if(!ids.length){EVESPN=[];return}
+/* MotoGP: calendario oficial (api.motogp.pulselive.com, sin clave). Los horarios de cada sesión se publican unas semanas antes; hasta entonces queda el día de la carrera, sin hora */
+const MGPN={RACE:'Carrera',SPRINT:'Sprint',QUALIFYING:'Clasificación'};
+async function evMoto(a,b){const out=[],ys=[...new Set([a.getFullYear(),b.getFullYear()])];
+  for(const y of ys){const L=await espnJSON('https://api.motogp.pulselive.com/motogp/v1/events?seasonYear='+y);if(!Array.isArray(L))continue;
+    L.forEach(ev=>{if(ev.kind!=='GP'||!ev.date_start)return;const gp=String(ev.name||'').trim().replace(/^GRAN[DO]? PR[EI]MIO (OF|DE|DI|DEL?) /i,'').replace(/^GRAND PRIX OF /i,'');const nom=gp?gp.charAt(0)+gp.slice(1).toLowerCase():'Gran Premio';
+      const B=(ev.broadcasts||[]).filter(x=>x.category&&x.category.acronym==='MGP'&&(MGPN[x.kind]||/^(RAC|SPR|Q2)$/.test(x.shortname||''))&&x.date_start);
+      if(B.length)B.forEach(x=>{const k=MGPN[x.kind]||(x.shortname==='SPR'?'Sprint':x.shortname==='RAC'?'Carrera':'Clasificación'),i=Date.parse(x.date_start),f=x.date_end?Date.parse(x.date_end):i+2*36e5;
+        if(!isNaN(i)&&f>a.getTime()&&i<b.getTime())out.push({id:'mg'+ev.id+(x.shortname||k),dep:'motogp',n:'MotoGP · '+k+' ('+nom+')',ini:new Date(i).toISOString(),fin:new Date(f).toISOString()})});
+      else{const d=String(ev.date_end||ev.date_start).slice(0,10),i=Date.parse(d+'T12:00:00');if(!isNaN(i)&&i>a.getTime()-864e5&&i<b.getTime())out.push({id:'mg'+ev.id,dep:'motogp',n:'MotoGP · Carrera ('+nom+')',ini:new Date(i).toISOString(),fin:new Date(i+2*36e5).toISOString(),sinHora:true})}})}
+  return out}
+async function evDeps(forzar){const ids=(D.dep||[]).filter(id=>espnDe(id).length||id==='motogp');if(!ids.length){EVESPN=[];return}
   const k='seriefilos:depev';try{const c=JSON.parse(localStorage.getItem(k)||'null');if(!forzar&&c&&Date.now()-c.t<6*36e5&&c.ids===ids.join()){EVESPN=c.e;return}}catch(e){}
   const a=new Date(),b=new Date(Date.now()+14*864e5),out=[];
+  if(ids.includes('motogp'))try{out.push(...await evMoto(a,b))}catch(e){}
   await Promise.all(ids.flatMap(id=>{const s=depBy(id);return espnDe(id).map(async c=>{
     const j=await espnJSON('https://site.api.espn.com/apis/site/v2/sports/'+c+'/scoreboard?limit=400&dates='+ymdC(a)+'-'+ymdC(b));if(!j||!j.events)return;
     j.events.forEach(e=>{const co=(e.competitions||[])[0]||{},eq=(co.competitors||[]).slice().sort((x,y)=>x.homeAway==='home'?-1:1).map(x=>(x.team&&(x.team.shortDisplayName||x.team.displayName))||(x.athlete&&x.athlete.displayName)||'').filter(Boolean);
@@ -1229,7 +1240,7 @@ function vDepSemana(){if(!(D.dep||[]).length)return '';const now=Date.now(),L=ev
   if(!L.length&&!sinEq.length)return '';
   let h='<div class="card"><h2>Deportes esta semana</h2>';
   if(L.length)h+='<div class="depag">'+L.slice(0,6).map(e=>{const w=evDonde(e),t=Date.parse(e.ini),vivo=t<=now;
-    return '<div class="depev"><div class="depcu"><b>'+(vivo?'<span class="bad">En vivo</span>':esc(evDia(t)))+'</b><small>'+hhmm(t)+'</small></div><div class="deptx"><b>'+esc(evNom(e))+'</b><small>'+esc(depBy(e.dep).n)+(w?' · '+esc(w.nom)+(w.ok&&!w.ext?' <span class="ok">✓</span>':''):'')+'</small></div></div>'}).join('')+'</div>'+(L.length>6?'<p class="mut" style="margin:6px 0 0;font-size:13px">y '+pl(L.length-6,'evento')+' más</p>':'');
+    return '<div class="depev"><div class="depcu"><b>'+(vivo?'<span class="bad">En vivo</span>':esc(evDia(t)))+'</b><small>'+(e.sinHora?'a confirmar':hhmm(t))+'</small></div><div class="deptx"><b>'+esc(evNom(e))+'</b><small>'+esc(depBy(e.dep).n)+(w?' · '+esc(w.nom)+(w.ok&&!w.ext?' <span class="ok">✓</span>':''):'')+'</small></div></div>'}).join('')+'</div>'+(L.length>6?'<p class="mut" style="margin:6px 0 0;font-size:13px">y '+pl(L.length-6,'evento')+' más</p>':'');
   const noAct=[...new Set(L.map(evDonde).filter(w=>w&&!w.ok).map(w=>w.nom))];
   if(noAct.length)h+='<p style="margin:10px 0 0;font-size:14px">Para verlos activá <b>'+esc(nombres(noAct))+'</b> antes del primero.</p>';
   sinEq.forEach(id=>{const s=depBy(id);h+=S.depEq===id?vDepEqSel(id):'<div class="sep" style="margin-top:10px"><p style="margin:0;font-size:14px"><b>'+esc(s.n)+'</b>: ¿seguís a algún equipo? Así te aviso solo de sus partidos.</p><div class="acts"><button class="btn ghost sm" data-depeq="'+esc(id)+'">Elegir equipo</button></div></div>'});
@@ -1244,6 +1255,7 @@ function vDepEqSel(id){const s=depBy(id),q=(D.depEq||{})[id]||[],T=[...new Set(e
 /* avisos: el día del evento (o la noche anterior si es temprano) y 30 minutos antes */
 function depEvNotifs(now){const modo=D.depAviso||'ambos';if(modo==='no')return [];const out=[],ok=d=>d.getTime()>now+6e4;
   evMios(now,now+7*864e5).slice(0,12).forEach(e=>{const t=Date.parse(e.ini),w=evDonde(e),nom=evNom(e),donde=w?(w.ok?' en '+w.nom:'. Activá '+w.nom+' antes'):'';
+    if(e.sinHora){const a=new Date(t);a.setHours(9,30,0,0);if(ok(a))out.push({id:hid('dv'+e.id),title:'Hoy: '+nom,body:depBy(e.dep).n+donde+'. Fijate el horario en la app de la plataforma.',isExactNotification:false,schedule:{at:a,allowWhileIdle:true}});return}
     const d=new Date(t),tem=d.getHours()<11,a=new Date(t);if(tem){a.setDate(a.getDate()-1);a.setHours(21,0,0,0)}else a.setHours(9,30,0,0);
     if(ok(a))out.push({id:hid('dv'+e.id),title:(tem?'Mañana ':'Hoy ')+hhmm(t)+': '+nom,body:depBy(e.dep).n+donde+'.',isExactNotification:false,schedule:{at:a,allowWhileIdle:true}});
     const b=new Date(t-30*6e4);if(modo==='ambos'&&ok(b))out.push({id:hid('dp'+e.id),title:'Empieza en 30 min: '+nom,body:depBy(e.dep).n+(w?(w.ok?' · '+w.nom:' · activá '+w.nom):''),isExactNotification:false,schedule:{at:b,allowWhileIdle:true}})});
