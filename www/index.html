@@ -221,6 +221,16 @@ a.gi{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}a.gi.g
 .ajtog.on{background:var(--amb)}
 .ajtog.on i{left:21px;background:#111}
 button.back{all:unset;display:inline-flex;align-items:center;gap:4px;color:var(--mut);min-height:44px;font-size:15px;margin:-6px 0 4px -6px;padding-right:8px;cursor:pointer}
+
+/* agenda de deportes */
+button.lnk{all:unset;color:var(--amb);font-weight:700;cursor:pointer}
+.depag{display:flex;flex-direction:column;gap:2px;margin-top:8px}
+.depev{display:flex;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.depev:last-child{border-bottom:0}
+.depcu{width:74px;flex:none;display:flex;flex-direction:column;white-space:nowrap}
+.depcu b{font-size:14px}.depcu small{font-size:13px;color:var(--mut)}
+.deptx{flex:1;min-width:0;display:flex;flex-direction:column}
+.deptx b{font-size:15px;font-weight:700}.deptx small{font-size:12.5px;color:var(--mut)}
 </style>
 </head>
 <body>
@@ -427,7 +437,7 @@ function notifPlan(){const out=[],now=Date.now(),at=(f,h)=>{const d=dObj(f);d.se
       add('c7'+nm+f,addD(f,0,-(+D.aviso||7)),nm+' se corta el '+fDM(f),'Te falta ver: '+tl+'.');add('c2'+nm+f,addD(f,0,-2),nm+' se corta en 2 días','Te falta: '+tl+'. Si no llegás, reactivala antes del '+fDM(f)+'.')}}
     if(x.promo){const fk=promoFin(x);add('p'+nm+fk,fk+'-01','Termina tu promo de '+nm,'Desde '+lab(addM(fk,1))+' vuelve a '+fmt(subFin(x))+' por mes.')}});
   {const hm=horaAviso().split(':').map(Number);out.unshift(...bajaNotifs(now,f=>{const d=dObj(f);d.setHours(hm[0],hm[1],0,0);return d}));out.unshift(...depNotifs(now,f=>{const d=dObj(f);d.setHours(hm[0],hm[1],0,0);return d}))}
-  out.push(...habNotifs(now));
+  out.unshift(...depEvNotifs(now));out.push(...habNotifs(now));
   return planNotifs(now).concat(anualNotifs(now),out).slice(0,60)}
 /* Avisos del plan: a la hora que eligió el usuario */
 function hoyAbrir(){S.hoy=1;S.hoyN={};if(location.hash==='#hoy')render();else location.hash='hoy'}
@@ -515,7 +525,7 @@ function vInicio(){subVencidas();const st=subTot(),pag=D.subs.filter(x=>subPaga(
   const al=alerts(),sg=sugerencia(),nx=D.series.filter(x=>x.prox&&x.prox.f&&dias(x.prox.f)>=0).sort((a,b)=>a.prox.f<b.prox.f?-1:1).slice(0,4);
   let h=vSigue()+vArranque()+vPausa()+vRevisar()+vQuietas()+(S.hoy?vHoy():'')+vPendientes(true)+(!D.notifTip&&(D.teleReg||D.teleSam)?vNotifTip(false):'');
   if(D.intro&&!D.subs.length)h+='<div class="card"><h2>Mirá más, pagá menos</h2><p class="hint" style="margin-top:8px">Cargá tus plataformas, armá tu lista de lo que querés ver y sumá las series que esperan temporada nueva. Mirá+ te dice qué plataforma activar cada mes, cuándo darte de baja sin quedarte a medias y si una promo te conviene.</p><div class="acts"><a class="btn" href="#plataformas">Cargar mis plataformas</a><button class="btn ghost" data-act="introx">Cerrar</button></div></div>';
-  {const pd=hoyPend();h+=al+(pd?vHoy(pd):'')+vAprov()+vVuelvePronto()}
+  {const pd=hoyPend();h+=al+(pd?vHoy(pd):'')+vDepSemana()+vAprov()+vVuelvePronto()}
   if(PL().cfg)h+=vAhoraInicio()+vLoQueSigue()+vPendientes(false);
   else if(sg){const{by,cand}=sugOrden(),ws=cand.slice(0,2).flatMap(k=>by[k]).slice(0,8);
     h+='<div class="card"><h2>El mes que viene</h2><div style="margin-top:8px">'+sg+'</div>'+(ws.length?'<div class="prow">'+ws.map(w=>'<a href="#ver/'+esc(w.id)+'" aria-label="'+esc(w.t)+'">'+poster(w.img,w.t)+'</a>').join('')+'</div>':'')+'</div>'}
@@ -1180,7 +1190,65 @@ async function evF1(){if(!(D.dep||[]).includes('f1'))return;const k='seriefilos:
   try{const y=new Date().getFullYear(),r=await fetchT('https://api.openf1.org/v1/sessions?year='+y,10000);if(!r.ok)return;const L=await r.json();
     EVF1=L.filter(x=>x.date_start&&x.date_end).map(x=>({dep:'f1',n:'Fórmula 1 · '+(F1N[x.session_name]||x.session_name)+(x.country_name?' ('+x.country_name+')':''),ini:x.date_start,fin:x.date_end}));
     localStorage.setItem(k,JSON.stringify({t:Date.now(),e:EVF1}))}catch(e){}}
-const eventos=()=>{const L=((CAT&&CAT.eventos)||[]).slice();if(EVF1&&EVF1.length){const f=L.filter(e=>e.dep!=='f1');return f.concat(EVF1)}return L};
+const eventos=()=>{let L=((CAT&&CAT.eventos)||[]).slice();if(EVF1&&EVF1.length)L=L.filter(e=>e.dep!=='f1').concat(EVF1);if(EVESPN&&EVESPN.length){const ds=new Set(EVESPN.map(e=>e.dep));L=L.filter(e=>!ds.has(e.dep)).concat(EVESPN)}return L};
+/* ===== Partidos y carreras: horarios de lo que seguís (ESPN, sin clave) ===== */
+const ESPN={lpf:['soccer/arg.1','soccer/arg.copa_lpf'],champions:['soccer/uefa.champions'],libertadores:['soccer/conmebol.libertadores'],sudamericana:['soccer/conmebol.sudamericana'],premier:['soccer/eng.1'],laliga:['soccer/esp.1'],nba:['basketball/nba'],nfl:['football/nfl'],ufc:['mma/ufc']};
+const EVDUR={soccer:2,basketball:2.5,football:3.5,mma:4};
+/* deportes de equipos: se avisa de los partidos de tu equipo (o de todos, si elegiste "todos") */
+const espnDe=id=>{const s=depBy(id)||{};return s.espn?[].concat(s.espn):(ESPN[id]||[])};
+const depEquipos=id=>espnDe(id).some(c=>/^(soccer|basketball|football)\//.test(c));
+let EVESPN=null;
+const ymdC=d=>d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
+async function espnJSON(u){try{const r=await fetchT(u,10000);if(r.ok)return await r.json()}catch(e){}
+  try{if(TL()&&TL().http){const h=await TL().http({url:u,timeout:10000});if(h&&h.status===200&&h.body)return JSON.parse(h.body)}}catch(e){}return null}
+async function evDeps(forzar){const ids=(D.dep||[]).filter(id=>espnDe(id).length);if(!ids.length){EVESPN=[];return}
+  const k='seriefilos:depev';try{const c=JSON.parse(localStorage.getItem(k)||'null');if(!forzar&&c&&Date.now()-c.t<6*36e5&&c.ids===ids.join()){EVESPN=c.e;return}}catch(e){}
+  const a=new Date(),b=new Date(Date.now()+14*864e5),out=[];
+  await Promise.all(ids.flatMap(id=>{const s=depBy(id);return espnDe(id).map(async c=>{
+    const j=await espnJSON('https://site.api.espn.com/apis/site/v2/sports/'+c+'/scoreboard?limit=400&dates='+ymdC(a)+'-'+ymdC(b));if(!j||!j.events)return;
+    j.events.forEach(e=>{const co=(e.competitions||[])[0]||{},eq=(co.competitors||[]).slice().sort((x,y)=>x.homeAway==='home'?-1:1).map(x=>(x.team&&(x.team.shortDisplayName||x.team.displayName))||(x.athlete&&x.athlete.displayName)||'').filter(Boolean);
+      const st=((e.status||{}).type||{}).state;if(!e.date||st==='post')return;const ini=new Date(e.date).getTime();if(isNaN(ini))return;const mma=c.startsWith('mma');
+      out.push({id:'es'+e.id,dep:id,n:s.n+' · '+(mma||eq.length!==2?e.name:eq[0]+' vs. '+eq[1]),eq:mma?[]:eq,ini:new Date(ini).toISOString(),fin:new Date(ini+(EVDUR[c.split('/')[0]]||2)*36e5).toISOString()})})})}));
+  /* si no hubo respuesta (sin internet), me quedo con lo que tenía */
+  if(!out.length&&EVESPN&&EVESPN.length)return;
+  EVESPN=out;try{localStorage.setItem(k,JSON.stringify({t:Date.now(),ids:ids.join(),e:out}))}catch(e){}}
+/* qué eventos te interesan: los de tu equipo; en F1 la clasificación, el sprint y la carrera */
+function evMios(desde,hasta){const Q=D.depEq||{};return eventos().filter(e=>{if(!(D.dep||[]).includes(e.dep))return false;const t=Date.parse(e.ini);if(t<desde||t>hasta)return false;
+    if(e.dep==='f1')return /Carrera|Clasificación|Sprint/.test(e.n);
+    if(depEquipos(e.dep)){const q=Q[e.dep]||[];if(q.includes('*'))return true;return (e.eq||[]).some(x=>q.includes(x))}
+    return true}).sort((a,b)=>Date.parse(a.ini)-Date.parse(b.ini))}
+/* dónde se ve y si ya la tenés */
+function evDonde(e){const s=depBy(e.dep);if(!s)return null;const o=depSvcOps(s)[0];if(o)return{svc:o.svc,nom:svcName(o.svc)+(o.plan?' '+planNom(o.svc,o.plan):''),ok:yaPaga(o.svc)};
+  /* se ve por fuera de las plataformas (cable, Flow, pack de fútbol): solo digo dónde */const P=depElegido(s),x=P&&(P.ops||[]).find(q=>q.ext);return x?{nom:x.ext,ok:true,ext:true}:null}
+const DIAS=['dom','lun','mar','mié','jue','vie','sáb'];
+const evDia=t=>{const d=new Date(t),h=new Date();h.setHours(0,0,0,0);const k=Math.round((new Date(t).setHours(0,0,0,0)-h)/864e5);return k===0?'Hoy':k===1?'Mañana':DIAS[d.getDay()]+' '+d.getDate()+'/'+(d.getMonth()+1)};
+const evNom=e=>e.n.split(' · ').slice(1).join(' · ')||e.n;
+/* tarjeta de Inicio: lo de los próximos 7 días */
+function vDepSemana(){if(!(D.dep||[]).length)return '';const now=Date.now(),L=evMios(now-2*36e5,now+7*864e5).filter(e=>Date.parse(e.fin)>now),Q=D.depEq||{};
+  const sinEq=(D.dep||[]).filter(id=>depEquipos(id)&&(S.depEq===id||!(Q[id]||[]).length)&&eventos().some(e=>e.dep===id&&Date.parse(e.ini)>now&&Date.parse(e.ini)<now+14*864e5));
+  if(!L.length&&!sinEq.length)return '';
+  let h='<div class="card"><h2>Deportes esta semana</h2>';
+  if(L.length)h+='<div class="depag">'+L.slice(0,6).map(e=>{const w=evDonde(e),t=Date.parse(e.ini),vivo=t<=now;
+    return '<div class="depev"><div class="depcu"><b>'+(vivo?'<span class="bad">En vivo</span>':esc(evDia(t)))+'</b><small>'+hhmm(t)+'</small></div><div class="deptx"><b>'+esc(evNom(e))+'</b><small>'+esc(depBy(e.dep).n)+(w?' · '+esc(w.nom)+(w.ok&&!w.ext?' <span class="ok">✓</span>':''):'')+'</small></div></div>'}).join('')+'</div>'+(L.length>6?'<p class="mut" style="margin:6px 0 0;font-size:13px">y '+pl(L.length-6,'evento')+' más</p>':'');
+  const noAct=[...new Set(L.map(evDonde).filter(w=>w&&!w.ok).map(w=>w.nom))];
+  if(noAct.length)h+='<p style="margin:10px 0 0;font-size:14px">Para verlos activá <b>'+esc(nombres(noAct))+'</b> antes del primero.</p>';
+  sinEq.forEach(id=>{const s=depBy(id);h+=S.depEq===id?vDepEqSel(id):'<div class="sep" style="margin-top:10px"><p style="margin:0;font-size:14px"><b>'+esc(s.n)+'</b>: ¿seguís a algún equipo? Así te aviso solo de sus partidos.</p><div class="acts"><button class="btn ghost sm" data-depeq="'+esc(id)+'">Elegir equipo</button></div></div>'});
+  const conEq=(D.dep||[]).filter(id=>depEquipos(id)&&S.depEq!==id&&(Q[id]||[]).length);
+  if(conEq.length)h+='<p class="mut" style="margin:10px 0 0;font-size:13px">'+conEq.map(id=>esc(depBy(id).n)+': '+((Q[id]||[]).includes('*')?'todos los partidos':esc(nombres(Q[id])))+' · <button type="button" class="lnk" data-depeq="'+esc(id)+'">Cambiar</button>').join('<br>')+'</p>';
+  return h+'</div>'}
+/* elegir equipos: los que juegan en las próximas dos semanas, más "todos" */
+function vDepEqSel(id){const s=depBy(id),q=(D.depEq||{})[id]||[],T=[...new Set(eventos().filter(e=>e.dep===id).flatMap(e=>e.eq||[]).concat(q.filter(x=>x!=='*')))].sort((a,b)=>a.localeCompare(b,'es'));
+  return '<div class="sep" style="margin-top:10px"><p style="margin:0 0 8px;font-size:14px"><b>'+esc(s.n)+'</b>: tocá tus equipos</p><div class="chips" style="flex-wrap:wrap">'+
+    '<button class="chip" data-depeqv="*" aria-pressed="'+q.includes('*')+'">Todos los partidos</button>'+T.map(t=>'<button class="chip" data-depeqv="'+esc(t)+'" aria-pressed="'+q.includes(t)+'">'+esc(t)+'</button>').join('')+
+    '</div><div class="acts"><button class="btn sm" data-act="depeqok">Listo</button></div></div>'}
+/* avisos: el día del evento (o la noche anterior si es temprano) y 30 minutos antes */
+function depEvNotifs(now){const modo=D.depAviso||'ambos';if(modo==='no')return [];const out=[],ok=d=>d.getTime()>now+6e4;
+  evMios(now,now+7*864e5).slice(0,12).forEach(e=>{const t=Date.parse(e.ini),w=evDonde(e),nom=evNom(e),donde=w?(w.ok?' en '+w.nom:'. Activá '+w.nom+' antes'):'';
+    const d=new Date(t),tem=d.getHours()<11,a=new Date(t);if(tem){a.setDate(a.getDate()-1);a.setHours(21,0,0,0)}else a.setHours(9,30,0,0);
+    if(ok(a))out.push({id:hid('dv'+e.id),title:(tem?'Mañana ':'Hoy ')+hhmm(t)+': '+nom,body:depBy(e.dep).n+donde+'.',isExactNotification:false,schedule:{at:a,allowWhileIdle:true}});
+    const b=new Date(t-30*6e4);if(modo==='ambos'&&ok(b))out.push({id:hid('dp'+e.id),title:'Empieza en 30 min: '+nom,body:depBy(e.dep).n+(w?(w.ok?' · '+w.nom:' · activá '+w.nom):''),isExactNotification:false,schedule:{at:b,allowWhileIdle:true}})});
+  return out}
+
 /* evento de un deporte que seguís, que pasa esa plataforma y que se superpone con el tramo */
 function evDe(svc,a,b){let best=null,bo=0;eventos().forEach(e=>{if(!(D.dep||[]).includes(e.dep))return;const s=depBy(e.dep);if(!s||!depOps(s).some(o=>o.svc===svc))return;
   const i=Date.parse(e.ini)-REG('evAntes')*6e4,f=Date.parse(e.fin)+REG('evDespues')*6e4,o=Math.min(b,f)-Math.max(a,i);if(o>bo){bo=o;best=e}});return bo>=Math.min(15*6e4,(b-a)/2)?best:null}
@@ -1804,7 +1872,7 @@ function vPromos(){$('#hero').innerHTML='';const cs=catS(),L=[];Object.keys(cs).
    (L.length?L.map(({id,p})=>{const pv=pend(id).length,i=D.subs.findIndex(x=>x.svc===id);return '<div class="it"><div class="ith"><h3>'+esc(cs[id].n)+'</h3>'+(tengo(id)?'<span class="tag">La tenés</span>':'')+'</div><p style="margin:4px 0 0">'+esc(p.t)+'</p><p class="mut" style="margin:2px 0 0;font-size:14px">'+(p.quien?esc(p.quien)+' · ':'')+(p.hasta?'hasta el '+fDM(p.hasta):'sin fecha de fin publicada')+(pv?' · '+pl(pv,'título')+' para ver':'')+'</p><div class="acts">'+(i>=0?'<button class="btn sm" data-act="promouse" data-i="'+i+'" data-j="'+pubPromos(id).indexOf(p)+'">¿Me conviene?</button>':'')+(p.url?'<a class="btn ghost sm" href="'+esc(p.url)+'" target="_blank" rel="noopener">Ver la oferta</a>':'')+'</div></div>'}).join('')
      :'<p class="empty">No hay promos públicas vigentes por ahora.</p>')+'</div><div class="card"><h2>¿Te ofrecieron una promo al darte de baja?</h2><p class="hint" style="margin-top:6px">Cargala en Plataformas, dentro de esa suscripción, con “Me ofrecieron una promo”. Te digo si te conviene según lo que tenés para ver.</p><a class="btn ghost" href="#plataformas">Ir a Plataformas</a></div>'}
 /* ===== Ajustes: lista agrupada; cada fila abre su pantalla ===== */
-const AJIC={plan:'📅',dep:'⚽',dolar:'$',tele:'📺',notif:'🔔',preg:'✓',est:'★',cortes:'✂',swipe:'↔',widget:'▦',guia:'?',datos:'⇅',coment:'✉',acerca:'i'};
+const AJIC={dep2:'🏆',plan:'📅',dep:'⚽',dolar:'$',tele:'📺',notif:'🔔',preg:'✓',est:'★',cortes:'✂',swipe:'↔',widget:'▦',guia:'?',datos:'⇅',coment:'✉',acerca:'i'};
 function ajFila(k,t,v,op){op=op||{};const ic='<span class="ajic">'+AJIC[k]+'</span>',tx='<span class="ajtx"><b>'+t+'</b>'+(v?'<small>'+v+'</small>':'')+'</span>';
   if(op.tog!=null)return '<button type="button" class="ajrow" data-act="swipe" data-v="'+(op.tog?0:1)+'" role="switch" aria-checked="'+op.tog+'">'+ic+tx+'<span class="ajtog'+(op.tog?' on':'')+'"><i></i></span></button>';
   if(op.href)return '<a class="ajrow" href="'+esc(op.href)+'">'+ic+tx+'<span class="ajch">›</span></a>';
@@ -1815,7 +1883,7 @@ function vAjustes(){$('#hero').innerHTML='';if(S.aj)return vAjSub(S.aj);const P=
   return '<h2 class="ajtit">Ajustes</h2>'+
     ajGrupo('TU PLAN',[P.cfg&&ajFila('plan','Ritmo y series a la vez',pl(simEff(),'serie')+' a la vez · '+ritmoLbl()),DEPS().length&&ajFila('dep','Deportes',(D.dep||[]).length?'Seguís '+pl((D.dep||[]).length,'deporte o competencia','deportes o competencias'):'Buscá lo que mirás'),ajFila('dolar','Dólar',+D.dolarManual?'A mano: '+fmt(dolar()):'Oficial + '+esc(rec())+'% · hoy '+fmt(dolar()))])+
     (TL()?ajGrupo('TU TELE',[ajFila('tele','Seguimiento automático',ajTeleTxt())]):'')+
-    ajGrupo('AVISOS',[LN&&ajFila('notif','Notificaciones',D.notifOk?'Activadas':'Tocá para activarlas',{ir:'avisos'}),ajFila('preg','Preguntarme qué vi',P.aviso?'Todos los días a las '+esc(horaAviso()):'Apagado',{ir:'avisos'}),ajFila('est','Estrenos',nd?pl(nd,'día')+' antes':'Apagado',{ir:'avisos'}),ajFila('cortes','Cortes y renovaciones',nc?pl(nc,'día')+' antes':'Apagado',{ir:'avisos'})])+
+    ajGrupo('AVISOS',[LN&&ajFila('notif','Notificaciones',D.notifOk?'Activadas':'Tocá para activarlas',{ir:'avisos'}),ajFila('preg','Preguntarme qué vi',P.aviso?'Todos los días a las '+esc(horaAviso()):'Apagado',{ir:'avisos'}),ajFila('est','Estrenos',nd?pl(nd,'día')+' antes':'Apagado',{ir:'avisos'}),ajFila('cortes','Cortes y renovaciones',nc?pl(nc,'día')+' antes':'Apagado',{ir:'avisos'}),(D.dep||[]).length&&ajFila('dep2','Partidos y carreras',{ambos:'El mismo día y 30 min antes',dia:'Solo el mismo día',no:'No avisar'}[D.depAviso||'ambos'],{ir:'avisos'})])+
     ajGrupo('LA APP',[ajFila('swipe','Deslizar entre secciones','',{tog:!D.swipeNo}),NAT&&ajFila('widget','Widget',D.widFondo==='trans'?'Fondo transparente':'Fondo oscuro'),ajFila('guia','Cómo funciona y guía','Qué hace cada sección y la guía inicial')])+
     ajGrupo('TUS DATOS Y AYUDA',[ajFila('datos','Copia y datos','Guardado en este celular y en tu copia de Google'),ajFila('coment','Enviar comentarios','',{href:fbMail()}),ajFila('acerca','Acerca de','Mirá+ '+VERSION+(BUILD.startsWith('__')?'':' (prueba '+BUILD+')'))])}
 function vAjSub(k){const vol='<button type="button" class="back" data-act="ajvolver">'+ico('back')+'Ajustes</button>';let h='';
@@ -1826,6 +1894,7 @@ function vAjSub(k){const vol='<button type="button" class="back" data-act="ajvol
   else if(k==='avisos'){const P=PL();h='<div class="card"><h2>Avisos</h2>'+(LN?'<div class="acts" style="margin-top:6px"><button class="btn ghost" data-act="notifs">'+(D.notifOk?'Revisar permiso de notificaciones':'Activar notificaciones')+'</button></div>':'')+
     '<h3 style="margin:16px 0 8px">Aviso diario</h3><label style="flex-direction:row;align-items:center;gap:10px;color:var(--ink);font-size:15px"><input type="checkbox" data-paviso'+(P.aviso?' checked':'')+' style="width:22px;height:22px;min-height:0;margin:0">Preguntarme todos los días qué vi</label>'+
     (P.aviso?'<div class="form" style="margin-top:8px"><label>A qué hora<input type="time" data-presp value="'+esc(horaAviso())+'"></label></div>':'')+
+    ((D.dep||[]).length?'<h3 style="margin:16px 0 8px">Partidos y carreras</h3><div class="chips" style="flex-wrap:wrap">'+[['ambos','El mismo día y 30 min antes'],['dia','Solo el mismo día'],['no','No avisar']].map(([k,t])=>'<button class="chip" data-depav="'+k+'" aria-pressed="'+((D.depAviso||'ambos')===k)+'">'+t+'</button>').join('')+'</div>'+((D.dep||[]).some(depEquipos)?'<p class="hint" style="margin:6px 0 0">En fútbol, básquet y NFL te aviso de los partidos de tus equipos. Los elegís en Inicio, en “Deportes esta semana”.</p>':''):'')+
     '<h3 style="margin:16px 0 0">Con cuánta anticipación</h3><p class="hint" style="margin:4px 0 0">0 = no avisar.</p><div class="form" style="margin-top:8px"><label>Estrenos de lo que esperás (días antes)<input inputmode="numeric" data-cfg="avisoEstreno" value="'+esc(D.avisoEstreno)+'"></label><label>Cortes y renovaciones (días antes)<input inputmode="numeric" data-cfg="aviso" value="'+esc(D.aviso)+'"></label></div></div>'}
   else if(k==='widget')h=AJ_WIDGET();
   else if(k==='guia')h=AJ_COMO()+AJ_GUIA();
@@ -1943,7 +2012,7 @@ V.addEventListener('input',e=>{const t=e.target,d=t.dataset;
   if(d.subanual!=null){const x=D.subs[+d.subanual];if(t.checked)x.anual={vence:addD(today(),12,0)};else delete x.anual;save();render();return}
   if(d.pgs!=null){S.pgs=+t.value;S.pge=null;render();return}
   if(d.pge!=null){S.pge=+t.value;render();return}
-  if(d.dep!=null){const L=D.dep=D.dep||[];if(t.checked){if(!L.includes(d.dep))L.push(d.dep);depAgregarSub()}else D.dep=L.filter(z=>z!==d.dep);save();render();scheduleNotifs();return}
+  if(d.dep!=null){const L=D.dep=D.dep||[];if(t.checked){if(!L.includes(d.dep))L.push(d.dep);depAgregarSub()}else D.dep=L.filter(z=>z!==d.dep);save();render();scheduleNotifs();evF1().then(()=>evDeps()).then(()=>{scheduleNotifs();render()});return}
   if(d.habav!=null){D.habAviso=t.checked;save();return}
   if(d.acth!=null&&S.act){S.act.f=t.value;render();return}
   if(d.actb!=null&&S.act){S.act.b=t.checked;return}
@@ -1990,13 +2059,16 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   
   
   if(d.depsi!=null||d.depno!=null){const k=d.depsi||d.depno;D.depAns=D.depAns||{};D.depAns[k]=1;D.depNo=D.depNo||{};if(d.depno)D.depNo[k]=1;else delete D.depNo[k];save();render();scheduleNotifs();toast(d.depno?'Listo: este año no la contamos':'Listo: la sumo al plan');return}
-  if(d.obdep!=null){const L=D.dep=D.dep||[];if(L.includes(d.obdep))D.dep=L.filter(z=>z!==d.obdep);else{L.push(d.obdep);S.depq='';if(S.route!=='ob')depAgregarSub()}save();render();return}
+  if(d.obdep!=null){const L=D.dep=D.dep||[];if(L.includes(d.obdep))D.dep=L.filter(z=>z!==d.obdep);else{L.push(d.obdep);S.depq='';if(S.route!=='ob')depAgregarSub()}save();render();evF1().then(()=>evDeps()).then(()=>{scheduleNotifs();render()});return}
   if(d.tvver!=null){tvVer(d.tvver);return}
   if(d.ayuok!=null){D.ayu=D.ayu||{};D.ayu[d.ayuok]=1;save();render();return}
   if(d.regini!=null){regIniciar(d.regini);return}
   if(d.samreg!=null){samReg(d.samreg);return}
    if(d.gtvreg!=null){gtvReg(d.gtvreg);return}
    if(d.aj!=null){S.aj=d.aj;render();scrollTo(0,0);return}
+   if(d.depeq!=null){S.depEq=d.depeq;render();return}
+   if(d.depeqv!=null&&S.depEq){const Q=D.depEq=D.depEq||{},v=d.depeqv;let q=(Q[S.depEq]||[]).slice();if(v==='*')q=q.includes('*')?[]:['*'];else{q=q.filter(x=>x!=='*');q=q.includes(v)?q.filter(x=>x!==v):q.concat(v)}Q[S.depEq]=q;save();render();return}
+   if(d.depav!=null){D.depAviso=d.depav;save();render();scheduleNotifs();return}
    if(d.rokureg!=null){rokuReg(d.rokureg);return}
   if(d.regp!=null){regResp(d.regp);return}
   if(d.regok!=null){D.regHechos=(D.regHechos||[]).filter(z=>z.id!==d.regok);save();render();return}
@@ -2125,6 +2197,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     
     case 'tvbuscar':tvBuscar();break;
      case 'ajvolver':S.aj=null;render();scrollTo(0,0);break;
+     case 'depeqok':S.depEq=null;render();scheduleNotifs();toast('Listo: te aviso de esos partidos');break;
      case 'gtvcod':gtvCodigo();break;
      case 'gtvcancel':gtvCancelar();break;
     case 'regparar':regParar();break;
@@ -2348,7 +2421,7 @@ function intro(forzar,guia){if(!forzar&&D.introVisto)return false;D.introVisto=1
   const sig=()=>{if(guia)arrIniciar()};o.querySelector('#introEmp').onclick=()=>{if(red){o.remove();sig();return}const esc0=o.querySelector('.escena');A().forEach(a=>{if(a.effect&&a.effect.target===esc0)a.cancel();else{a.currentTime=4600;a.play()}});if(esc0){esc0.style.willChange='transform';esc0.animate([{transform:'scale(1)'},{transform:'scale(1)',offset:.12},{transform:'scale(110)'}],{duration:1640,easing:'cubic-bezier(.7,0,.3,1)',fill:'forwards'})}setTimeout(()=>{o.classList.add('fuera');sig();setTimeout(()=>o.remove(),260)},1700)};
   return true}
 const INTRO_HTML='<div style="position:absolute;inset:0;max-width:520px;margin:0 auto"><svg viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%" xmlns="http://www.w3.org/2000/svg"><g class="escena">  <!-- piso -->  <g class="mueble0">    <line x1="0" y1="601" x2="390" y2="601" stroke="#26262c" stroke-width="2"/>    <g class="carga">      <!-- mueble -->      <rect x="110" y="516" width="170" height="74" rx="8" fill="#17171b" stroke="#ffd23f" stroke-width="3"/>      <line x1="195" y1="524" x2="195" y2="582" stroke="#ffd23f" stroke-opacity=".5" stroke-width="2"/>      <circle cx="184" cy="553" r="3" fill="#ffd23f"/><circle cx="206" cy="553" r="3" fill="#ffd23f"/>      <path d="M122 590 v10 M268 590 v10" stroke="#ffd23f" stroke-width="5" stroke-linecap="round"/>      <!-- tele -->      <rect x="182" y="496" width="26" height="20" fill="#26262c"/>      <rect x="112" y="372" width="166" height="124" rx="10" fill="#1a1a20" stroke="#3a3a42" stroke-width="3"/>      <rect x="122" y="382" width="146" height="102" rx="4" fill="#050506"/>    </g>  </g>  <!-- destello al prender -->  <rect class="linea" x="122" y="382" width="146" height="102" rx="4" fill="#f4f4f5"/>  <!-- logo (como en la app) -->  <g class="logo">    <svg x="165" y="402" width="60" height="60" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#ffd23f"/><path d="M38 30 L80 54 L38 78 Z" fill="#c99a00" stroke="#c99a00" stroke-width="8" stroke-linejoin="round"/><path d="M30 22 L72 46 L30 70 Z" fill="#0b0b0c" stroke="#0b0b0c" stroke-width="8" stroke-linejoin="round"/><circle cx="78" cy="22" r="14" fill="#0b0b0c"/><path d="M78 15v14M71 22h14" stroke="#ffd23f" stroke-width="5" stroke-linecap="round"/></svg>  </g></g></svg><div class="lema"><div style="font-family: \'Space Grotesk\', system-ui, sans-serif;font-weight:800;font-size:34px;color:#f4f4f5">Mirá<span style="color:#ffd23f">+</span></div><div style="font:15px Inter;color:#a1a1aa">Mirá más, pagá menos</div></div><button type="button" class="emp" id="introEmp">Empezar</button></div>';
-pinMigrar();try{ritmoAjustar()}catch(e){}route();if(LN)LN.checkPermissions().then(p=>{const ok=p.display==='granted';if(ok!==!!D.notifOk){D.notifOk=ok;save();render()}}).catch(()=>{});loadCat();irPedido();setTimeout(estMias,4000);setTimeout(evF1,2500);if(NAT&&NAT.APP&&NAT.APP.addListener&&TL())NAT.APP.addListener('appStateChange',st=>{if(st&&st.isActive){regLeer();irPedido()}});if(TL()&&TL().regLeer)regLeer().then(()=>{if((D.teleReg||D.teleSam||D.teleGtv||D.teleRoku)&&S.reg){if(S.reg.activo){if(D.teleReg)regIniciar(D.teleReg,true);if(D.teleSam&&!S.reg.samIp)samReg(D.teleSam,true);if(D.teleGtv&&!S.reg.gIp)gtvReg(D.teleGtv,true);if(D.teleRoku&&!S.reg.rIp)rokuReg(D.teleRoku,true)}else{D.teleReg=null;D.teleSam=null;D.teleGtv=null;D.teleRoku=null;save()}}});setTimeout(()=>serRefresh(false),1500);setTimeout(progRefresh,4000);alarmaLeer().then(()=>{scheduleNotifs();if(S.route==='paraver'||S.route==='ajustes')render()});
+pinMigrar();try{ritmoAjustar()}catch(e){}route();if(LN)LN.checkPermissions().then(p=>{const ok=p.display==='granted';if(ok!==!!D.notifOk){D.notifOk=ok;save();render()}}).catch(()=>{});loadCat();irPedido();setTimeout(estMias,4000);setTimeout(evF1,2500);if(NAT&&NAT.APP&&NAT.APP.addListener&&TL())NAT.APP.addListener('appStateChange',st=>{if(st&&st.isActive){regLeer();irPedido()}});if(TL()&&TL().regLeer)regLeer().then(()=>{if((D.teleReg||D.teleSam||D.teleGtv||D.teleRoku)&&S.reg){if(S.reg.activo){if(D.teleReg)regIniciar(D.teleReg,true);if(D.teleSam&&!S.reg.samIp)samReg(D.teleSam,true);if(D.teleGtv&&!S.reg.gIp)gtvReg(D.teleGtv,true);if(D.teleRoku&&!S.reg.rIp)rokuReg(D.teleRoku,true)}else{D.teleReg=null;D.teleSam=null;D.teleGtv=null;D.teleRoku=null;save()}}});setTimeout(()=>serRefresh(false),1500);setTimeout(progRefresh,4000);setTimeout(async()=>{await evF1();await evDeps();scheduleNotifs();if(S.route==='inicio')render()},2500);alarmaLeer().then(()=>{scheduleNotifs();if(S.route==='paraver'||S.route==='ajustes')render()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){subVencidas();render();serRefresh(false);progRefresh();alarmaLeer().then(scheduleNotifs)}});
 </script>
 </body>
