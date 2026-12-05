@@ -80,8 +80,8 @@ public class Procesador {
             long hasta = Math.max(p.getLong("p_hasta", 0), D.optLong("desde", 0));
             if (hasta == 0) { p.edit().putLong("p_hasta", now).apply(); return 0; }
             JSONArray ses = new JSONArray(p.getString("sesiones", "[]"));
-            String actApp = p.getString("act_app", ""), sApp = p.getString("s_app", "");
-            long actDesde = p.getLong("act_desde", 0), sDesde = p.getLong("s_desde", 0);
+            String actApp = p.getString("act_app", ""), sApp = p.getString("s_app", ""), gApp = p.getString("g_app", "");
+            long actDesde = p.getLong("act_desde", 0), sDesde = p.getLong("s_desde", 0), gDesde = p.getLong("g_desde", 0);
             List<Pattern[]> pats = new ArrayList<>();
             List<String> svcs = new ArrayList<>();
             JSONArray ap = D.optJSONArray("apps");
@@ -96,11 +96,13 @@ public class Procesador {
                 JSONObject s = ses.getJSONObject(i);
                 long sh = s.getLong("hasta");
                 if (sh <= hasta) continue;
-                boolean sam = "samsung".equals(s.optString("tv"));
+                String tv = s.optString("tv", "");
+                /* Samsung y Google TV no informan si se reproduce: solo el tiempo con la app abierta */
+                boolean sam = !tv.isEmpty();
                 // todavía se puede unir con lo que sigue: esperar
                 if (now - sh <= corte) break;
-                String vivo = sam ? sApp : actApp;
-                long vDesde = sam ? sDesde : actDesde;
+                String vivo = "google".equals(tv) ? gApp : sam ? sApp : actApp;
+                long vDesde = "google".equals(tv) ? gDesde : sam ? sDesde : actDesde;
                 if (!vivo.isEmpty() && vivo.equals(s.optString("app")) && vDesde - sh <= corte && i == ultimoIndice(ses, s.optString("tv", ""))) break;
                 maxH = Math.max(maxH, sh);
                 String svc = "";

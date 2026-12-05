@@ -39,7 +39,7 @@ public class TeleServicio extends Service {
     static final String PARAR = "ar.miramas.app.TELE_PARAR";
     private static final String CANAL = "tele_min";
     private volatile boolean vivo;
-    private Thread hilo, hiloS;
+    private Thread hilo, hiloS, hiloG;
     private OkHttpClient cli;
     private volatile WebSocket ws;
     private PowerManager.WakeLock wl;
@@ -130,6 +130,8 @@ public class TeleServicio extends Service {
             hilo.start();
             hiloS = new Thread(this::bucleSamsung, "samsung");
             hiloS.start();
+            hiloG = new Thread(this::bucleGoogle, "google");
+            hiloG.start();
         }
         return START_STICKY;
     }
@@ -174,7 +176,9 @@ public class TeleServicio extends Service {
         if (w != null) w.cancel();
         if (hilo != null) hilo.interrupt();
         if (hiloS != null) hiloS.interrupt();
+        if (hiloG != null) hiloG.interrupt();
         cerrarS(prefs(this).getLong("s_visto", System.currentTimeMillis()));
+        cerrarG(prefs(this).getLong("g_visto", System.currentTimeMillis()));
         cerrarSesion(System.currentTimeMillis());
         Procesador.procesar(this);
         soltarLocks();
@@ -235,7 +239,7 @@ public class TeleServicio extends Service {
         SharedPreferences p = prefs(this);
         String ip = p.getString("ip", ""), reg = p.getString("reg", "");
         if (ip.isEmpty() || reg.isEmpty()) {
-            if (p.getString("sam_ip", "").isEmpty()) { vivo = false; stopSelf(); }
+            if (p.getString("sam_ip", "").isEmpty() && p.getString("g_ip", "").isEmpty()) { vivo = false; stopSelf(); }
             return false;
         }
         BlockingQueue<String> q = new LinkedBlockingQueue<>();
@@ -402,6 +406,78 @@ public class TeleServicio extends Service {
         if (hasta - desde >= 60000) {
             try {
                 e.putString("sesiones", Procesador.agregarSesion(p, new JSONObject().put("app", act).put("desde", desde).put("hasta", hasta).put("tv", "samsung")).toString());
+            } catch (Exception x) { }
+        }
+        e.apply();
+    }
+
+    /* ===== Google TV / Android TV: la tele avisa qué app está en pantalla (no si reproduce) ===== */
+    private void bucleGoogle() {
+        while (vivo) {
+            try {
+                final SharedPreferences p = prefs(this);
+                String ip = p.getString("g_ip", "");
+                long now = System.currentTimeMillis();
+                byte[] k = b64(p.getString("g_key", "")), c = b64(p.getString("g_cert", ""));
+                if (ip.isEmpty() || k == null || c == null || !enVentana(now)) {
+                    cerrarG(p.getLong("g_visto", now));
+                    Procesador.procesar(this);
+                    Thread.sleep(60000);
+                    continue;
+                }
+                long espera = 30000;
+                try {
+                    GoogleTv.escuchar(ip, k, c, new GoogleTv.Oyente() {
+                        public void app(String pk) {
+                            p.edit().putString("g_ult", pk).remove("g_error").apply();
+                            if (GoogleTv.esSistema(pk)) cerrarG(System.currentTimeMillis()); else registrarG(pk);
+                        }
+                        public void encendida(boolean si) { if (!si) cerrarG(System.currentTimeMillis()); }
+                        public void vivo() { tocarG(); }
+                        public boolean seguir() { return vivo && (enVentana(System.currentTimeMillis()) || !prefs(TeleServicio.this).getString("g_app", "").isEmpty()); }
+                        public void equipo(String marca, String modelo) { p.edit().putString("g_equipo", (marca + " " + modelo).trim()).apply(); }
+                    });
+                } catch (GoogleTv.NoEmparejada e) {
+                    /* la tele se reseteó o borró el permiso: hay que volver a emparejar desde la app */
+                    p.edit().putString("g_error", "emparejar").apply();
+                    espera = 10 * 60000L;
+                } catch (Exception e) { /* tele apagada o fuera del Wi-Fi */ }
+                cerrarG(prefs(this).getLong("g_visto", System.currentTimeMillis()));
+                Procesador.procesar(this);
+                Thread.sleep(espera);
+            } catch (InterruptedException e) { return; } catch (Exception e) {
+                try { Thread.sleep(60000); } catch (InterruptedException x) { return; }
+            }
+        }
+    }
+
+    static byte[] b64(String s) {
+        if (s == null || s.isEmpty()) return null;
+        try { return android.util.Base64.decode(s, android.util.Base64.NO_WRAP); } catch (Exception e) { return null; }
+    }
+
+    private synchronized void tocarG() {
+        SharedPreferences p = prefs(this);
+        if (!p.getString("g_app", "").isEmpty()) p.edit().putLong("g_visto", System.currentTimeMillis()).apply();
+    }
+
+    private synchronized void registrarG(String app) {
+        SharedPreferences p = prefs(this);
+        long now = System.currentTimeMillis();
+        if (app.equals(p.getString("g_app", ""))) { p.edit().putLong("g_visto", now).apply(); return; }
+        cerrarG(now);
+        p.edit().putString("g_app", app).putLong("g_desde", now).putLong("g_visto", now).apply();
+    }
+
+    private synchronized void cerrarG(long hasta) {
+        SharedPreferences p = prefs(this);
+        String act = p.getString("g_app", "");
+        if (act.isEmpty()) return;
+        long desde = p.getLong("g_desde", hasta);
+        SharedPreferences.Editor e = p.edit().remove("g_app").remove("g_desde").remove("g_visto");
+        if (hasta - desde >= 60000) {
+            try {
+                e.putString("sesiones", Procesador.agregarSesion(p, new JSONObject().put("app", act).put("desde", desde).put("hasta", hasta).put("tv", "google")).toString());
             } catch (Exception x) { }
         }
         e.apply();

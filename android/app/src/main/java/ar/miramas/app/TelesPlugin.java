@@ -251,6 +251,12 @@ public class TelesPlugin extends Plugin {
         r.put("repDesde", p.getLong("rep_desde", 0));
         r.put("md", p.getString("md", ""));
         r.put("mdOk", p.getBoolean("md_ok", false));
+        r.put("gIp", p.getString("g_ip", ""));
+        r.put("gApp", p.getString("g_app", ""));
+        r.put("gDesde", p.getLong("g_desde", 0));
+        r.put("gUlt", p.getString("g_ult", ""));
+        r.put("gError", p.getString("g_error", ""));
+        r.put("gEquipo", p.getString("g_equipo", ""));
         call.resolve(r);
     }
 
@@ -267,6 +273,116 @@ public class TelesPlugin extends Plugin {
         android.content.SharedPreferences.Editor e = TeleServicio.prefs(getContext()).edit();
         String ip = call.getString("ip", "");
         if (ip.isEmpty()) e.remove("sam_ip").remove("sam_ids"); else e.putString("sam_ip", ip).putString("sam_ids", call.getString("ids", "[]"));
+        e.apply();
+        if (!ip.isEmpty()) {
+            try { androidx.core.content.ContextCompat.startForegroundService(getContext(), new android.content.Intent(getContext(), TeleServicio.class)); }
+            catch (Exception x) { call.reject(String.valueOf(x)); return; }
+        }
+        call.resolve();
+    }
+
+    /* ===== Google TV / Android TV ===== */
+    private static volatile GoogleTv.Pareo pareoG;
+
+    /** Identidad propia (clave + certificado) que la tele recuerda al emparejar; se crea una sola vez. */
+    private byte[][] identidadG() throws Exception {
+        android.content.SharedPreferences p = TeleServicio.prefs(getContext());
+        byte[] k = TeleServicio.b64(p.getString("g_key", "")), c = TeleServicio.b64(p.getString("g_cert", ""));
+        if (k != null && c != null) return new byte[][] { k, c };
+        byte[][] id = GoogleTv.crearIdentidad("Mirá+");
+        p.edit().putString("g_key", android.util.Base64.encodeToString(id[0], android.util.Base64.NO_WRAP))
+            .putString("g_cert", android.util.Base64.encodeToString(id[1], android.util.Base64.NO_WRAP)).apply();
+        return id;
+    }
+
+    /** ¿Ya estamos emparejados con esa tele? Se conecta unos segundos y cuenta qué app tiene abierta. */
+    @PluginMethod
+    public void gtvProbar(PluginCall call) {
+        final String ip = call.getString("ip", "");
+        final int ms = call.getInt("ms", 7000);
+        new Thread(() -> {
+            JSObject r = new JSObject();
+            if (!local(ip)) { r.put("error", "ip"); call.resolve(r); return; }
+            try {
+                byte[][] id = identidadG();
+                final long fin = System.currentTimeMillis() + ms;
+                final String[] app = { "" }, eq = { "" };
+                final boolean[] on = { true };
+                GoogleTv.escuchar(ip, id[0], id[1], new GoogleTv.Oyente() {
+                    public void app(String pk) { app[0] = pk; }
+                    public void encendida(boolean si) { on[0] = si; }
+                    public void vivo() { }
+                    public boolean seguir() { return app[0].isEmpty() && System.currentTimeMillis() < fin; }
+                    public void equipo(String marca, String modelo) { eq[0] = (marca + " " + modelo).trim(); }
+                });
+                r.put("ok", true);
+                r.put("app", app[0]);
+                r.put("sistema", !app[0].isEmpty() && GoogleTv.esSistema(app[0]));
+                r.put("equipo", eq[0]);
+                r.put("encendida", on[0]);
+            } catch (GoogleTv.NoEmparejada e) {
+                r.put("error", "emparejar");
+            } catch (Exception e) {
+                r.put("error", String.valueOf(e));
+            }
+            call.resolve(r);
+        }).start();
+    }
+
+    /** Empieza a emparejar: la tele muestra un código de 6 caracteres. */
+    @PluginMethod
+    public void gtvPareo(PluginCall call) {
+        final String ip = call.getString("ip", "");
+        new Thread(() -> {
+            JSObject r = new JSObject();
+            if (!local(ip)) { r.put("error", "ip"); call.resolve(r); return; }
+            try {
+                GoogleTv.Pareo viejo = pareoG;
+                if (viejo != null) viejo.cerrar();
+                byte[][] id = identidadG();
+                pareoG = GoogleTv.empezarPareo(ip, id[0], id[1], "Mirá+");
+                r.put("ok", true);
+                r.put("tele", pareoG.nombreTele);
+            } catch (Exception e) {
+                r.put("error", String.valueOf(e));
+            }
+            call.resolve(r);
+        }).start();
+    }
+
+    /** Termina el emparejamiento con el código que muestra la tele. */
+    @PluginMethod
+    public void gtvCodigo(PluginCall call) {
+        final String cod = call.getString("codigo", "");
+        new Thread(() -> {
+            JSObject r = new JSObject();
+            GoogleTv.Pareo p = pareoG;
+            if (p == null) { r.put("error", "sin-pareo"); call.resolve(r); return; }
+            try {
+                if (GoogleTv.secreto(cod, p.yo, p.tele) == null) { r.put("error", "codigo"); call.resolve(r); return; }
+                pareoG = null;
+                r.put("ok", p.terminar(cod));
+            } catch (Exception e) {
+                r.put("error", String.valueOf(e));
+            }
+            call.resolve(r);
+        }).start();
+    }
+
+    @PluginMethod
+    public void gtvCancelar(PluginCall call) {
+        GoogleTv.Pareo p = pareoG;
+        pareoG = null;
+        if (p != null) p.cerrar();
+        call.resolve();
+    }
+
+    /** Usa (o deja de usar) la Google TV para el seguimiento automático. */
+    @PluginMethod
+    public void regGoogle(PluginCall call) {
+        android.content.SharedPreferences.Editor e = TeleServicio.prefs(getContext()).edit();
+        String ip = call.getString("ip", "");
+        if (ip.isEmpty()) e.remove("g_ip").remove("g_error"); else e.putString("g_ip", ip).remove("g_error");
         e.apply();
         if (!ip.isEmpty()) {
             try { androidx.core.content.ContextCompat.startForegroundService(getContext(), new android.content.Intent(getContext(), TeleServicio.class)); }
