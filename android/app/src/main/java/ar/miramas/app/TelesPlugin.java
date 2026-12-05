@@ -74,7 +74,7 @@ public class TelesPlugin extends Plugin {
                 MulticastSocket s = new MulticastSocket();
                 s.setSoTimeout(400);
                 InetAddress grp = InetAddress.getByName("239.255.255.250");
-                String[] sts = { "ssdp:all", "urn:dial-multiscreen-org:service:dial:1", "urn:lge-com:service:webos-second-screen:1", "urn:samsung.com:device:RemoteControlReceiver:1" };
+                String[] sts = { "ssdp:all", "urn:dial-multiscreen-org:service:dial:1", "urn:lge-com:service:webos-second-screen:1", "urn:samsung.com:device:RemoteControlReceiver:1", "roku:ecp" };
                 for (String st : sts) {
                     String m = "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: " + st + "\r\n\r\n";
                     byte[] b = m.getBytes("UTF-8");
@@ -257,6 +257,9 @@ public class TelesPlugin extends Plugin {
         r.put("gUlt", p.getString("g_ult", ""));
         r.put("gError", p.getString("g_error", ""));
         r.put("gEquipo", p.getString("g_equipo", ""));
+        r.put("rIp", p.getString("r_ip", ""));
+        r.put("rApp", p.getString("r_app", ""));
+        r.put("rDesde", p.getLong("r_desde", 0));
         call.resolve(r);
     }
 
@@ -389,6 +392,42 @@ public class TelesPlugin extends Plugin {
             catch (Exception x) { call.reject(String.valueOf(x)); return; }
         }
         call.resolve();
+    }
+
+    /** Usa (o deja de usar) la Roku para el seguimiento automático. */
+    @PluginMethod
+    public void regRoku(PluginCall call) {
+        android.content.SharedPreferences.Editor e = TeleServicio.prefs(getContext()).edit();
+        String ip = call.getString("ip", "");
+        if (ip.isEmpty()) e.remove("r_ip"); else e.putString("r_ip", ip);
+        e.apply();
+        if (!ip.isEmpty()) {
+            try { androidx.core.content.ContextCompat.startForegroundService(getContext(), new android.content.Intent(getContext(), TeleServicio.class)); }
+            catch (Exception x) { call.reject(String.valueOf(x)); return; }
+        }
+        call.resolve();
+    }
+
+    /* Android 17 en adelante: para buscar y hablar con las teles hace falta el permiso de "dispositivos en la red local" */
+    private static final String PERM_RED = "android.permission.ACCESS_LOCAL_NETWORK";
+
+    private boolean redOk() {
+        if (android.os.Build.VERSION.SDK_INT < 37) return true;
+        if (getContext().getApplicationInfo().targetSdkVersion < 37) return true;
+        return androidx.core.content.ContextCompat.checkSelfPermission(getContext(), PERM_RED) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    /** {ok} si ya se puede usar la red local; si no, pide el permiso y devuelve {pedido}. */
+    @PluginMethod
+    public void redLocal(PluginCall call) {
+        JSObject r = new JSObject();
+        if (redOk()) { r.put("ok", true); call.resolve(r); return; }
+        if (call.getBoolean("pedir", true) && getActivity() != null) {
+            androidx.core.app.ActivityCompat.requestPermissions(getActivity(), new String[] { PERM_RED }, 4711);
+            r.put("pedido", true);
+        }
+        r.put("ok", false);
+        call.resolve(r);
     }
 
     /** Lista de series de "Vuelven" para revisar novedades a diario sin abrir la app. */

@@ -39,7 +39,7 @@ public class TeleServicio extends Service {
     static final String PARAR = "ar.miramas.app.TELE_PARAR";
     private static final String CANAL = "tele_min";
     private volatile boolean vivo;
-    private Thread hilo, hiloS, hiloG;
+    private Thread hilo, hiloS, hiloG, hiloR;
     private OkHttpClient cli;
     private volatile WebSocket ws;
     private PowerManager.WakeLock wl;
@@ -132,6 +132,8 @@ public class TeleServicio extends Service {
             hiloS.start();
             hiloG = new Thread(this::bucleGoogle, "google");
             hiloG.start();
+            hiloR = new Thread(this::bucleRoku, "roku");
+            hiloR.start();
         }
         return START_STICKY;
     }
@@ -177,6 +179,8 @@ public class TeleServicio extends Service {
         if (hilo != null) hilo.interrupt();
         if (hiloS != null) hiloS.interrupt();
         if (hiloG != null) hiloG.interrupt();
+        if (hiloR != null) hiloR.interrupt();
+        cerrarR(prefs(this).getLong("r_visto", System.currentTimeMillis()));
         cerrarS(prefs(this).getLong("s_visto", System.currentTimeMillis()));
         cerrarG(prefs(this).getLong("g_visto", System.currentTimeMillis()));
         cerrarSesion(System.currentTimeMillis());
@@ -239,7 +243,7 @@ public class TeleServicio extends Service {
         SharedPreferences p = prefs(this);
         String ip = p.getString("ip", ""), reg = p.getString("reg", "");
         if (ip.isEmpty() || reg.isEmpty()) {
-            if (p.getString("sam_ip", "").isEmpty() && p.getString("g_ip", "").isEmpty()) { vivo = false; stopSelf(); }
+            if (p.getString("sam_ip", "").isEmpty() && p.getString("g_ip", "").isEmpty() && p.getString("r_ip", "").isEmpty()) { vivo = false; stopSelf(); }
             return false;
         }
         BlockingQueue<String> q = new LinkedBlockingQueue<>();
@@ -478,6 +482,64 @@ public class TeleServicio extends Service {
         if (hasta - desde >= 60000) {
             try {
                 e.putString("sesiones", Procesador.agregarSesion(p, new JSONObject().put("app", act).put("desde", desde).put("hasta", hasta).put("tv", "google")).toString());
+            } catch (Exception x) { }
+        }
+        e.apply();
+    }
+
+    /* ===== Roku (Noblex Roku TV, sticks Roku): se consulta cada minuto la app activa y el reproductor (ECP, puerto 8060) ===== */
+    private void bucleRoku() {
+        while (vivo) {
+            try {
+                SharedPreferences p = prefs(this);
+                String ip = p.getString("r_ip", "");
+                long now = System.currentTimeMillis();
+                if (!ip.isEmpty() && enVentana(now)) {
+                    String[] st = rokuEstado(cliente(), ip);
+                    if (st == null) cerrarR(p.getLong("r_visto", now));
+                    else if (st[0].isEmpty()) cerrarR(now);
+                    else registrarR(st[0]);
+                } else cerrarR(p.getLong("r_visto", now));
+                Procesador.procesar(this);
+                Thread.sleep(60000);
+            } catch (InterruptedException e) { return; } catch (Exception e) {
+                try { Thread.sleep(60000); } catch (InterruptedException x) { return; }
+            }
+        }
+    }
+
+    /** {app activa ("" si está en el inicio), estado del reproductor}; null si no contesta. */
+    static String[] rokuEstado(OkHttpClient c, String ip) {
+        try (Response r = c.newCall(new Request.Builder().url("http://" + ip + ":8060/query/active-app").build()).execute()) {
+            if (r.code() != 200 || r.body() == null) {
+                if (r.code() == 403) return new String[] { "", "limitado" };
+                return null;
+            }
+            String b = r.body().string();
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("<app[^>]*>([^<]*)</app>").matcher(b);
+            String app = m.find() ? m.group(1).trim() : "";
+            if (app.equalsIgnoreCase("Roku") || b.contains("<screensaver")) app = "";
+            return new String[] { app, "" };
+        } catch (Exception e) { return null; }
+    }
+
+    private synchronized void registrarR(String app) {
+        SharedPreferences p = prefs(this);
+        long now = System.currentTimeMillis();
+        if (app.equals(p.getString("r_app", ""))) { p.edit().putLong("r_visto", now).apply(); return; }
+        cerrarR(now);
+        p.edit().putString("r_app", app).putLong("r_desde", now).putLong("r_visto", now).apply();
+    }
+
+    private synchronized void cerrarR(long hasta) {
+        SharedPreferences p = prefs(this);
+        String act = p.getString("r_app", "");
+        if (act.isEmpty()) return;
+        long desde = p.getLong("r_desde", hasta);
+        SharedPreferences.Editor e = p.edit().remove("r_app").remove("r_desde").remove("r_visto");
+        if (hasta - desde >= 60000) {
+            try {
+                e.putString("sesiones", Procesador.agregarSesion(p, new JSONObject().put("app", act).put("desde", desde).put("hasta", hasta).put("tv", "roku")).toString());
             } catch (Exception x) { }
         }
         e.apply();
