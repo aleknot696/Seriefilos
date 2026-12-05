@@ -65,6 +65,11 @@
    "baja": {
     "url": "https://www.disneyplus.com/account",
     "nota": "Si te arrepentís antes de que termine el período, la reactivás sin cortes. En algunos planes podés pausarla en vez de cancelar."
+   },
+   "via": {
+    "meli": {
+     "incl": 1
+    }
    }
   },
   "hbo": {
@@ -89,6 +94,12 @@
     "nota": "Cancelá al menos 24 horas antes del cobro. Seguís viendo hasta el fin del período.",
     "reglas": {
      "margen": 1
+    }
+   },
+   "via": {
+    "meli": {
+     "pct": 30,
+     "url": "https://www.mercadolibre.com.ar/suscripciones/max"
     }
    }
   },
@@ -132,6 +143,11 @@
     "nota": "Cancelá al menos 24 horas antes del cobro o del fin de la prueba.",
     "reglas": {
      "margen": 1
+    }
+   },
+   "via": {
+    "meli": {
+     "pct": 30
     }
    }
   },

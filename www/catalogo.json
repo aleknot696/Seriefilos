@@ -55,6 +55,11 @@
    },
    "baja": {
     "url": "https://www.disneyplus.com/account"
+   },
+   "via": {
+    "meli": {
+     "incl": 1
+    }
    }
   },
   "hbo": {
@@ -76,6 +81,12 @@
    },
    "baja": {
     "url": "https://www.hbomax.com/subscription"
+   },
+   "via": {
+    "meli": {
+     "pct": 30,
+     "url": "https://www.mercadolibre.com.ar/suscripciones/max"
+    }
    }
   },
   "netflix": {
@@ -115,6 +126,11 @@
    },
    "baja": {
     "url": "https://www.paramountplus.com/account/"
+   },
+   "via": {
+    "meli": {
+     "pct": 30
+    }
    }
   },
   "prime": {
