@@ -203,6 +203,24 @@ a.gi{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}a.gi.g
 /* avisos al estilo vidrio (antes eran planos) */
 .urg,.tchoq,.tdup{background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,0) 50%),linear-gradient(rgba(255,210,63,.10),rgba(255,210,63,.10)),var(--card);border:1px solid rgba(255,224,120,.42);border-radius:14px;box-shadow:inset 0 1px 0 rgba(255,255,255,.16),inset 0 -1px 0 rgba(0,0,0,.25),0 6px 18px rgba(0,0,0,.25)}
 .tdup{background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,0) 50%),linear-gradient(rgba(245,158,11,.12),rgba(245,158,11,.12)),var(--card);border-color:rgba(245,158,11,.42)}
+
+/* Ajustes agrupado */
+.ajtit{margin:4px 6px 0;font:800 26px/1.2 var(--disp)}
+.ajlab{margin:18px 6px 8px;font-size:12px;font-weight:800;letter-spacing:.08em;color:var(--mut)}
+.card.ajgrp{padding:2px 0;margin-bottom:0}
+.ajrow{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:12px;width:100%;padding:11px 14px;min-height:56px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,.06);color:var(--ink)}
+.ajgrp>.ajrow:last-child{border-bottom:0}
+.ajrow:active{background:rgba(255,255,255,.04)}
+.ajic{width:34px;height:34px;border-radius:10px;background:rgba(255,210,63,.12);color:var(--amb);display:flex;align-items:center;justify-content:center;font-size:17px;flex:none}
+.ajtx{flex:1;min-width:0;display:flex;flex-direction:column}
+.ajtx b{font-size:15px;font-weight:700}
+.ajtx small{font-size:12.5px;color:var(--mut);margin-top:1px}
+.ajch{color:#71717a;font-size:22px;flex:none}
+.ajtog{width:44px;height:26px;border-radius:13px;background:#3a3a40;position:relative;flex:none;transition:background .2s}
+.ajtog i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#a1a1aa;transition:left .2s,background .2s}
+.ajtog.on{background:var(--amb)}
+.ajtog.on i{left:21px;background:#111}
+button.back{all:unset;display:inline-flex;align-items:center;gap:4px;color:var(--mut);min-height:44px;font-size:15px;margin:-6px 0 4px -6px;padding-right:8px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -974,7 +992,7 @@ function tvErr(e,tv){const m=String(e&&e.message||e);
   if(/timeOut/.test(m))return 'La tele no contestó el permiso a tiempo. Probá de nuevo y tocá Permitir en la pantalla de la tele.';
   if(/Timeout|failed to connect|ECONNREFUSED|unreachable|No route/i.test(m))return 'No llegué a la tele.'+(/from \/(?!192\.168|10\.0\.|172\.)/.test(m)?' Tu celular no está en el Wi-Fi de casa (está usando datos móviles): conectalo al Wi-Fi y probá de nuevo.':' Fijate que la tele esté prendida y el celular en el mismo Wi-Fi.')+(tv&&tv.marca==='LG'?' En la LG además tiene que estar activado: Configuración → Red → LG Connect Apps (o “Encender con Wi-Fi/móvil”).':'');
   return m}
-async function redLocalOk(){if(!TL().redLocal)return true;try{let r=await TL().redLocal({});if(r.ok)return true;if(!r.pedido)return false;
+async function redLocalOk(){if(!TL().redLocal)return true;try{let r=await TL().redLocal({});if(!r||r.ok!==false)return true;if(!r.pedido)return false;
   for(let i=0;i<30;i++){await new Promise(z=>setTimeout(z,500));r=await TL().redLocal({pedir:false});if(r.ok)return true}}catch(e){return true}return false}
 async function tvBuscar(){S.tv={busy:'buscar',tvs:[],log:[],res:{}};render();
   if(!await redLocalOk()){S.tv.busy='';S.tv.log.push('Para encontrar la tele necesito el permiso de “Dispositivos cercanos” (red local). Tocá Buscar de nuevo y aceptalo.');render();return}
@@ -1108,8 +1126,8 @@ function tvLista(ob){const T=S.tv=S.tv||{tvs:[],log:[],res:{}};Object.entries(D.
       (ok&&(sam||gtv||rok)&&!ob?'<p class="mut" style="margin:4px 0 0;font-size:12px">Las '+(gtv?'Google TV':rok?'Roku':'Samsung')+' no avisan si algo se está reproduciendo: cuento solo los ratos de más de 15 minutos con una plataforma en pantalla.</p>':'')+'</div>'}).join('')+
     (T.log.length?'<p class="mut" style="margin:10px 0 0;font-size:14px">'+T.log.map(esc).join('<br>')+'</p>':'')}
 const vObPrueba=()=>D.tec?'<div class="card"><h2>Guía de prueba <span class="tag">Modo técnico</span></h2><p class="hint">Hacé la guía como si fueras un usuario nuevo. No se guarda nada: al salir vuelven tus datos tal cual están.</p><div class="acts"><button class="btn" data-act="obprueba">Probar la guía</button></div></div>':'';
-function vTeles(){if(!TL())return vObPrueba();
-  return '<div class="card" id="telaj"><h2>Seguimiento automático <span class="tag">En prueba</span></h2><p class="hint">Conectá tu tele y la app marca sola los episodios que vas viendo. Está en desarrollo: por ahora funciona con LG, Samsung, Google TV (TCL, Philips, RCA, BGH, la mayoría de Noblex y Chromecast) y Roku. Prendé la tele, conectá el celular al mismo Wi-Fi y tocá Buscar mi tele.</p>'+tvLista(false)+vRegistro()+'</div>'+(D.tec?vDiag():'')+vObPrueba()}
+function vTeles(){if(!TL())return '';
+  return '<div class="card" id="telaj"><h2>Seguimiento automático <span class="tag">En prueba</span></h2><p class="hint">Conectá tu tele y la app marca sola los episodios que vas viendo. Está en desarrollo: por ahora funciona con LG, Samsung, Google TV (TCL, Philips, RCA, BGH, la mayoría de Noblex y Chromecast) y Roku. Prendé la tele, conectá el celular al mismo Wi-Fi y tocá Buscar mi tele.</p>'+tvLista(false)+vRegistro()+'</div>'}
 /* ===== Modo técnico: diagnóstico de teles de cualquier marca (se activa tocando 7 veces la versión en Acerca de) ===== */
 const DGP=[[3000,'LG webOS (ws)'],[3001,'LG webOS (wss)'],[8001,'Samsung Tizen (http)'],[8002,'Samsung Tizen (wss)'],[55000,'Samsung viejo / Panasonic'],[80,'HTTP'],[8080,'HTTP alternativo'],[8060,'Roku'],[8008,'Google Cast / Android TV'],[8009,'Google Cast (tls)'],[6466,'Android TV remoto'],[1925,'Philips (http)'],[1926,'Philips (https)'],[36669,'Hisense VIDAA'],[7676,'Sony / DLNA'],[9197,'Samsung DLNA'],[7000,'AirPlay'],[8000,'Vizio / genérico'],[9000,'Vizio / genérico'],[7345,'Vizio'],[8443,'HTTPS alternativo'],[52235,'Samsung viejo'],[56789,'Panasonic'],[2869,'UPnP Windows/DLNA'],[49152,'UPnP'],[49153,'UPnP'],[49154,'UPnP'],[49155,'UPnP'],[5000,'genérico'],[9080,'genérico'],[9999,'genérico'],[4001,'genérico']];
 const DGAPPS=['Netflix','YouTube','AmazonInstantVideo','PrimeVideo','DisneyPlus','Disney+','com.disney.disneyplus','HBOMax','Max','AppleTV','Paramount+','ParamountPlus','Crunchyroll'];
@@ -1655,8 +1673,8 @@ function vPlanCfg(enAjustes){const P=PL();
   (enAjustes&&!S.cfgEd?'<div class="sep" style="margin-top:10px"><p style="margin:0">Mirás <b>'+pl(simEff(),'serie')+' a la vez</b> y tu ritmo es <b>'+ritmoLbl()+'</b>.</p><p class="hint" style="margin:4px 0 0">'+(P.ritmoFijo&&P.simFijo?'Lo fijaste vos: el plan no lo cambia.':(P.rAuto||P.simAuto)?'Lo aprendo de lo que viste en las últimas semanas (sin contar las pausas) y lo ajusto solo, de a poco.'+(P.ritmoFijo||P.simFijo?' '+(P.ritmoFijo?'El ritmo':'Las series a la vez')+' lo fijaste vos.':''):'Por ahora uso lo que elegiste; cuando marques lo que ves durante un par de semanas, lo ajusto solo.')+'</p><div class="acts"><button class="btn ghost" data-act="cfged">'+(P.ritmoFijo||P.simFijo?'Cambiar':'Fijarlo a mano')+'</button>'+(P.ritmoFijo||P.simFijo?'<button class="btn ghost sm" data-act="ritmoauto">Que lo aprenda solo</button>':'')+'</div></div>':
   '<h3 style="margin:14px 0 8px">¿Cuántas series mirás a la vez?</h3><div class="numcar" role="group" aria-label="Series a la vez">'+[1,2,3,4,5,6,7,8,9,10].map(n=>'<button type="button" data-psim="'+n+'" aria-pressed="'+(+P.sim===n)+'">'+n+'</button>').join('')+'</div>'+
   '<h3 style="margin:14px 0 8px">¿A qué ritmo?</h3><div class="card eps" style="padding:0 14px;margin:0">'+RITMOS.map((x,i)=>'<label><input type="radio" name="pritmo" data-pritmo="'+i+'"'+(Math.abs(P.ritmo-x[0])<.01?' checked':'')+'><span>'+x[1]+(x[2]?'<br><small class="mut">'+x[2]+'</small>':'')+'</span></label>').join('')+'</div>')+
-  '<h3 style="margin:14px 0 8px">Aviso diario</h3><label style="flex-direction:row;align-items:center;gap:10px;color:var(--ink);font-size:15px"><input type="checkbox" data-paviso'+(P.aviso?' checked':'')+' style="width:22px;height:22px;min-height:0;margin:0">Preguntarme todos los días qué vi</label>'+
-  (P.aviso?'<div class="form" style="margin-top:8px"><label>A qué hora<input type="time" data-presp value="'+esc(horaAviso())+'"></label></div>':'')+
+  (enAjustes?'':'<h3 style="margin:14px 0 8px">Aviso diario</h3><label style="flex-direction:row;align-items:center;gap:10px;color:var(--ink);font-size:15px"><input type="checkbox" data-paviso'+(P.aviso?' checked':'')+' style="width:22px;height:22px;min-height:0;margin:0">Preguntarme todos los días qué vi</label>'+
+  (P.aviso?'<div class="form" style="margin-top:8px"><label>A qué hora<input type="time" data-presp value="'+esc(horaAviso())+'"></label></div>':''))+
   (enAjustes?'':'<button class="btn" style="width:100%;margin-top:16px;min-height:48px" data-act="pcfgok">Listo, armar mi plan</button>')+'</div>'}
 const hmMas=(hm,m)=>{const[h,mi]=hm.split(':').map(Number),t=(h*60+mi+m)%1440;return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')};
 function vPlan(){const P=PL();if(!P.cfg)return wSeg('plan')+vPlanCfg(false);
@@ -1779,12 +1797,42 @@ function vPromos(){$('#hero').innerHTML='';const cs=catS(),L=[];Object.keys(cs).
   return '<div class="card"><header><h2>Promos públicas</h2><b>'+L.length+'</b></header><p class="hint">Promos vigentes en Argentina'+(CAT&&CAT.promosActualizado?', revisadas el '+esc(CAT.promosActualizado):'')+'. Suelen ser para nuevos o ex suscriptores: si rotás una plataforma, al volver podés entrar con promo.</p>'+
    (L.length?L.map(({id,p})=>{const pv=pend(id).length,i=D.subs.findIndex(x=>x.svc===id);return '<div class="it"><div class="ith"><h3>'+esc(cs[id].n)+'</h3>'+(tengo(id)?'<span class="tag">La tenés</span>':'')+'</div><p style="margin:4px 0 0">'+esc(p.t)+'</p><p class="mut" style="margin:2px 0 0;font-size:14px">'+(p.quien?esc(p.quien)+' · ':'')+(p.hasta?'hasta el '+fDM(p.hasta):'sin fecha de fin publicada')+(pv?' · '+pl(pv,'título')+' para ver':'')+'</p><div class="acts">'+(i>=0?'<button class="btn sm" data-act="promouse" data-i="'+i+'" data-j="'+pubPromos(id).indexOf(p)+'">¿Me conviene?</button>':'')+(p.url?'<a class="btn ghost sm" href="'+esc(p.url)+'" target="_blank" rel="noopener">Ver la oferta</a>':'')+'</div></div>'}).join('')
      :'<p class="empty">No hay promos públicas vigentes por ahora.</p>')+'</div><div class="card"><h2>¿Te ofrecieron una promo al darte de baja?</h2><p class="hint" style="margin-top:6px">Cargala en Plataformas, dentro de esa suscripción, con “Me ofrecieron una promo”. Te digo si te conviene según lo que tenés para ver.</p><a class="btn ghost" href="#plataformas">Ir a Plataformas</a></div>'}
-function vAjustes(){$('#hero').innerHTML='';
-  return '<div class="card"><h2>Cómo funciona</h2><p class="hint">Para qué sirve cada sección de la app, explicado en una línea.</p><div class="acts"><a class="btn ghost" href="#ayuda">Ver cómo funciona</a></div></div>'+(PL().cfg?vPlanCfg(true):'')+vDepAjustes()+vTeles()+'<div class="card"><h2>Guía de la app</h2><p class="hint">Volvé a ver la animación, la lista de primeros pasos en Inicio y el consejo de cada sección (Mi lista, Plan, Plataformas, Vuelven y Descubrir). No borra nada de lo que ya tenés.</p><div class="acts"><button class="btn ghost" data-act="guiaver">Ver la guía</button></div></div>'+'<div class="card"><h2>Deslizar entre secciones</h2><p class="hint" style="margin-top:6px">Deslizá el dedo hacia los costados para pasar de una sección a la otra, en el orden de la barra de abajo.</p><div class="chips" role="group" aria-label="Deslizar entre secciones" style="margin-top:10px"><button class="chip" data-act="swipe" data-v="1" aria-pressed="'+!D.swipeNo+'">Activado</button><button class="chip" data-act="swipe" data-v="0" aria-pressed="'+!!D.swipeNo+'">Desactivado</button></div></div>'+(NAT?'<div class="card"><h2>Widget</h2><p class="hint" style="margin-top:6px">Mantené apretada la pantalla de inicio del celular, tocá Widgets y buscá Mirá+: barra para buscar series y los estrenos de la semana.</p><div class="chips" role="group" aria-label="Fondo del widget" style="margin-top:10px"><button class="chip" data-act="widfondo" data-v="oscuro" aria-pressed="'+((D.widFondo||'oscuro')==='oscuro')+'">Fondo oscuro</button><button class="chip" data-act="widfondo" data-v="trans" aria-pressed="'+(D.widFondo==='trans')+'">Transparente</button></div></div>':'')+'<div class="card"><h2>Avisos</h2><div class="form" style="margin-top:10px"><label>Avisarme de estrenos (días antes)<input inputmode="numeric" data-cfg="avisoEstreno" value="'+esc(D.avisoEstreno)+'"></label><label>Avisarme de cortes (días antes)<input inputmode="numeric" data-cfg="aviso" value="'+esc(D.aviso)+'"></label></div>'+(LN?'<div class="acts"><button class="btn ghost" data-act="notifs">'+(D.notifOk?'Revisar permiso de notificaciones':'Activar notificaciones')+'</button></div>':'')+'</div>'+
-   '<div class="card"><h2>Dólar</h2><p class="hint">Para las plataformas que cobran en dólares uso el dólar oficial más '+esc(rec())+'% de impuestos. Hoy: '+fmt(dolar())+'.</p><div class="form"><label>Usar otro valor (0 = automático)<input inputmode="numeric" data-cfg="dolarManual" value="'+esc(D.dolarManual||0)+'"></label></div></div>'+
-   '<div class="card"><h2>Tus datos</h2><p class="hint">Todo queda guardado en este celular, y Android lo incluye en la copia de seguridad de tu cuenta de Google: si cambiás de teléfono y restaurás la copia, vuelve solo. Por las dudas, podés exportar una copia a mano.</p><div class="acts"><button class="btn ghost" data-act="exp">Exportar copia</button><label class="btn ghost" style="flex-direction:row;color:var(--ink);font-size:16px">Importar copia<input type="file" accept="application/json,.json,text/plain,application/octet-stream" data-imp hidden></label><button class="btn ghost" data-act="borrar" style="color:var(--bad)">Borrar todo</button></div></div>'+
-   '<div class="card"><h2>¿Algo no anda o tenés una idea?</h2><p class="hint">Contame qué pasó o qué te gustaría que haga la app. El mail ya lleva la versión que tenés instalada.</p><div class="acts"><a class="btn" href="'+esc(fbMail())+'">Enviar comentarios</a></div></div>'+
-   '<div class="card"><h2>Acerca de</h2><p class="hint" style="margin-top:6px"><button type="button" data-act="vertap" style="all:unset;cursor:default">Mirá+ '+VERSION+(BUILD.startsWith('__')?'':' (prueba '+BUILD+')')+'</button>. Precios y promos de referencia para Argentina, revisados una vez por mes; pueden variar. Datos de series de TVmaze (CC BY-SA). “Mejor puntuadas”: datos y carátulas de TMDB; esta app usa la API de TMDB pero no está avalada ni certificada por TMDB. Disponibilidad en plataformas: JustWatch. Búsquedas en JustWatch. Mirá+ no está afiliada a ninguna plataforma.</p><a class="btn ghost" href="https://aleknot696.github.io/Seriefilos/privacidad.html" target="_blank" rel="noopener">Política de privacidad</a></div>'}
+/* ===== Ajustes: lista agrupada; cada fila abre su pantalla ===== */
+const AJIC={plan:'📅',dep:'⚽',dolar:'$',tele:'📺',notif:'🔔',preg:'✓',est:'★',cortes:'✂',swipe:'↔',widget:'▦',guia:'?',datos:'⇅',coment:'✉',acerca:'i'};
+function ajFila(k,t,v,op){op=op||{};const ic='<span class="ajic">'+AJIC[k]+'</span>',tx='<span class="ajtx"><b>'+t+'</b>'+(v?'<small>'+v+'</small>':'')+'</span>';
+  if(op.tog!=null)return '<button type="button" class="ajrow" data-act="swipe" data-v="'+(op.tog?0:1)+'" role="switch" aria-checked="'+op.tog+'">'+ic+tx+'<span class="ajtog'+(op.tog?' on':'')+'"><i></i></span></button>';
+  if(op.href)return '<a class="ajrow" href="'+esc(op.href)+'">'+ic+tx+'<span class="ajch">›</span></a>';
+  return '<button type="button" class="ajrow" data-aj="'+(op.ir||k)+'">'+ic+tx+'<span class="ajch">›</span></button>'}
+const ajGrupo=(t,filas)=>{filas=filas.filter(Boolean);return filas.length?'<div class="ajlab">'+t+'</div><div class="card ajgrp">'+filas.join('')+'</div>':''};
+function ajTeleTxt(){const R=S.reg||{},T=D.teles||{},ip=D.teleGtv||D.teleSam||D.teleReg||D.teleRoku||Object.keys(T).find(k=>tvOk(k));if(!ip)return 'Sin conectar';const m=T[ip]||{};return esc(m.nombre||m.marca||'Tele')+(R.activo||R.samIp||R.gIp||R.rIp?' · activo':' · en pausa')}
+function vAjustes(){$('#hero').innerHTML='';if(S.aj)return vAjSub(S.aj);const P=PL(),nd=+D.avisoEstreno,nc=+D.aviso;
+  return '<h2 class="ajtit">Ajustes</h2>'+
+    ajGrupo('TU PLAN',[P.cfg&&ajFila('plan','Ritmo y series a la vez',pl(simEff(),'serie')+' a la vez · '+ritmoLbl()),DEPS().length&&ajFila('dep','Deportes',(D.dep||[]).length?'Seguís '+pl((D.dep||[]).length,'deporte o competencia','deportes o competencias'):'Buscá lo que mirás'),ajFila('dolar','Dólar',+D.dolarManual?'A mano: '+fmt(dolar()):'Oficial + '+esc(rec())+'% · hoy '+fmt(dolar()))])+
+    (TL()?ajGrupo('TU TELE',[ajFila('tele','Seguimiento automático',ajTeleTxt())]):'')+
+    ajGrupo('AVISOS',[LN&&ajFila('notif','Notificaciones',D.notifOk?'Activadas':'Tocá para activarlas',{ir:'avisos'}),ajFila('preg','Preguntarme qué vi',P.aviso?'Todos los días a las '+esc(horaAviso()):'Apagado',{ir:'avisos'}),ajFila('est','Estrenos',nd?pl(nd,'día')+' antes':'Apagado',{ir:'avisos'}),ajFila('cortes','Cortes y renovaciones',nc?pl(nc,'día')+' antes':'Apagado',{ir:'avisos'})])+
+    ajGrupo('LA APP',[ajFila('swipe','Deslizar entre secciones','',{tog:!D.swipeNo}),NAT&&ajFila('widget','Widget',D.widFondo==='trans'?'Fondo transparente':'Fondo oscuro'),ajFila('guia','Cómo funciona y guía','Qué hace cada sección y la guía inicial')])+
+    ajGrupo('TUS DATOS Y AYUDA',[ajFila('datos','Copia y datos','Guardado en este celular y en tu copia de Google'),ajFila('coment','Enviar comentarios','',{href:fbMail()}),ajFila('acerca','Acerca de','Mirá+ '+VERSION+(BUILD.startsWith('__')?'':' (prueba '+BUILD+')'))])}
+function vAjSub(k){const vol='<button type="button" class="back" data-act="ajvolver">'+ico('back')+'Ajustes</button>';let h='';
+  if(k==='plan')h=vPlanCfg(true);
+  else if(k==='dep')h=vDepAjustes();
+  else if(k==='dolar')h=AJ_DOLAR();
+  else if(k==='tele')h=vTeles();
+  else if(k==='avisos'){const P=PL();h='<div class="card"><h2>Avisos</h2>'+(LN?'<div class="acts" style="margin-top:6px"><button class="btn ghost" data-act="notifs">'+(D.notifOk?'Revisar permiso de notificaciones':'Activar notificaciones')+'</button></div>':'')+
+    '<h3 style="margin:16px 0 8px">Aviso diario</h3><label style="flex-direction:row;align-items:center;gap:10px;color:var(--ink);font-size:15px"><input type="checkbox" data-paviso'+(P.aviso?' checked':'')+' style="width:22px;height:22px;min-height:0;margin:0">Preguntarme todos los días qué vi</label>'+
+    (P.aviso?'<div class="form" style="margin-top:8px"><label>A qué hora<input type="time" data-presp value="'+esc(horaAviso())+'"></label></div>':'')+
+    '<h3 style="margin:16px 0 0">Con cuánta anticipación</h3><p class="hint" style="margin:4px 0 0">0 = no avisar.</p><div class="form" style="margin-top:8px"><label>Estrenos de lo que esperás (días antes)<input inputmode="numeric" data-cfg="avisoEstreno" value="'+esc(D.avisoEstreno)+'"></label><label>Cortes y renovaciones (días antes)<input inputmode="numeric" data-cfg="aviso" value="'+esc(D.aviso)+'"></label></div></div>'}
+  else if(k==='widget')h=AJ_WIDGET();
+  else if(k==='guia')h=AJ_COMO()+AJ_GUIA();
+  else if(k==='datos')h=AJ_DATOS();
+  else if(k==='acerca')h=AJ_ACERCA()+(D.tec&&TL()?vDiag():'')+vObPrueba();
+  return vol+(h||'<p class="hint">No hay nada para ajustar acá.</p>')}
+const AJ_COMO=()=>'<div class="card"><h2>Cómo funciona</h2><p class="hint">Para qué sirve cada sección de la app, explicado en una línea.</p><div class="acts"><a class="btn ghost" href="#ayuda">Ver cómo funciona</a></div></div>';
+const AJ_GUIA=()=>'<div class="card"><h2>Guía de la app</h2><p class="hint">Volvé a ver la animación, la lista de primeros pasos en Inicio y el consejo de cada sección (Mi lista, Plan, Plataformas, Vuelven y Descubrir). No borra nada de lo que ya tenés.</p><div class="acts"><button class="btn ghost" data-act="guiaver">Ver la guía</button></div></div>';
+const AJ_WIDGET=()=>'<div class="card"><h2>Widget</h2><p class="hint" style="margin-top:6px">Mantené apretada la pantalla de inicio del celular, tocá Widgets y buscá Mirá+: barra para buscar series y los estrenos de la semana.</p><div class="chips" role="group" aria-label="Fondo del widget" style="margin-top:10px"><button class="chip" data-act="widfondo" data-v="oscuro" aria-pressed="'+((D.widFondo||'oscuro')==='oscuro')+'">Fondo oscuro</button><button class="chip" data-act="widfondo" data-v="trans" aria-pressed="'+(D.widFondo==='trans')+'">Transparente</button></div></div>';
+const AJ_DOLAR=()=>'<div class="card"><h2>Dólar</h2><p class="hint">Para las plataformas que cobran en dólares uso el dólar oficial más '+esc(rec())+'% de impuestos. Hoy: '+fmt(dolar())+'.</p><div class="form"><label>Usar otro valor (0 = automático)<input inputmode="numeric" data-cfg="dolarManual" value="'+esc(D.dolarManual||0)+'"></label></div></div>';
+const AJ_DATOS=()=>'<div class="card"><h2>Tus datos</h2><p class="hint">Todo queda guardado en este celular, y Android lo incluye en la copia de seguridad de tu cuenta de Google: si cambiás de teléfono y restaurás la copia, vuelve solo. Por las dudas, podés exportar una copia a mano.</p><div class="acts"><button class="btn ghost" data-act="exp">Exportar copia</button><label class="btn ghost" style="flex-direction:row;color:var(--ink);font-size:16px">Importar copia<input type="file" accept="application/json,.json,text/plain,application/octet-stream" data-imp hidden></label><button class="btn ghost" data-act="borrar" style="color:var(--bad)">Borrar todo</button></div></div>';
+const AJ_ACERCA=()=>'<div class="card"><h2>Acerca de</h2><p class="hint" style="margin-top:6px"><button type="button" data-act="vertap" style="all:unset;cursor:default">Mirá+ '+VERSION+(BUILD.startsWith('__')?'':' (prueba '+BUILD+')')+'</button>. Precios y promos de referencia para Argentina, revisados una vez por mes; pueden variar. Datos de series de TVmaze (CC BY-SA). “Mejor puntuadas”: datos y carátulas de TMDB; esta app usa la API de TMDB pero no está avalada ni certificada por TMDB. Disponibilidad en plataformas: JustWatch. Búsquedas en JustWatch. Mirá+ no está afiliada a ninguna plataforma.</p><a class="btn ghost" href="https://aleknot696.github.io/Seriefilos/privacidad.html" target="_blank" rel="noopener">Política de privacidad</a></div>';
+
 const VIEWS={arr:vArr,inicio:vInicio,plataformas:()=>{const h=vPlataformas();return pSeg('plat')+h},paraver:vParaver,descubrir:()=>{$('#hero').innerHTML='';return S.info?vInfo():vDesc()},ayuda:vAyuda,promos:()=>pSeg('promos')+vPromos(),vuelven:()=>{$('#hero').innerHTML='';return vSeries()},ajustes:vAjustes};
 
 /* ===== efectos ===== */
@@ -1857,7 +1905,7 @@ function render(){if((S.donde||S.preg)&&!S.dnRuta)S.dnRuta=location.hash.slice(1
   document.querySelectorAll('nav.tabs a').forEach(x=>{if(x.dataset.r===S.route||(S.route==='promos'&&x.dataset.r==='plataformas'))x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')})}
 const SCR={};function route(e){{const r0=location.hash.slice(1)||'inicio';
     if((S.donde||S.preg)&&S.dnRuta&&r0!==S.dnRuta){S.dnPend={id:S.donde||S.preg,ruta:S.dnRuta,preg:!!S.preg&&!S.donde};S.donde=null;S.preg=null;S.dnAnc=null;S.dnRuta=null}
-    else if(S.dnPend&&r0===S.dnPend.ruta&&!S.donde&&!S.preg){const P=S.dnPend,x=D.watch.find(z=>z.id===P.id);S.dnPend=null;if(x&&pregNeed(x)){if(P.preg)S.preg=x.id;else S.donde=x.id;S.dnRuta=r0}}}if(e&&e.oldURL){const o=(e.oldURL.split('#')[1]||'inicio');if(!/^(ver|info)\//.test(o))SCR[o]=window.scrollY}const r=location.hash.slice(1);if(r!=='plan'&&D.planUndo&&D.planUndo.mov){D.planUndo=null;save()}S.det=null;S.lres=null;S.info=null;document.body.classList.toggle('enob',r==='bienvenida'||r==='arr');
+    else if(S.dnPend&&r0===S.dnPend.ruta&&!S.donde&&!S.preg){const P=S.dnPend,x=D.watch.find(z=>z.id===P.id);S.dnPend=null;if(x&&pregNeed(x)){if(P.preg)S.preg=x.id;else S.donde=x.id;S.dnRuta=r0}}}if(e&&e.oldURL){const o=(e.oldURL.split('#')[1]||'inicio');if(!/^(ver|info)\//.test(o))SCR[o]=window.scrollY}const r=location.hash.slice(1);if(r!=='plan'&&D.planUndo&&D.planUndo.mov){D.planUndo=null;save()}S.det=null;S.lres=null;S.info=null;if(r!=='ajustes'&&r!=='ayuda')S.aj=null;document.body.classList.toggle('enob',r==='bienvenida'||r==='arr');
   if(r==='bienvenida'){location.replace('#inicio');setTimeout(()=>intro(true,true),0);return}
   if(r==='revisar'){S.route='inicio';S.revisar=true;render();setTimeout(()=>{const e=document.getElementById('revisar');if(e)e.scrollIntoView({block:'start'})},200);return}
   if(r==='hoy'){S.route='inicio';S.hoy=1;S.hoyN=S.hoyN||{};render();window.scrollTo(0,0);return}
@@ -1942,6 +1990,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(d.regini!=null){regIniciar(d.regini);return}
   if(d.samreg!=null){samReg(d.samreg);return}
    if(d.gtvreg!=null){gtvReg(d.gtvreg);return}
+   if(d.aj!=null){S.aj=d.aj;render();scrollTo(0,0);return}
    if(d.rokureg!=null){rokuReg(d.rokureg);return}
   if(d.regp!=null){regResp(d.regp);return}
   if(d.regok!=null){D.regHechos=(D.regHechos||[]).filter(z=>z.id!==d.regok);save();render();return}
@@ -2069,6 +2118,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     case 'widfondo':D.widFondo=d.v;save();render();widNativo();toast('Listo: el widget se actualiza en un momento');break;
     
     case 'tvbuscar':tvBuscar();break;
+     case 'ajvolver':S.aj=null;render();scrollTo(0,0);break;
      case 'gtvcod':gtvCodigo();break;
      case 'gtvcancel':gtvCancelar();break;
     case 'regparar':regParar();break;
@@ -2093,7 +2143,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     case 'qrmas':qrLoad();break;
     case 'qrok':qrAgregar();break;
     case 'extrano':D.extraNo=1;save();render();break;
-    case 'extra':{const x=d.x,ir=(h,id)=>{location.hash=h;setTimeout(()=>{const e=document.getElementById(id);if(e)e.scrollIntoView({behavior:'smooth',block:'start'})},350)};if(x==='tele')ir('ajustes','telaj');else if(x==='dep')ir('ajustes','depaj');else{S.qr=true;location.hash='vuelven';render()}break}
+    case 'extra':{const x=d.x,ir=(h,id)=>{location.hash=h;setTimeout(()=>{const e=document.getElementById(id);if(e)e.scrollIntoView({behavior:'smooth',block:'start'})},350)};if(x==='tele'||x==='dep'){S.aj=x;location.hash='ajustes';render();scrollTo(0,0)}else{S.qr=true;location.hash='vuelven';render()}break}
     case 'hoyok':{hoyResp();const N=S.hoyN||{},ks=Object.keys(N).filter(k=>N[k]>0);S.hoy=null;S.hoyN={};if(location.hash==='#hoy')history.replaceState(null,'','#inicio');if(ks.length)okFx();for(const k of ks)await marcarSig(k,N[k]);if(!ks.length)render();break}
     case 'hoyno':hoyResp();S.hoy=null;S.hoyN={};if(location.hash==='#hoy')history.replaceState(null,'','#inicio');render();toast('Listo, mañana te pregunto de nuevo');break;
     case 'pcfgok':{const P=PL();P.cfg=true;P.desde=today();save();render();toast('Listo: este es tu plan');scheduleNotifs();break}
@@ -2247,6 +2297,7 @@ function atras(){
   if(S.wsel||S.wres||S.wman||S.wbusy){S.wsel=null;S.wres=null;S.wman=false;render();return true}
   if(S.ssel||S.sres||(S.sadd&&D.series.length)){S.ssel=null;S.sres=null;S.sadd=false;render();return true}
   if(S.lres){S.lres=null;render();return true}
+  if(S.route==='ajustes'&&S.aj){S.aj=null;render();scrollTo(0,0);return true}
   /* atrás por niveles: de una pantalla interna a la sección donde estabas; de cualquier sección a Inicio; desde Inicio, sale */
   if(HST.length>1){HST.pop();irA(HST[HST.length-1]);return true}
   const h=location.hash||'#inicio';
