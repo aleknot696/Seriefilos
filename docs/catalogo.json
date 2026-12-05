@@ -16,7 +16,11 @@
    },
    "baja": {
     "nota": "Si la cancelás durante una prueba gratis, Apple puede cortarla en el momento.",
-    "url": "https://tv.apple.com/settings"
+    "url": "https://tv.apple.com/settings",
+    "reglas": {
+     "margen": 1,
+     "pruebaCorta": 1
+    }
    }
   },
   "crunchyroll": {
@@ -33,7 +37,12 @@
     }
    },
    "baja": {
-    "url": "https://www.crunchyroll.com/account/membership"
+    "url": "https://www.crunchyroll.com/account/membership",
+    "nota": "Cancelá al menos 24 horas antes del cobro. Si cancelás la prueba gratis, Premium se corta en el momento.",
+    "reglas": {
+     "margen": 1,
+     "pruebaCorta": 1
+    }
    }
   },
   "disney": {
@@ -54,7 +63,8 @@
     }
    },
    "baja": {
-    "url": "https://www.disneyplus.com/account"
+    "url": "https://www.disneyplus.com/account",
+    "nota": "Si te arrepentís antes de que termine el período, la reactivás sin cortes. En algunos planes podés pausarla en vez de cancelar."
    }
   },
   "hbo": {
@@ -75,7 +85,11 @@
     }
    },
    "baja": {
-    "url": "https://www.hbomax.com/subscription"
+    "url": "https://www.hbomax.com/subscription",
+    "nota": "Cancelá al menos 24 horas antes del cobro. Seguís viendo hasta el fin del período.",
+    "reglas": {
+     "margen": 1
+    }
    }
   },
   "netflix": {
@@ -114,7 +128,11 @@
     }
    },
    "baja": {
-    "url": "https://www.paramountplus.com/account/"
+    "url": "https://www.paramountplus.com/account/",
+    "nota": "Cancelá al menos 24 horas antes del cobro o del fin de la prueba.",
+    "reglas": {
+     "margen": 1
+    }
    }
   },
   "prime": {
@@ -127,7 +145,7 @@
     }
    },
    "baja": {
-    "nota": "Al cancelar Prime elegí terminar al final del período. Si tocás “Finalizar mis beneficios”, se corta en el momento.",
+    "nota": "Al cancelar Prime elegí terminar al final del período. Si tocás “Finalizar mis beneficios”, se corta en el momento. Si no lo usaste en el período, Amazon puede devolverte el mes.",
     "url": "https://www.primevideo.com/settings"
    }
   }

@@ -255,7 +255,8 @@ const nowK=()=>today().slice(0,7);
 const lab=k=>{const[y,m]=k.split('-');return MN[m-1]+' '+y};
 const labS=k=>{const[y,m]=k.split('-');return MN[m-1].slice(0,3)+' '+y.slice(2)};
 const addM=(k,d)=>{let[y,m]=k.split('-').map(Number);m+=d;y+=Math.floor((m-1)/12);m=((m-1)%12+12)%12+1;return y+'-'+String(m).padStart(2,'0')};
-const addD=(f,mo,dd)=>{const d=new Date(+f.slice(0,4),+f.slice(5,7)-1+(mo||0),+f.slice(8)+(dd||0));return ymd(d)};
+/* sumar meses como cobran las plataformas: un alta del 31 renueva el último día de los meses más cortos (28/2, 30/4…) */
+const addD=(f,mo,dd)=>{const y=+f.slice(0,4),m=+f.slice(5,7)-1+(mo||0);let d=+f.slice(8);if(mo){const u=new Date(y,m+1,0).getDate();if(d>u)d=u}return ymd(new Date(y,m,d+(dd||0)))};
 const dObj=f=>new Date(+f.slice(0,4),+f.slice(5,7)-1,+f.slice(8));
 const dias=f=>f?Math.round((dObj(f)-dObj(today()))/864e5):null;
 const fDM=f=>f?+f.slice(8)+'/'+(+f.slice(5,7)):'';
@@ -1258,6 +1259,11 @@ function bajaInfo(x){if(!x.rot||x.pausa||x.baja)return null;const hoy=today(),sa
   const R=proxRenov(x,hoy);if(!R)return null;
   if(m<=1)return{f:hoy,k:p?'plan':'nada',m,corte:R};
   const d0=dObj(R),c=ymd(diaMes(d0.getFullYear(),d0.getMonth()+m-2,+x.renueva)),f=addD(c,0,1);return{f,k:'plan',m,corte:proxRenov(x,f),cobro:c}}
+/* reglas de cada plataforma para darse de baja (centros de ayuda, dic 2026): margen = días antes del cobro en que hay que cancelar; pruebaCorta = cancelar la prueba gratis corta el acceso en el momento */
+const BAJA_R={hbo:{margen:1},appletv:{margen:1,pruebaCorta:1},crunchyroll:{margen:1,pruebaCorta:1},paramount:{margen:1}};
+const bajaReg=svc=>Object.assign({},BAJA_R[svc]||{},(((catS()[svc]||{}).baja||{}).reglas)||{});
+/* último día para darse de baja sin que te cobren el período siguiente */
+const bajaLim=(x,b)=>addD(b.corte,0,-1-(+bajaReg(x.svc).margen||0));
 const GPLAY_SUBS='https://play.google.com/store/account/subscriptions';
 function bajaUrl(x){if(x.via==='tercero')return '';if(x.via==='tienda')return GPLAY_SUBS;const bj=(catS()[x.svc]||{}).baja||{};return bj.url||''}
 function abrirUrl(u){try{const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}catch(e){location.href=u}}
@@ -1271,20 +1277,20 @@ function bajaComo(x,b){const sv=catS()[x.svc]||{},bj=sv.baja||{},o=[];
 /* "Dejala renovar el X y date de baja desde el X+1" o "Date de baja el X" */
 const bajaFr=b=>b.cobro?'Dejala renovar el '+fDM(b.cobro)+' y date de baja desde el <b>'+fDM(b.f)+'</b>':'Date de baja el <b>'+fDM(b.f)+'</b>';
 function bajaTxt(x,b){const N=esc(subInfo(x).n),hoy=today(),d=entreD(hoy,b.f);
-  if(b.k==='prueba')return d>0?'<b>Tu prueba gratis de '+N+' termina el '+fDM(b.corte)+'.</b> Date de baja el '+fDM(b.f)+(d===1?' (mañana)':'')+', así no te cobran.':'<b>Hoy date de baja de '+N+'</b>: tu prueba gratis termina el '+fDM(b.corte)+' y después te cobran.';
+  if(b.k==='prueba'){const pc=bajaReg(x.svc).pruebaCorta&&d>0?' Al cancelar la prueba se corta en el momento: no lo hagas antes de ese día.':'';return (d>0?'<b>Tu prueba gratis de '+N+' termina el '+fDM(b.corte)+'.</b> Date de baja el '+fDM(b.f)+(d===1?' (mañana)':'')+', así no te cobran.':'<b>Hoy date de baja de '+N+'</b>: tu prueba gratis termina el '+fDM(b.corte)+' y después te cobran.')+pc}
   if(d>0)return b.cobro?'<b>Dejá que '+N+' se renueve el '+fDM(b.cobro)+' y date de baja desde el '+fDM(b.f)+'</b>: la seguís viendo hasta el '+fDM(addD(b.corte,0,-1))+' y te alcanza para lo que te falta ver.':'<b>En '+pl(d,'día')+' date de baja de '+N+'</b> (el '+fDM(b.f)+'): con eso te alcanza para lo que te falta ver.';
   if(d===0)return '<b>Hoy date de baja de '+N+'</b>'+(b.k==='nada'?': no tenés nada pendiente ahí.':b.m>1?': ya tenés los meses que necesitás.':': la seguís viendo hasta que se cumpla el mes.')+' Así no te cobran el '+fDM(b.corte)+'.';
-  return '<b>Todavía no marcaste la baja de '+N+'.</b> Si no la diste de baja, hacelo antes del '+fDM(b.corte)+', que es cuando te cobran de nuevo.'}
+  const L=bajaLim(x,b);return '<b>Todavía no marcaste la baja de '+N+'.</b> Si no la diste de baja, hacelo '+(L>=hoy?'a más tardar el '+fDM(L):'hoy mismo')+': el '+fDM(b.corte)+' te cobran de nuevo'+(+bajaReg(x.svc).margen?' y '+N+' pide cancelar un día antes':'')+'.'}
 function bajaAlerts(){const out=[],hoy=today(),av=+D.aviso||7;
   D.subs.forEach(x=>{const b=bajaInfo(x);if(!b)return;const d=entreD(hoy,b.f);if(d>Math.min(av,3)||hoy>=b.corte)return;const c=bajaComo(x,b);
     out.push('<div class="alert"><p>'+bajaTxt(x,b)+(c?'<br><small class="mut">'+esc(c)+'</small>':'')+'</p><div class="acts">'+bajaBtn(x)+'<button class="btn sm" data-act="subbaja" data-i="'+D.subs.indexOf(x)+'">Ya me di de baja</button></div></div>')});
   return out}
 function bajaNotifs(now,at){const out=[],ok=d=>d.getTime()>now+6e4,av=+D.aviso||7;
   D.subs.forEach(x=>{const b=bajaInfo(x);if(!b)return;const N=subInfo(x).n,c=x.via==='tercero'?' Se hace con tu proveedor.':'';
-    const u=bajaUrl(x),add=(k,f,t,body)=>{if(f>=b.corte)return;const d=at(f);if(ok(d))out.push({id:hid('bj'+k+x.svc+b.f),title:t,body:body+(u&&k!=='a'?' Tocá para ir a la página de baja.':''),extra:u&&k!=='a'?{url:u}:undefined,isExactNotification:false,schedule:{at:d,allowWhileIdle:true}})};
+    const u=bajaUrl(x),L=bajaLim(x,b),add=(k,f,t,body)=>{if(f>L)return;const d=at(f);if(ok(d))out.push({id:hid('bj'+k+x.svc+b.f),title:t,body:body+(u&&k!=='a'?' Tocá para ir a la página de baja.':''),extra:u&&k!=='a'?{url:u}:undefined,isExactNotification:false,schedule:{at:d,allowWhileIdle:true}})};
     const pre=Math.min(av,3);if(pre>0&&entreD(today(),b.f)>pre)add('a',addD(b.f,0,-pre),'En '+pl(pre,'día')+' date de baja de '+N,(b.k==='prueba'?'Tu prueba gratis termina el '+fDM(b.corte)+'.':'Así no te cobran el '+fDM(b.corte)+'.')+c);
     add('h',b.f,'Hoy date de baja de '+N,(b.k==='prueba'?'Tu prueba gratis termina el '+fDM(b.corte)+'.':'Así no te cobran el '+fDM(b.corte)+'.')+c+' Después marcalo en la app.');
-    add('1',addD(b.f,0,1),'¿Te diste de baja de '+N+'?','Si no, hacelo antes del '+fDM(b.corte)+'. Marcalo en la app y dejo de avisarte.');
+    add('1',addD(b.f,0,1),'¿Te diste de baja de '+N+'?','Si no, hacelo a más tardar el '+fDM(L)+'. Marcalo en la app y dejo de avisarte.');
     add('2',addD(b.f,0,2),'Recordatorio: baja de '+N,'Te cobran de nuevo el '+fDM(b.corte)+'. Si ya la diste de baja, marcalo en la app.')});
   return out}
 function bajaDatosHTML(x,i){return '<div class="form" style="margin-top:8px"><label>La pago por<select data-subvia="'+i+'">'+VIAS.map(v=>'<option value="'+v[0]+'"'+((x.via||'directo')===v[0]?' selected':'')+'>'+esc(v[1])+'</option>').join('')+'</select></label><label>Prueba gratis hasta<input type="date" data-subprueba="'+i+'" value="'+esc(x.prueba||'')+'"></label></div>'}
@@ -1418,7 +1424,7 @@ function planCalc0(ov){ov=ov||{};const P=PL(),r=rEff(),hoy=today();
       /* otra vuelta que el usuario puso más adelante: si cae después de lo ya pagado, es una activación nueva */fuera=sepK(G)&&cur>(sa1&&subCorte(sa1)?subCorte(sa1):xr1?addD(proxRenov(xr1,hoy),0,-1):cur),lejos=lejos0||fuera,
       sa0=fuera?null:sa1,sa=sa0&&!(lejos0&&subCorte(sa0)&&subCorte(sa0)<G.estr.a)?sa0:null,xr=!sa&&!lejos&&xr1,R=xr?proxRenov(xr,hoy):'',start=sa?(lejos?cur:sa.alta):R?hoy:cur,base=(sa&&!lejos)||R?(i===0&&uno?ini:hoy):cur,fin1=sa?subCorte(sa):R?addD(R,0,-1):addD(start,1,-1);
     const need=parNeed&&parNeed.has(G)?parNeed.get(G):G.estr?diasCon(base,G.estr.fe,G.eps-G.estr.pe,rR):Math.max(1,Math.ceil((G.eps+(i===0&&!uno?Fa:0))/rR)),finish=addD(base,0,need-1),ok=finish<=fin1,dos=!!P.dos[G.svc];
-    /* meses reales de facturación (mismo día cada mes), no bloques de 30 días: en series largas los bloques de 30 sumaban un mes de más */let meses=1;if(!ok){const nx=addD(fin1,0,1);meses=2;while(addD(nx,meses-1,-1)<finish&&meses<99)meses++}cur=addD(finish,0,1);
+    /* meses reales de facturación (mismo día cada mes), no bloques de 30 días: en series largas los bloques de 30 sumaban un mes de más */let meses=1;if(!ok){const an=sa&&!lejos?sa.alta:R?addD(R,-1,0):start;meses=2;while(addD(an,meses,-1)<finish&&meses<99)meses++}cur=addD(finish,0,1);
     const xp=D.subs.find(x=>x.svc===G.svc&&x.promo),pf=xp&&promoFin(xp),pm=pf&&pf>=nowK()&&!(lejos&&pf<(G.estr?G.estr.a:start).slice(0,7))?(+pf.slice(0,4)*12+ +pf.slice(5,7))-(+nowK().slice(0,4)*12+ +nowK().slice(5,7))+1:0;
     const act=!!sa||D.subs.some(x=>x.svc===G.svc&&x.rot&&!x.pausa&&!x.alta),uso=i===0&&uno&&act&&ini>hoy?{f:ini,dias:entreD(hoy,ini),t:FA.map(w=>w.t)}:null;
     return{...G,par:parNeed&&parNeed.has(G)?conc.length:0,uso,pm,alc:ok||(pm>1&&meses<=pm),ren:R,actual:!!sa,activa:!sa&&D.subs.some(x=>x.svc===G.svc&&x.rot&&!x.pausa&&!x.alta),start,fin:fin1,need,finish,ok,dos,meses,sobra:entreD(finish,fin1),falta:entreD(fin1,finish),precio:price(G.svc),costo:costoMeses(G.svc,sa&&!lejos?sa.alta:R?addD(R,-1,0):start,meses),rAlc:Math.ceil(G.eps/Math.max(1,entreD(base,fin1)+1)*10)/10}};
