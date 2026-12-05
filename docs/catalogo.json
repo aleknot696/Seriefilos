@@ -230,14 +230,6 @@
      "svc": "hbo",
      "cubre": "Partidos elegidos de TNT Sports",
      "todo": false
-    },
-    {
-     "ext": "NBA League Pass",
-     "cubre": "Todos los partidos",
-     "todo": true,
-     "precio": 26820,
-     "url": "https://www.nba.com/watch/league-pass-stream",
-     "nota": "Se paga aparte en nba.com; el precio es aproximado"
     }
    ],
    "temp": {
@@ -281,41 +273,6 @@
    "fuente": "ESPN tiene la Champions en Sudamérica hasta 2026-27; desde 2027-28 la comparte con Paramount+."
   },
   {
-   "id": "lpf",
-   "n": "Liga Profesional Argentina",
-   "cat": "Fútbol",
-   "alias": [
-    "futbol argentino",
-    "primera division",
-    "lpf",
-    "liga argentina",
-    "boca",
-    "river",
-    "torneo"
-   ],
-   "op": [
-    {
-     "ext": "Pack Fútbol (ESPN Premium y TNT Sports)",
-     "cubre": "Todos los partidos: la mitad en cada señal",
-     "todo": true,
-     "nota": "Se contrata con el cable o en Flow, DGO o Telecentro Play. Con Pack Fútbol también ves TNT Sports dentro de HBO Max."
-    }
-   ],
-   "tv": "Los partidos se reparten mitad y mitad entre ESPN Premium y TNT Sports Premium.",
-   "temp": {
-    "2026": [
-     "2026-01-22",
-     "2026-12-19"
-    ],
-    "2027": [
-     "2027-01-22",
-     "2027-12-12"
-    ]
-   },
-   "verif": "2026-12",
-   "fuente": "ESPN Premium y TNT Sports Premium reparten cada fecha; TNT tiene derechos hasta 2031."
-  },
-  {
    "id": "libertadores",
    "n": "Copa Libertadores",
    "cat": "Fútbol",
@@ -329,11 +286,6 @@
      "cubre": "Todos los partidos",
      "todo": true,
      "plan": "premium"
-    },
-    {
-     "ext": "Telefe y Pluto TV",
-     "cubre": "Un partido por fecha, gratis",
-     "todo": false
     }
    ],
    "temp": {
@@ -359,11 +311,6 @@
      "cubre": "Parte de los partidos",
      "todo": false,
      "plan": "premium"
-    },
-    {
-     "ext": "DSports (DirecTV o DGO)",
-     "cubre": "El resto de los partidos",
-     "todo": false
     }
    ],
    "temp": {
@@ -418,11 +365,6 @@
      "cubre": "Parte de los partidos de cada fecha",
      "todo": false,
      "plan": "premium"
-    },
-    {
-     "ext": "DSports (DirecTV o DGO)",
-     "cubre": "El resto de los partidos",
-     "todo": false
     }
    ],
    "temp": {
@@ -449,13 +391,6 @@
      "cubre": "Partidos elegidos por semana y el Super Bowl",
      "todo": false,
      "plan": "premium"
-    },
-    {
-     "ext": "NFL Game Pass (DAZN)",
-     "cubre": "Todos los partidos",
-     "todo": true,
-     "url": "https://www.dazn.com/es-AR/l/nfl-game-pass",
-     "nota": "Se paga aparte en DAZN, por temporada o en cuotas"
     }
    ],
    "temp": {

@@ -1,0 +1,47 @@
+name: Chequeo diario de servicios
+
+# Todos los días prueba los servicios externos de los que depende Mirá+ (catálogo, ESPN, MotoGP,
+# OpenF1, TVmaze, TMDB, AniList, Wikidata). Si alguno deja de responder o cambia el formato,
+# abre (o actualiza) un issue "Chequeo de servicios": GitHub te manda el mail.
+# Cuando vuelve a andar todo, lo cierra solo.
+on:
+  schedule:
+    - cron: "17 11 * * *"   # 8:17 en Argentina
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  chequeo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Probar servicios
+        id: probar
+        continue-on-error: true
+        env:
+          TMDB_KEY: ${{ secrets.TMDB_KEY }}
+        run: python3 scripts/chequeo.py
+      - name: Avisar si algo falla
+        if: steps.probar.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label create chequeo --color D93F0B --description "Chequeo diario de servicios" 2>/dev/null || true
+          n=$(gh issue list --label chequeo --state open --json number --jq '.[0].number')
+          if [ -n "$n" ]; then
+            gh issue comment "$n" --body-file chequeo.md
+          else
+            gh issue create --title "Chequeo de servicios: algo dejó de funcionar" --label chequeo --assignee "${{ github.repository_owner }}" --body-file chequeo.md
+          fi
+          exit 1
+      - name: Cerrar el aviso si ya anda todo
+        if: steps.probar.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for n in $(gh issue list --label chequeo --state open --json number --jq '.[].number'); do
+            gh issue close "$n" --comment "$(cat chequeo.md)"
+          done

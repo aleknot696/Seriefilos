@@ -543,7 +543,7 @@ function subResumen(x,i){const pw=pend(x.svc).length,pt=pw?' · '+pw+' para ver'
   return {e,t,b,promo}}
 function rotHTML(x,i){const pw=pend(x.svc).length,pt=pw?' <span class="tag">'+pw+' para ver</span>':'';
   if(S.bj&&S.bj.i===i)return '<div class="sep"><p style="margin:0 0 8px"><b>¿Hasta qué fecha tenés acceso?</b> <span class="mut">Al darte de baja, la plataforma suele decir “tenés acceso hasta el…”.</span></p><div class="form"><label>Acceso hasta<input type="date" data-bj value="'+esc(S.bj.f||'')+'"></label><button class="btn" data-act="bjsave" data-i="'+i+'">Guardar</button><button class="btn ghost" data-act="bjskip">No sé</button></div></div>';
-  if(S.act&&S.act.i===i)return '<div class="sep"><p style="margin:0 0 8px"><b>¿Cuándo la activaste?</b></p><button class="btn" data-act="acthoy" data-i="'+i+'">Hoy</button><p class="mut" style="margin:12px 0 6px;font-size:13px">o, si ya la tenías activa:</p><div class="form"><label>Activa hasta el<input type="date" data-acth value="'+esc(S.act.f||'')+'"></label></div><label style="flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:14px;margin-top:8px"><input type="checkbox" data-actb'+(S.act.b?' checked':'')+' style="width:20px;height:20px;min-height:0;margin:0"> Ya la di de baja (no se renueva)</label><div class="acts"><button class="btn ghost" data-act="actok" data-i="'+i+'"'+(S.act.f?'':' disabled')+'>Guardar</button><button class="btn ghost sm" data-act="actcancel">Cancelar</button></div></div>';
+  if(S.act&&S.act.i===i)return '<div class="sep"><p style="margin:0 0 8px"><b>¿Por dónde la pagás?</b></p><div class="chips" style="flex-wrap:wrap;margin-bottom:14px">'+[['directo','En '+esc(subInfo(x).n)],['tienda','Google Play o App Store'],['tercero','Mercado Libre, celular o cable']].map(([v,t])=>'<button class="chip" data-actvia="'+v+'" data-i="'+i+'" aria-pressed="'+((x.via||'directo')===v)+'">'+t+'</button>').join('')+'</div><p style="margin:0 0 8px"><b>¿Cuándo la activaste?</b></p><button class="btn" data-act="acthoy" data-i="'+i+'">Hoy</button><p class="mut" style="margin:12px 0 6px;font-size:13px">o, si ya la tenías activa:</p><div class="form"><label>Activa hasta el<input type="date" data-acth value="'+esc(S.act.f||'')+'"></label></div><label style="flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:14px;margin-top:8px"><input type="checkbox" data-actb'+(S.act.b?' checked':'')+' style="width:20px;height:20px;min-height:0;margin:0"> Ya la di de baja (no se renueva)</label><div class="acts"><button class="btn ghost" data-act="actok" data-i="'+i+'"'+(S.act.f?'':' disabled')+'>Guardar</button><button class="btn ghost sm" data-act="actcancel">Cancelar</button></div></div>';
   if(x.anual&&!x.rot)return '<div class="sep"><p style="margin:0 0 6px;font-size:14px"><b>Plan anual</b>: se renueva el <b>'+fDM(x.anual.vence)+'</b>'+(x.anual.precio?'':' <span class="mut">· cargá lo que pagaste para que el gasto sea exacto</span>')+pt+'</p><div class="form"><label>Se renueva el<input type="date" data-subanf="'+i+'" value="'+esc(x.anual.vence||'')+'"></label><label>Pagaste por el año<input inputmode="numeric" data-subanp="'+i+'" value="'+esc(x.anual.precio||'')+'" placeholder="$"></label></div><label style="flex-direction:row;align-items:center;gap:8px;cursor:pointer;font-size:14px;color:var(--ink);margin-top:8px"><input type="checkbox" data-subanual="'+i+'" checked style="width:20px;height:20px;min-height:0"> Pago anual</label></div>';
   if(!x.rot)return '<div class="sep"><div class="acts" style="margin:0;align-items:center">'+'<label style="flex-direction:row;align-items:center;gap:8px;cursor:pointer;font-size:14px;color:var(--ink)"><input type="checkbox" data-subanual="'+i+'" style="width:20px;height:20px;min-height:0"> Pago anual</label>'+'<label class="ren">Se renueva el día<input inputmode="numeric" data-subren="'+i+'" value="'+esc(x.renueva||'')+'" placeholder="—" aria-label="Día del mes en que se renueva"></label>'+'<label style="flex-direction:row;align-items:center;gap:8px;cursor:pointer;font-size:14px;color:var(--ink)"><input type="checkbox" data-subrot="'+i+'" style="width:20px;height:20px;min-height:0"> La roto según lo que veo</label></div></div>';
   let st,btn='';
@@ -890,9 +890,10 @@ function vInfo(){const{k,id}=S.info,I=INF[k+id],z=k==='m'?topFind(id):(DESC&&DES
   h+='<div class="card" style="margin-top:14px"><h3>Sinopsis</h3>'+(!I||I.cargando?'<p class="mut">Cargando…</p>':I.err?'<p class="mut">No pude cargar la ficha (¿sin conexión?).</p><div class="acts"><button class="btn ghost sm" data-act="infretry">Reintentar</button></div>':I.ov?(I.en?'<p class="mut" style="margin:6px 0 4px;font-size:13px">No hay sinopsis en español; esta es la original en inglés.</p>':'')+'<p style="margin:6px 0 0">'+esc(I.ov)+'</p>':'<p class="mut">Esta serie todavía no tiene sinopsis.</p>')+'</div>';
   return h+'<p class="foot">Datos: '+(k==='t'?'<a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVmaze</a> (CC BY-SA) · ':'')+'<a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a></p>'}
 /* ===== Deportes: guía de dónde se ve cada competencia y cuándo es la temporada (del catálogo) ===== */
-const DEPS=()=>(CAT&&CAT.deportes)||[];
+/* solo se ofrece lo que se ve en las plataformas: las opciones por fuera (cable, packs, pases) no se muestran */
+const DEPS=()=>((CAT&&CAT.deportes)||[]).filter(s=>(s.op||[{svc:s.svc}]).some(o=>o.svc));
 const depBy=id=>DEPS().find(z=>z.id===id);
-const depOps=s=>(s.op||(s.svc?[{svc:s.svc,plan:s.plan,todo:true}]:[])).map((o,i)=>Object.assign({i},o));
+const depOps=s=>(s.op||(s.svc?[{svc:s.svc,plan:s.plan,todo:true}]:[])).filter(o=>o.svc).map((o,i)=>Object.assign({i},o));
 function depTemps(s){const o=[];Object.entries(s.temp||{}).forEach(([y,t])=>(Array.isArray(t[0])?t:[t]).forEach(w=>o.push({y,d:w[0],h:w[1],t:w[2]})));return o.sort((a,b)=>a.d<b.d?-1:1)}
 const depYs=s=>{const m={};depTemps(s).forEach(t=>{const x=m[t.y]=m[t.y]||{y:t.y,d:t.d,h:t.h,n:0};x.d=t.d<x.d?t.d:x.d;x.h=t.h>x.h?t.h:x.h;x.n++});return Object.values(m)};
 const depSigue=(id,y)=>(D.dep||[]).includes(id)&&!(D.depNo&&D.depNo[id+'-'+y]);
@@ -1192,7 +1193,7 @@ async function evF1(){if(!(D.dep||[]).includes('f1'))return;const k='seriefilos:
     localStorage.setItem(k,JSON.stringify({t:Date.now(),e:EVF1}))}catch(e){}}
 const eventos=()=>{let L=((CAT&&CAT.eventos)||[]).slice();if(EVF1&&EVF1.length)L=L.filter(e=>e.dep!=='f1').concat(EVF1);if(EVESPN&&EVESPN.length){const ds=new Set(EVESPN.map(e=>e.dep));L=L.filter(e=>!ds.has(e.dep)).concat(EVESPN)}return L};
 /* ===== Partidos y carreras: horarios de lo que seguís (ESPN, sin clave) ===== */
-const ESPN={lpf:['soccer/arg.1','soccer/arg.copa_lpf'],champions:['soccer/uefa.champions'],libertadores:['soccer/conmebol.libertadores'],sudamericana:['soccer/conmebol.sudamericana'],premier:['soccer/eng.1'],laliga:['soccer/esp.1'],nba:['basketball/nba'],nfl:['football/nfl'],ufc:['mma/ufc']};
+const ESPN={champions:['soccer/uefa.champions'],libertadores:['soccer/conmebol.libertadores'],sudamericana:['soccer/conmebol.sudamericana'],premier:['soccer/eng.1'],laliga:['soccer/esp.1'],nba:['basketball/nba'],nfl:['football/nfl'],ufc:['mma/ufc']};
 const EVDUR={soccer:2,basketball:2.5,football:3.5,mma:4};
 /* deportes de equipos: se avisa de los partidos de tu equipo (o de todos, si elegiste "todos") */
 const espnDe=id=>{const s=depBy(id)||{};return s.espn?[].concat(s.espn):(ESPN[id]||[])};
@@ -1203,15 +1204,17 @@ async function espnJSON(u){try{const r=await fetchT(u,10000);if(r.ok)return awai
   try{if(TL()&&TL().http){const h=await TL().http({url:u,timeout:10000});if(h&&h.status===200&&h.body)return JSON.parse(h.body)}}catch(e){}return null}
 /* MotoGP: calendario oficial (api.motogp.pulselive.com, sin clave). Los horarios de cada sesión se publican unas semanas antes; hasta entonces queda el día de la carrera, sin hora */
 const MGPN={RACE:'Carrera',SPRINT:'Sprint',QUALIFYING:'Clasificación'};
+const GPES={THAILAND:'Tailandia',QATAR:'Catar',ARGENTINA:'Argentina','THE AMERICAS':'las Américas',AMERICAS:'las Américas',PORTUGAL:'Portugal',SPAIN:'España',FRANCE:'Francia',ITALY:'Italia',ITALIA:'Italia',GERMANY:'Alemania',NETHERLANDS:'Países Bajos','GREAT BRITAIN':'Gran Bretaña',BRITAIN:'Gran Bretaña',AUSTRIA:'Austria',HUNGARY:'Hungría',CZECHIA:'República Checa','CZECH REPUBLIC':'República Checa',ARAGON:'Aragón',ARAGÓN:'Aragón','SAN MARINO':'San Marino','SAN MARINO AND THE RIMINI RIVIERA':'San Marino',CATALONIA:'Cataluña',CATALUNYA:'Cataluña',JAPAN:'Japón',INDONESIA:'Indonesia',AUSTRALIA:'Australia',MALAYSIA:'Malasia',VALENCIA:'Valencia','COMUNITAT VALENCIANA':'Valencia',INDIA:'India',KAZAKHSTAN:'Kazajistán',BRAZIL:'Brasil',BRASIL:'Brasil',BALATON:'Balaton',SOLIDARITY:'la Solidaridad',EMILIA:'Emilia-Romaña','EMILIA-ROMAGNA':'Emilia-Romaña',JEREZ:'Jerez'};
+const gpEs=n=>{const k=String(n||'').toUpperCase().replace(/^.*?(GRAND PRIX|GRAN PREMIO|GRANDE PR[EÉ]MIO|GROSSER PREIS|PREMIO)\s+(OF|OF THE|DE|DI|DEL|DO|VON)?\s*/,'').replace(/^THE\s+/,'').trim();const k2=k.replace(/^D['’]\s*/,''),c=GPES[k2]||GPES[Object.keys(GPES).sort((x,y)=>y.length-x.length).find(z=>k2.startsWith(z+' ')||k2.startsWith(z))||''];return c||(k2?k2.charAt(0)+k2.slice(1).toLowerCase():'')};
 async function evMoto(a,b){const out=[],ys=[...new Set([a.getFullYear(),b.getFullYear()])];
   for(const y of ys){const L=await espnJSON('https://api.motogp.pulselive.com/motogp/v1/events?seasonYear='+y);if(!Array.isArray(L))continue;
-    L.forEach(ev=>{if(ev.kind!=='GP'||!ev.date_start)return;const gp=String(ev.name||'').trim().replace(/^GRAN[DO]? PR[EI]MIO (OF|DE|DI|DEL?) /i,'').replace(/^GRAND PRIX OF /i,'');const nom=gp?gp.charAt(0)+gp.slice(1).toLowerCase():'Gran Premio';
+    L.forEach(ev=>{if(ev.kind!=='GP'||!ev.date_start)return;const nom=gpEs(ev.name)||'Gran Premio';
       const B=(ev.broadcasts||[]).filter(x=>x.category&&x.category.acronym==='MGP'&&(MGPN[x.kind]||/^(RAC|SPR|Q2)$/.test(x.shortname||''))&&x.date_start);
       if(B.length)B.forEach(x=>{const k=MGPN[x.kind]||(x.shortname==='SPR'?'Sprint':x.shortname==='RAC'?'Carrera':'Clasificación'),i=Date.parse(x.date_start),f=x.date_end?Date.parse(x.date_end):i+2*36e5;
         if(!isNaN(i)&&f>a.getTime()&&i<b.getTime())out.push({id:'mg'+ev.id+(x.shortname||k),dep:'motogp',n:'MotoGP · '+k+' ('+nom+')',ini:new Date(i).toISOString(),fin:new Date(f).toISOString()})});
       else{const d=String(ev.date_end||ev.date_start).slice(0,10),i=Date.parse(d+'T12:00:00');if(!isNaN(i)&&i>a.getTime()-864e5&&i<b.getTime())out.push({id:'mg'+ev.id,dep:'motogp',n:'MotoGP · Carrera ('+nom+')',ini:new Date(i).toISOString(),fin:new Date(i+2*36e5).toISOString(),sinHora:true})}})}
   return out}
-async function evDeps(forzar){const ids=(D.dep||[]).filter(id=>espnDe(id).length||id==='motogp');if(!ids.length){EVESPN=[];return}
+async function evDeps(forzar){const ids=(D.dep||[]).filter(id=>depBy(id)&&(espnDe(id).length||id==='motogp'));if(!ids.length){EVESPN=[];return}
   const k='seriefilos:depev';try{const c=JSON.parse(localStorage.getItem(k)||'null');if(!forzar&&c&&Date.now()-c.t<6*36e5&&c.ids===ids.join()){EVESPN=c.e;return}}catch(e){}
   const a=new Date(),b=new Date(Date.now()+14*864e5),out=[];
   if(ids.includes('motogp'))try{out.push(...await evMoto(a,b))}catch(e){}
@@ -1224,19 +1227,18 @@ async function evDeps(forzar){const ids=(D.dep||[]).filter(id=>espnDe(id).length
   if(!out.length&&EVESPN&&EVESPN.length)return;
   EVESPN=out;try{localStorage.setItem(k,JSON.stringify({t:Date.now(),ids:ids.join(),e:out}))}catch(e){}}
 /* qué eventos te interesan: los de tu equipo; en F1 la clasificación, el sprint y la carrera */
-function evMios(desde,hasta){const Q=D.depEq||{};return eventos().filter(e=>{if(!(D.dep||[]).includes(e.dep))return false;const t=Date.parse(e.ini);if(t<desde||t>hasta)return false;
+function evMios(desde,hasta){const Q=D.depEq||{};return eventos().filter(e=>{if(!(D.dep||[]).includes(e.dep)||!depBy(e.dep))return false;const t=Date.parse(e.ini);if(t<desde||t>hasta)return false;
     if(e.dep==='f1')return /Carrera|Clasificación|Sprint/.test(e.n);
     if(depEquipos(e.dep)){const q=Q[e.dep]||[];if(q.includes('*'))return true;return (e.eq||[]).some(x=>q.includes(x))}
     return true}).sort((a,b)=>Date.parse(a.ini)-Date.parse(b.ini))}
 /* dónde se ve y si ya la tenés */
-function evDonde(e){const s=depBy(e.dep);if(!s)return null;const o=depSvcOps(s)[0];if(o)return{svc:o.svc,nom:svcName(o.svc)+(o.plan?' '+planNom(o.svc,o.plan):''),ok:yaPaga(o.svc)};
-  /* se ve por fuera de las plataformas (cable, Flow, pack de fútbol): solo digo dónde */const P=depElegido(s),x=P&&(P.ops||[]).find(q=>q.ext);return x?{nom:x.ext,ok:true,ext:true}:null}
+function evDonde(e){const s=depBy(e.dep);if(!s)return null;const o=depSvcOps(s)[0];return o?{svc:o.svc,nom:svcName(o.svc)+(o.plan?' '+planNom(o.svc,o.plan):''),ok:yaPaga(o.svc)}:null}
 const DIAS=['dom','lun','mar','mié','jue','vie','sáb'];
 const evDia=t=>{const d=new Date(t),h=new Date();h.setHours(0,0,0,0);const k=Math.round((new Date(t).setHours(0,0,0,0)-h)/864e5);return k===0?'Hoy':k===1?'Mañana':DIAS[d.getDay()]+' '+d.getDate()+'/'+(d.getMonth()+1)};
 const evNom=e=>e.n.split(' · ').slice(1).join(' · ')||e.n;
 /* tarjeta de Inicio: lo de los próximos 7 días */
 function vDepSemana(){if(!(D.dep||[]).length)return '';const now=Date.now(),L=evMios(now-2*36e5,now+7*864e5).filter(e=>Date.parse(e.fin)>now),Q=D.depEq||{};
-  const sinEq=(D.dep||[]).filter(id=>depEquipos(id)&&(S.depEq===id||!(Q[id]||[]).length)&&eventos().some(e=>e.dep===id&&Date.parse(e.ini)>now&&Date.parse(e.ini)<now+14*864e5));
+  const sinEq=(D.dep||[]).filter(id=>depBy(id)&&depEquipos(id)&&(S.depEq===id||!(Q[id]||[]).length)&&eventos().some(e=>e.dep===id&&Date.parse(e.ini)>now&&Date.parse(e.ini)<now+14*864e5));
   if(!L.length&&!sinEq.length)return '';
   let h='<div class="card"><h2>Deportes esta semana</h2>';
   if(L.length)h+='<div class="depag">'+L.slice(0,6).map(e=>{const w=evDonde(e),t=Date.parse(e.ini),vivo=t<=now;
@@ -1244,7 +1246,7 @@ function vDepSemana(){if(!(D.dep||[]).length)return '';const now=Date.now(),L=ev
   const noAct=[...new Set(L.map(evDonde).filter(w=>w&&!w.ok).map(w=>w.nom))];
   if(noAct.length)h+='<p style="margin:10px 0 0;font-size:14px">Para verlos activá <b>'+esc(nombres(noAct))+'</b> antes del primero.</p>';
   sinEq.forEach(id=>{const s=depBy(id);h+=S.depEq===id?vDepEqSel(id):'<div class="sep" style="margin-top:10px"><p style="margin:0;font-size:14px"><b>'+esc(s.n)+'</b>: ¿seguís a algún equipo? Así te aviso solo de sus partidos.</p><div class="acts"><button class="btn ghost sm" data-depeq="'+esc(id)+'">Elegir equipo</button></div></div>'});
-  const conEq=(D.dep||[]).filter(id=>depEquipos(id)&&S.depEq!==id&&(Q[id]||[]).length);
+  const conEq=(D.dep||[]).filter(id=>depBy(id)&&depEquipos(id)&&S.depEq!==id&&(Q[id]||[]).length);
   if(conEq.length)h+='<p class="mut" style="margin:10px 0 0;font-size:13px">'+conEq.map(id=>esc(depBy(id).n)+': '+((Q[id]||[]).includes('*')?'todos los partidos':esc(nombres(Q[id])))+' · <button type="button" class="lnk" data-depeq="'+esc(id)+'">Cambiar</button>').join('<br>')+'</p>';
   return h+'</div>'}
 /* elegir equipos: los que juegan en las próximas dos semanas, más "todos" */
@@ -2080,6 +2082,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
    if(d.aj!=null){S.aj=d.aj;render();scrollTo(0,0);return}
    if(d.depeq!=null){S.depEq=d.depeq;render();return}
    if(d.depeqv!=null&&S.depEq){const Q=D.depEq=D.depEq||{},v=d.depeqv;let q=(Q[S.depEq]||[]).slice();if(v==='*')q=q.includes('*')?[]:['*'];else{q=q.filter(x=>x!=='*');q=q.includes(v)?q.filter(x=>x!==v):q.concat(v)}Q[S.depEq]=q;save();render();return}
+   if(d.actvia!=null){const x=D.subs[+d.i];if(x){if(d.actvia==='directo')delete x.via;else x.via=d.actvia;save();render()}return}
    if(d.depav!=null){D.depAviso=d.depav;save();render();scheduleNotifs();return}
    if(d.rokureg!=null){rokuReg(d.rokureg);return}
   if(d.regp!=null){regResp(d.regp);return}
