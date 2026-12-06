@@ -1,6 +1,9 @@
 package ar.miramas.app;
 
 import android.content.Context;
+import android.os.Build;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import android.net.wifi.WifiManager;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -60,6 +63,20 @@ public class TelesPlugin extends Plugin {
             .pingInterval(20, TimeUnit.SECONDS)
             .build();
         return cli;
+    }
+
+    /** Vibración corta al tocar: la del WebView (navigator.vibrate) en muchos celulares no se siente. */
+    @PluginMethod
+    public void vibrar(PluginCall call) {
+        try {
+            Vibrator v = (Vibrator) getContext().getSystemService(Context.VIBRATOR_SERVICE);
+            if (v == null || !v.hasVibrator()) { call.resolve(); return; }
+            int ms = call.getInt("ms", 12);
+            if (Build.VERSION.SDK_INT >= 29) v.vibrate(VibrationEffect.createPredefined(ms <= 10 ? VibrationEffect.EFFECT_TICK : ms <= 15 ? VibrationEffect.EFFECT_CLICK : VibrationEffect.EFFECT_HEAVY_CLICK));
+            else if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createOneShot(Math.max(25, ms * 2), VibrationEffect.DEFAULT_AMPLITUDE));
+            else v.vibrate(Math.max(25, ms * 2));
+        } catch (Exception e) { }
+        call.resolve();
     }
 
     @PluginMethod

@@ -1966,7 +1966,7 @@ const VIEWS={arr:vArr,inicio:vInicio,plataformas:()=>{const h=vPlataformas();ret
 /* ===== efectos ===== */
 let fxK='',fxT=0;
 const fxMov=()=>!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
-function vib(ms){try{if(navigator.vibrate)navigator.vibrate(ms||12)}catch(e){}}
+function vib(ms){ms=ms||12;try{if(TL()&&TL().vibrar){TL().vibrar({ms}).catch(()=>{});return}if(navigator.vibrate)navigator.vibrate(Math.max(25,ms*2))}catch(e){}}
 function okFx(){vib(18);const e=document.createElement('div');e.className='okfx';e.setAttribute('aria-hidden','true');e.innerHTML='<svg viewBox="0 0 52 52"><path d="M15 27l7 7 15-15"/></svg>';document.body.append(e);setTimeout(()=>e.remove(),1250)}
 const numDe=el=>+((el&&el.textContent||'').replace(/\D/g,''))||0;
 function contar(sel,from,ms){const el0=typeof sel==='string'?$(sel):sel;if(!el0)return;const to=numDe(el0),txt=el0.textContent;if(!fxMov()||to===from)return;const t0=performance.now(),D_=ms||700;
