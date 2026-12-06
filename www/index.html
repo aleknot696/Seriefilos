@@ -63,7 +63,7 @@ nav.tabs a[aria-current=page]{color:var(--ink);font-weight:700}nav.tabs a[aria-c
 .res img{width:42px;height:60px;object-fit:cover;border-radius:6px;background:var(--soft);flex:none}
 .empty{text-align:center;color:var(--mut);padding:18px 6px}
 #toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#2a2a2f;color:var(--ink);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:20}
-#toast.on{opacity:1}
+#toast.on{opacity:1}#toast.acc{display:flex;align-items:center;gap:14px}#toast.acc.on{pointer-events:auto}#toast button{all:unset;color:var(--amb);font-weight:800;cursor:pointer;padding:4px 2px}.add.on{background:var(--amb);border-color:var(--amb);color:#111}.add.pend{border:2px solid var(--amb);box-shadow:0 0 0 4px rgba(255,210,63,.22)}
 .modal{position:fixed;inset:0;background:#0009;display:flex;align-items:center;justify-content:center;z-index:30;padding:20px}
 .modal>div{background:var(--card);border-radius:16px;padding:18px;max-width:420px;width:100%}
 details summary{cursor:pointer;color:var(--mut);font-size:14px}
@@ -274,13 +274,14 @@ const dias=f=>f?Math.round((dObj(f)-dObj(today()))/864e5):null;
 const fDM=f=>f?+f.slice(8)+'/'+(+f.slice(5,7)):'';
 const fDMY=f=>f?+f.slice(8)+'/'+(+f.slice(5,7))+'/'+f.slice(2,4):'';
 const pl=(n,s,p)=>n+' '+(n===1?s:(p||s+'s'));
-function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2600)}
+function toast(t,acc,fn){const e=$('#toast');e.textContent=t;e.classList.toggle('acc',!!acc);if(acc){const b=document.createElement('button');b.type='button';b.textContent=acc;b.onclick=ev=>{ev.stopPropagation();e.classList.remove('on','acc');fn&&fn()};e.append(b)}e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),acc?5000:2600)}
 function ask(msg,ok,no){return new Promise(r=>{const m=document.createElement('div');m.className='modal';m.innerHTML='<div role="dialog" aria-modal="true"><p style="margin:0 0 14px">'+esc(msg)+'</p><div class="acts" style="justify-content:flex-end"><button class="btn ghost" data-a="0">'+esc(no||'Cancelar')+'</button><button class="btn" data-a="1">'+esc(ok||'Aceptar')+'</button></div></div>';document.body.append(m);m.querySelector('[data-a="1"]').focus();m.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b&&e.target!==m)return;m.remove();r(!!b&&b.dataset.a==='1')})})}
 
 /* ===== estado ===== */
 function dejDedup(){const seen={};let ch=false;D.watch.filter(w=>w.visto&&w.dejada).sort((a,b)=>(b.vistos||[]).length-(a.vistos||[]).length).forEach(w=>{const k=w.tvm?'t'+w.tvm:'n'+norm(w.t);if(seen[k]||D.watch.some(z=>!z.visto&&((w.tvm&&z.tvm===w.tvm)||norm(z.t)===norm(w.t)))){w._del=1;ch=true}else seen[k]=1});if(ch){D.watch=D.watch.filter(w=>!w._del)}return ch}
 const D0=()=>({subs:[],watch:[],series:[],aviso:7,avisoEstreno:7,dolarManual:0,intro:true});
 let D=D0();try{D=Object.assign(D0(),JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+try{D.watch=(D.watch||[]).filter(w=>!w.prov)}catch(e){}
 try{anualAl()}catch(e){}
 D.watch.forEach(w=>{if(!w.id)w.id=uid()});
 let CAT=null;try{CAT=JSON.parse(localStorage.getItem(KCAT)||'null')}catch(e){}
@@ -341,6 +342,15 @@ function aprovPend(){const no=D.aprovNo||{};for(const w of D.watch){if(w.visto||
 function vAprov(){const a=aprovPend();if(!a)return '';const{w,c}=a,dd=entreD(today(),c);
   return '<div class="card aprov" style="border-color:rgba(134,239,172,.35)"><h2 style="font-size:17px">Todavía tenés '+esc(svcName(w.svc))+' hasta el '+fDM(c)+'</h2><p style="margin:4px 0 10px">Ya lo pagaste: arrancá <b>'+esc(w.t)+'</b> y aprovechá '+(dd===1?'ese día':'esos '+dd+' días')+'. Si no llegás a terminarla, la seguís cuando vuelvas a activar '+esc(svcName(w.svc))+'.</p><div class="acts"><button class="btn sm" data-aprov="'+esc(w.id)+'">Arrancarla</button><button class="btn ghost sm" data-aprovno="'+esc(w.id)+'">No, gracias</button></div></div>'}
 function subVencidas(){let ch=false;D.subs.forEach(x=>{if(x.rot&&x.baja&&x.alta&&today()>subCorte(x)){x.pausa=true;delete x.alta;delete x.baja;delete x.bajaSF;delete x.hasta;ch=true}});if(ch)save()}
+/* Descubrir: + agrega solo cuando elegís una opción; ✓ la saca (con Deshacer) */
+function addBtn(k,id,n){const w=D.watch.find(z=>k==='d'?z.tvm===id:z.tmdb===id),en=w&&!w.prov?w:null,pend=w&&w.prov&&S.donde===w.id;
+  if(en||(k==='d'&&D.series.some(z=>z.tvm===id)))return en&&en.visto?'<button class="add" disabled aria-label="'+esc(n)+' ya la viste">'+ico('check',16)+'</button>':'<button class="add on" data-dquitar="'+k+id+'" aria-label="Sacar '+esc(n)+' de tu lista">'+ico('check',16)+'</button>';
+  return '<button class="add'+(pend?' pend':'')+'" data-'+k+'add="'+id+'" aria-label="Agregar '+esc(n)+' a Para ver">'+ico('plus',16)+'</button>'}
+function dnProvQuitar(){const x=S.donde&&D.watch.find(z=>z.id===S.donde);if(x&&x.prov){D.watch=D.watch.filter(z=>z!==x);save();return true}return false}
+function dnProvOk(){const x=S.donde&&D.watch.find(z=>z.id===S.donde);if(x&&x.prov){delete x.prov;save();scheduleNotifs()}return x}
+function dQuitar(v){const k=v[0],id=+v.slice(1);let w=D.watch.find(z=>!z.visto&&!z.prov&&(k==='d'?z.tvm===id:z.tmdb===id)),L='watch';if(!w&&k==='d'){w=D.series.find(z=>z.tvm===id);L='series'}if(!w)return;
+  const i=D[L].indexOf(w);D[L].splice(i,1);save();render();scheduleNotifs();vib(10);
+  toast('Saqué “'+w.t+'” de tu lista','Deshacer',()=>{if(!D[L].includes(w))D[L].splice(Math.min(i,D[L].length),0,w);save();render();scheduleNotifs()})}
 function cheapest(svc){const sv=catS()[svc];if(!sv)return 0;const v=Object.values(sv.planes||{}).map(p=>toARS(+p.m||0,sv.mon)).filter(v=>v>0);return v.length?Math.min(...v):0}
 const svcName=svc=>svc&&catS()[svc]?catS()[svc].n:(svc?svc:'Otra plataforma');
 
@@ -768,12 +778,12 @@ async function descLoad(){if(S.dbusy||(DESC&&DESC.d===today()&&DESC.n>=14))retur
 function vDesc(){if(!DESC||DESC.d!==today()||DESC.n<14){if(!S.dbusy&&!S.derr)setTimeout(descLoad,0)}
   const mias=new Set(D.subs.filter(x=>x.svc).map(x=>x.svc));if(S.df==null)S.df=mias.size?'mias':'todas';const solo=S.df==='mias'&&mias.size;
   const enL=new Set(D.watch.filter(w=>w.tvm).map(w=>w.tvm)),it=((DESC&&DESC.d===today())?DESC.it:[]).filter(z=>!solo||mias.has(z.svc)),hoy=today(),f7=addD(hoy,0,6);
-  const grp=(L,lab)=>{const m=new Map();L.sort((a,b)=>a.f<b.f?-1:a.f>b.f?1:b.w-a.w||a.s-b.s||a.e-b.e).forEach(z=>{if(!m.has(z.sid))m.set(z.sid,z)});return[...m.values()].slice(0,20).map(z=>'<div><a href="#info/t'+z.sid+'" aria-label="Ver ficha de '+esc(z.n)+'">'+poster(z.img,z.n,svcName(z.svc))+'</a><div class="meta"><small>'+lab(z)+'</small>'+(enL.has(z.sid)?'<button class="add" disabled aria-label="'+esc(z.n)+' ya está en tu lista">'+ico('check',16)+'</button>':'<button class="add" data-dadd="'+z.sid+'" aria-label="Agregar '+esc(z.n)+' a Para ver">'+ico('plus',16)+'</button>')+'</div></div>').join('')};
+  const grp=(L,lab)=>{const m=new Map();L.sort((a,b)=>a.f<b.f?-1:a.f>b.f?1:b.w-a.w||a.s-b.s||a.e-b.e).forEach(z=>{if(!m.has(z.sid))m.set(z.sid,z)});return[...m.values()].slice(0,20).map(z=>'<div><a href="#info/t'+z.sid+'" aria-label="Ver ficha de '+esc(z.n)+'">'+poster(z.img,z.n,svcName(z.svc))+'</a><div class="meta"><small>'+lab(z)+'</small>'+addBtn('d',z.sid,z.n)+'</div></div>').join('')};
   const r1=grp(it.filter(z=>z.f>=hoy&&z.f<=f7),z=>esc(fSem(z.f))+'<br>'+(z.e===1?(z.s===1?'Estreno':'T'+z.s+' · estreno'):'T'+z.s+'E'+z.e)),r2=grp(it.filter(z=>z.f>=hoy&&z.e===1&&z.s>1),z=>'T'+z.s+' · '+fDM(z.f));
   const tall=(solo?[...mias]:Object.keys(catS())).filter(k=>TPROV[k]).sort((a,b)=>svcName(a).localeCompare(svcName(b)));if(S.tsel!=='all'&&!tall.includes(S.tsel))S.tsel='all';
   const tsv=S.tsel==='all'?tall:[S.tsel],tk=topKey(tsv),TL=TOP.d===today()?TOP.l[tk]:null;if(TMDB_OK&&tk&&!TL&&!S.tbusy&&!S.terr)setTimeout(()=>topLoad(tsv),0);
   const tchips=tall.length>1?'<div class="chips" role="group" aria-label="Plataforma del ranking"><button class="chip" data-tp="all" aria-pressed="'+(S.tsel==='all')+'">'+(solo?'Todas las mías':'Todas')+'</button>'+tall.map(k=>'<button class="chip" data-tp="'+k+'" aria-pressed="'+(S.tsel===k)+'">'+esc(svcName(k))+'</button>').join('')+'</div>':'';
-  if(TL)estPedir(TL.it.map(z=>z.id));const enT=new Set(D.watch.map(w=>w.tmdb).filter(Boolean)),r3=(TL?TL.it:[]).map(z=>'<div><a href="#info/m'+z.id+'" aria-label="Ver ficha de '+esc(z.n)+'">'+poster(z.img,z.n,'★ '+String(z.v.toFixed(1)).replace('.',','))+'</a><div class="meta"><small>'+(cancId(z.id)?'<b class="bad">Cancelada</b><br>':'')+esc(z.y||'')+'</small>'+(enT.has(z.id)?'<button class="add" disabled aria-label="'+esc(z.n)+' ya está en tu lista">'+ico('check',16)+'</button>':'<button class="add" data-tadd="'+z.id+'" aria-label="Agregar '+esc(z.n)+' a Para ver">'+ico('plus',16)+'</button>')+'</div></div>').join('')+(TL&&TL.p<TL.tp?'<div><button class="pst more" data-act="topmore"'+(S.tbusy?' disabled':'')+'>'+(S.tbusy?'<span>Cargando…</span>':ico('plus',22)+'<span>Ver más</span>')+'</button></div>':'');
+  if(TL)estPedir(TL.it.map(z=>z.id));const enT=new Set(D.watch.map(w=>w.tmdb).filter(Boolean)),r3=(TL?TL.it:[]).map(z=>'<div><a href="#info/m'+z.id+'" aria-label="Ver ficha de '+esc(z.n)+'">'+poster(z.img,z.n,'★ '+String(z.v.toFixed(1)).replace('.',','))+'</a><div class="meta"><small>'+(cancId(z.id)?'<b class="bad">Cancelada</b><br>':'')+esc(z.y||'')+'</small>'+addBtn('t',z.id,z.n)+'</div></div>').join('')+(TL&&TL.p<TL.tp?'<div><button class="pst more" data-act="topmore"'+(S.tbusy?' disabled':'')+'>'+(S.tbusy?'<span>Cargando…</span>':ico('plus',22)+'<span>Ver más</span>')+'</button></div>':'');
   const prog=S.dbusy?'<p class="mut" style="font-size:13px">Buscando estrenos… ('+(DESC?DESC.n:0)+' de 14 días)</p>':'';
   const row=(t,sub,html,vac)=>'<section class="dsec"><h2>'+t+'</h2><p class="hint">'+sub+'</p>'+(html?'<div class="hrow">'+html+'</div>':S.dbusy?skelFila(5):'<p class="mut" style="font-size:14px">'+vac+'</p>')+'</section>';
   return(mias.size?'<div class="chips" role="group" aria-label="Plataformas"><button class="chip" data-df="mias" aria-pressed="'+(S.df==='mias')+'">En mis plataformas</button><button class="chip" data-df="todas" aria-pressed="'+(S.df==='todas')+'">Todas</button></div>':'')+prog+
@@ -827,7 +837,7 @@ async function catBuscar(q){if(!TMDB_OK)return;if(CBUS[q])return catPintar();S.c
     CBUS[q]={it:L}}catch(e){S.cerr=true}S.cbusy=false;catPintar()}
 const pagoAhora=()=>new Set(D.subs.filter(x=>x.svc&&!x.pausa&&(!x.rot||x.alta)).map(x=>x.svc));
 const provBadge=z=>z.svc==null?'':!z.svc.length?'No está':(()=>{const P=pagoAhora(),o=z.svc.slice().sort((a,b)=>P.has(b)-P.has(a));return (P.has(o[0])?'● ':'')+svcName(o[0])+(o.length>1?' +'+(o.length-1):'')})();
-function catItem(z,enT,badge,pago){const st=z.v?'★ '+String(z.v.toFixed(1)).replace('.',','):'';return '<div><a href="#info/m'+z.id+'" aria-label="Ver ficha de '+esc(z.n)+'">'+(pago?poster(z.img,z.n,badge||st).replace('<em>','<em class="pg">'):poster(z.img,z.n,badge||st))+'</a><div class="meta"><small>'+(cancId(z.id)?'<b class="bad">Cancelada</b><br>':'')+esc(z.y||'')+(badge&&st?' · '+st.replace('★ ','★'):'')+'</small>'+(enT.has(z.id)?'<button class="add" disabled aria-label="'+esc(z.n)+' ya está en tu lista">'+ico('check',16)+'</button>':'<button class="add" data-tadd="'+z.id+'" aria-label="Agregar '+esc(z.n)+' a Para ver">'+ico('plus',16)+'</button>')+'</div></div>'}
+function catItem(z,enT,badge,pago){const st=z.v?'★ '+String(z.v.toFixed(1)).replace('.',','):'';return '<div><a href="#info/m'+z.id+'" aria-label="Ver ficha de '+esc(z.n)+'">'+(pago?poster(z.img,z.n,badge||st).replace('<em>','<em class="pg">'):poster(z.img,z.n,badge||st))+'</a><div class="meta"><small>'+(cancId(z.id)?'<b class="bad">Cancelada</b><br>':'')+esc(z.y||'')+(badge&&st?' · '+st.replace('★ ','★'):'')+'</small>'+addBtn('t',z.id,z.n)+'</div></div>'}
 function catHTML(){const enT=new Set(D.watch.map(w=>w.tmdb).filter(Boolean));
   if(S.cq){const B=CBUS[S.cq];if(!B)return S.cbusy?skel(6):'<p class="mut" style="font-size:14px">'+(S.cerr?'No pude buscar (¿sin conexión?).':'')+'</p>';
     if(!B.it.length)return '<p class="mut" style="font-size:14px">No encontré series con ese nombre.</p>';
@@ -867,7 +877,7 @@ async function topAdd(z,mias){toast('Agregando “'+z.n+'”…');let tvm=null,i
   try{const r=await fetchT(TMDB+'/tv/'+z.id+'/external_ids?api_key='+TMDB_KEY);if(r.ok){const e=await r.json();for(const u of[e.tvdb_id&&TVM+'/lookup/shows?thetvdb='+e.tvdb_id,e.imdb_id&&TVM+'/lookup/shows?imdb='+e.imdb_id].filter(Boolean)){try{const q=await fetchT(u);if(q.ok){const sh=await q.json();if(sh&&sh.id){tvm=sh.id;if(sh.image&&sh.image.medium)img=sh.image.medium;break}}}catch(x){}}}}catch(x){}
   try{const r=await fetchT(TMDB+'/tv/'+z.id+'/watch/providers?api_key='+TMDB_KEY);if(r.ok){const a=(((await r.json()).results||{}).AR||{}).flatrate||[],ks=a.map(p=>Object.keys(TPROV).find(k=>TPROV[k]===p.provider_id)).filter(Boolean);svc=ks.find(k=>mias.has(k))||ks[0]||''}}catch(x){}
   if(D.watch.some(w=>!w.visto&&((tvm&&w.tvm===tvm)||w.tmdb===z.id||norm(w.t)===norm(z.n))))return toast('Ya está en tu lista');if(await prevAsk(tvm,z.n))return;
-  const x={id:uid(),t:z.n,svc,tipo:'Serie',tvm,img,tmdb:z.id};D.watch.push(x);save();dondeAbrir(x);render();toast('“'+z.n+'” agregada a tu lista');
+  const x={id:uid(),t:z.n,svc,tipo:'Serie',tvm,img,tmdb:z.id};if(tvm&&pregNeed(x))x.prov=1;D.watch.push(x);save();dondeAbrir(x);render();if(!x.prov)toast('“'+z.n+'” agregada a tu lista');
   if(tvm)epLoad(tvm).then(e=>{progUpd(x,e);x.progd=today();save()}).catch(()=>{})}
 /* Tráiler: videos de YouTube que guarda TMDB. Prioriza español (latino si está marcado), después el oficial en inglés */
 const TRL={};
@@ -896,7 +906,7 @@ async function infoLoad(k,id){const key=k+id;if(INF[key])return;INF[key]={cargan
   INF[key]=I}catch(e){INF[key]={err:1}}
   if(S.info&&S.info.k===k&&S.info.id===id)render()}
 function vInfo(){const{k,id}=S.info,I=INF[k+id],z=k==='m'?topFind(id):(DESC&&DESC.it.find(q=>q.sid===id));if(!I)setTimeout(()=>infoLoad(k,id),0);
-  const n=(I&&(I.nes||I.n))||(z&&z.n)||'Serie',img=(z&&z.img)||(I&&I.img)||'',svc=z&&z.svc,w=D.watch.find(x=>k==='m'?x.tmdb===id:x.tvm===id);
+  const n=(I&&(I.nes||I.n))||(z&&z.n)||'Serie',img=(z&&z.img)||(I&&I.img)||'',svc=z&&z.svc,w=D.watch.find(x=>!x.prov&&(k==='m'?x.tmdb===id:x.tvm===id));
   let h='<a class="back" href="#descubrir">'+ico('back')+'Descubrir</a><div class="det">'+poster(img,n,svc?svcName(svc):'')+'<div style="flex:1;min-width:0"><h2 style="font-size:24px">'+esc(n)+'</h2>';
   if(I&&!I.cargando&&!I.err){const v=I.v||(z&&z.v)||0;h+='<p class="mut" style="margin:4px 0 0;font-size:13px">'+esc([I.y,I.temps?pl(I.temps,'temporada'):'',I.est].filter(Boolean).join(' · '))+'</p>'+(I.est==='Cancelada'?'<p class="bad" style="margin:6px 0 0;font-size:14px;font-weight:600">Cancelada después de la temporada '+(I.temps||'')+': la historia puede quedar sin cerrar.</p>':'')+(I.gen.length?'<p class="mut" style="margin:2px 0 0;font-size:13px">'+esc(I.gen.join(', '))+'</p>':'')+(v?'<p style="margin:8px 0 0;font-weight:700"><span style="color:var(--amb)">★</span> '+String(v.toFixed(1)).replace('.',',')+'<small class="mut" style="font-weight:400"> / 10</small></p>':'')}
   if(z&&k==='t')h+='<p style="margin:8px 0 0;font-size:14px"><b>'+esc(fSem(z.f))+'</b> · '+(z.e===1?(z.s===1?'Estreno':'Temporada '+z.s):'T'+z.s+'E'+z.e)+'</p>';
@@ -2032,7 +2042,7 @@ function render(){if((S.donde||S.preg)&&!S.dnRuta)S.dnRuta=location.hash.slice(1
   $('#view').innerHTML=VIEWS[S.route]();if(S.donde&&S.route!=='ob'&&!S.dnAnc){const dn=vDonde();if(dn)$('#view').insertAdjacentHTML('afterbegin',dn)}dnGlobo();fxEntrada();segFx();barFx();
   document.querySelectorAll('nav.tabs a').forEach(x=>{if(x.dataset.r===S.route||(S.route==='promos'&&x.dataset.r==='plataformas'))x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')})}
 const SCR={};function route(e){{const r0=location.hash.slice(1)||'inicio';
-    if((S.donde||S.preg)&&S.dnRuta&&r0!==S.dnRuta){S.dnPend={id:S.donde||S.preg,ruta:S.dnRuta,preg:!!S.preg&&!S.donde};S.donde=null;S.preg=null;S.dnAnc=null;S.dnRuta=null}
+    if(S.donde&&r0!==S.dnRuta&&dnProvQuitar()){S.donde=null;S.dnAnc=null;S.dnRuta=null}if((S.donde||S.preg)&&S.dnRuta&&r0!==S.dnRuta){S.dnPend={id:S.donde||S.preg,ruta:S.dnRuta,preg:!!S.preg&&!S.donde};S.donde=null;S.preg=null;S.dnAnc=null;S.dnRuta=null}
     else if(S.dnPend&&r0===S.dnPend.ruta&&!S.donde&&!S.preg){const P=S.dnPend,x=D.watch.find(z=>z.id===P.id);S.dnPend=null;if(x&&pregNeed(x)){if(P.preg)S.preg=x.id;else S.donde=x.id;S.dnRuta=r0}}}if(e&&e.oldURL){const o=(e.oldURL.split('#')[1]||'inicio');if(!/^(ver|info)\//.test(o))SCR[o]=window.scrollY}const r=location.hash.slice(1);if(r!=='plan'&&D.planUndo&&D.planUndo.mov){D.planUndo=null;save()}S.det=null;S.lres=null;S.info=null;if(r!=='ajustes'&&r!=='ayuda')S.aj=null;document.body.classList.toggle('enob',r==='bienvenida'||r==='arr');
   if(r==='bienvenida'){location.replace('#inicio');setTimeout(()=>intro(true,true),0);return}
   if(r==='revisar'){S.route='inicio';S.revisar=true;render();setTimeout(()=>{const e=document.getElementById('revisar');if(e)e.scrollIntoView({block:'start'})},200);return}
@@ -2160,8 +2170,9 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(d.tp!=null){S.tsel=d.tp;S.terr=false;render();return}
   if(d.subtg!=null){const n=+d.subtg;S.subOpen=S.subOpen===n?null:n;S.bj=null;S.act=null;S.pf=null;render();return}
   if(d.csvc!=null){S.csvc=d.csvc;S.cerr=false;S.cq='';render();return}
-  if(d.tadd!=null){const z=topFind(+d.tadd);if(z){b.disabled=true;topAdd(z,new Set(D.subs.filter(x=>x.svc).map(x=>x.svc)))}return}
-  if(d.dadd!=null){const IF=INF['t'+d.dadd],z=(DESC&&DESC.it.find(q=>q.sid===+d.dadd))||(IF&&!IF.cargando&&!IF.err?{sid:+d.dadd,n:IF.n,img:IF.img,svc:IF.svc||''}:null);if(!z||D.watch.some(w=>!w.visto&&(w.tvm===z.sid||norm(w.t)===norm(z.n)))){if(z)toast('Ya está en tu lista');return}if(await prevAsk(z.sid,z.n))return;const nx={id:uid(),t:z.n,svc:z.svc,tipo:'Serie',tvm:z.sid,img:z.img};D.watch.push(nx);save();dondeAbrir(nx);render();toast('“'+z.n+'” agregada a tu lista');return}
+  if(d.tadd!=null){const z=topFind(+d.tadd);if(z){b.disabled=true;b.classList.add('pend');topAdd(z,new Set(D.subs.filter(x=>x.svc).map(x=>x.svc)))}return}
+  if(d.dquitar!=null){dQuitar(d.dquitar);return}
+  if(d.dadd!=null){const IF=INF['t'+d.dadd],z=(DESC&&DESC.it.find(q=>q.sid===+d.dadd))||(IF&&!IF.cargando&&!IF.err?{sid:+d.dadd,n:IF.n,img:IF.img,svc:IF.svc||''}:null);if(!z||D.watch.some(w=>!w.visto&&(w.tvm===z.sid||norm(w.t)===norm(z.n)))){if(z)toast('Ya está en tu lista');return}if(await prevAsk(z.sid,z.n))return;const nx={id:uid(),t:z.n,svc:z.svc,tipo:'Serie',tvm:z.sid,img:z.img};if(nx.tvm&&pregNeed(nx))nx.prov=1;D.watch.push(nx);save();dondeAbrir(nx);render();if(!nx.prov)toast('“'+z.n+'” agregada a tu lista');return}
   if(d.sr!=null){const s=S.sres[+d.sr];S.ssel={st:s.status||'',fin:s._fin||'',name:s.name,id:s.id,img:s.image&&s.image.medium||'',premiered:s.premiered,svc:svcFromNet((s.webChannel&&s.webChannel.name)||(s.network&&s.network.name)),temps:null,cargando:true};S.sult='1';render();
     const sel=S.ssel;serTemps(s.id).then(n=>{sel.temps=n;if(n)S.sult=String(n)}).catch(()=>{}).finally(()=>{sel.cargando=false;if(S.ssel===sel)render()});return}
   const C=D;switch(d.act){
@@ -2208,12 +2219,12 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     
     
     
-    case 'dnno':S.donde=null;S.dnAnc=null;render();break;
-    case 'dncero':{const x=D.watch.find(z=>z.id===S.donde);S.donde=null;S.dnAnc=null;if(x){x.preg=1;save()}render();toast('Queda en Para ver, para cuando la empieces');break}
-    case 'dnviendo':{const x=D.watch.find(z=>z.id===S.donde);if(!x)break;S.pgPausa=false;S.preg=x.id;S.pgs=null;S.pge=null;render();break}
-    case 'dnpausa':{const x=D.watch.find(z=>z.id===S.donde);if(!x)break;S.pgPausa=true;S.preg=x.id;S.pgs=null;S.pge=null;render();break}
-    case 'dnespera':{const x=D.watch.find(z=>z.id===S.donde);S.donde=null;S.dnAnc=null;if(x&&EPC[x.tvm]&&aEspera(x,EPC[x.tvm].e)){save();location.hash='vuelven'}else render();break}
-    case 'dntodo':{const x=D.watch.find(z=>z.id===S.donde),E=x&&EPC[x.tvm]&&EPC[x.tvm].e;S.donde=null;S.dnAnc=null;if(!E){render();break}const v=new Set(x.vistos||[]);aired(E).forEach(e=>v.add(e.id));x.vistos=[...v];x.preg=1;progUpd(x,E);x.progd=today();okFx();
+    case 'dnno':dnProvQuitar();S.donde=null;S.dnAnc=null;render();break;
+    case 'dncero':{dnProvOk();const x=D.watch.find(z=>z.id===S.donde);S.donde=null;S.dnAnc=null;if(x){x.preg=1;save()}render();toast('Queda en Para ver, para cuando la empieces');break}
+    case 'dnviendo':{dnProvOk();const x=D.watch.find(z=>z.id===S.donde);if(!x)break;S.pgPausa=false;S.preg=x.id;S.pgs=null;S.pge=null;render();break}
+    case 'dnpausa':{dnProvOk();const x=D.watch.find(z=>z.id===S.donde);if(!x)break;S.pgPausa=true;S.preg=x.id;S.pgs=null;S.pge=null;render();break}
+    case 'dnespera':{dnProvOk();const x=D.watch.find(z=>z.id===S.donde);S.donde=null;S.dnAnc=null;if(x&&EPC[x.tvm]&&aEspera(x,EPC[x.tvm].e)){save();location.hash='vuelven'}else render();break}
+    case 'dntodo':{dnProvOk();const x=D.watch.find(z=>z.id===S.donde),E=x&&EPC[x.tvm]&&EPC[x.tvm].e;S.donde=null;S.dnAnc=null;if(!E){render();break}const v=new Set(x.vistos||[]);aired(E).forEach(e=>v.add(e.id));x.vistos=[...v];x.preg=1;progUpd(x,E);x.progd=today();okFx();
       if(aVuelven(x,E)){save();location.hash='vuelven';scheduleNotifs();break}save();render();scheduleNotifs();toast(x.prog&&x.prog.nf!=null?'Al día con '+x.t+'. Te pregunto cuando salga el próximo capítulo':'Listo: '+x.t+' al día');break}
     case 'tmenu':S.tmenu=S.tmenu===d.id?null:d.id;render();break;
     case 'noopt':D.noOpt=D.noOpt||{};D.noOpt[d.svc]=1;save();render();break;
@@ -2313,7 +2324,7 @@ function hastaTemp(x,E,sn){okFx();const v=new Set(x.vistos||[]),n0=v.size;aired(
 const pregNeed=x=>x&&x.tvm&&!x.visto&&!x.preg&&!(x.vistos&&x.vistos.length);
 function pregAbrir(x){if(!pregNeed(x))return;S.preg=x.id;S.pgs=null;S.pge=null;if(!EPC[x.tvm])epLoad(x.tvm).then(()=>render()).catch(()=>{S.preg=null;render()})}
 /* ¿Dónde estás con…? al agregar una serie desde cualquier búsqueda */
-function dondeAbrir(x){if(!x||!x.tvm||!pregNeed(x))return;S.dnPend=null;S.dnRuta=null;S.donde=x.id;S.preg=null;S.dnAnc=ultBtn&&Date.now()-ultBtn.t<8000?ultBtn:null;S.dnNuevo=true;if(!EPC[x.tvm])epLoad(x.tvm).then(()=>render()).catch(()=>{});
+function dondeAbrir(x){if(!x||!x.tvm||!pregNeed(x))return;S.dnPend=null;S.dnRuta=null;S.donde=x.id;S.preg=null;S.dnAnc=ultBtn&&Date.now()-ultBtn.t<8000?ultBtn:null;S.dnNuevo=true;if(!EPC[x.tvm])epLoad(x.tvm).then(()=>render()).catch(()=>{if(x.prov&&S.donde===x.id){dnProvQuitar();S.donde=null;S.dnAnc=null;render();toast('No pude cargar los episodios: probá de nuevo')}});
   if(!S.dnAnc)setTimeout(()=>{const e=document.getElementById('donde');if(e)e.scrollIntoView({block:'start',behavior:'smooth'})},80)}
 /* el globo: se infla desde el + que tocaste, con la puntita apuntando a la serie */
 let dnNodo=null;function dnGlobo(){let o=dnNodo;const html0=S.donde&&S.dnAnc&&S.route!=='ob';document.body.classList.toggle('dnab',!!html0);if(o&&!o.isConnected&&!o.classList.contains('sale'))$('#view').append(o);const html=S.donde&&S.dnAnc&&S.route!=='ob'?vDonde():'';
@@ -2334,7 +2345,7 @@ function vDonde(){if(!S.donde)return '';const x=D.watch.find(z=>z.id===S.donde);
   const ls=A.reduce((a,e)=>e.s>a.s||(e.s===a.s&&e.n>a.n)?e:a,A[0]),nx=enEmision(E),ult=ls.s;
   const info=nx?'La T'+ult+' está saliendo: ya van '+A.filter(e=>e.s===ult).length+' de '+E.filter(e=>e.s===ult).length+(nx.f?' · el próximo, el '+fSem(nx.f):''):(ult>1?'Salieron '+ult+' temporadas':'Salió 1 temporada')+' ('+pl(A.length,'capítulo')+')';
   h+='<p class="hint" style="margin:4px 0 0">'+esc(info)+'</p></div></div>';
-  return h+'<div style="display:flex;flex-direction:column;gap:8px"><button class="btn ghost" style="min-height:48px" data-act="dncero">No la empecé</button><button class="btn ghost" style="min-height:48px" data-act="dnviendo">La estoy viendo</button><button class="btn ghost" style="min-height:48px" data-act="dnpausa">La empecé y quiero seguirla</button><button class="btn ghost" style="min-height:48px" data-act="dntodo">'+(nx?'Vi hasta el último que salió (T'+ult+'·E'+ls.n+')':'La vi completa')+'</button></div><div class="acts" style="justify-content:center"><button class="btn ghost sm" data-act="dnno">Después</button></div></div>'}
+  return h+'<div style="display:flex;flex-direction:column;gap:8px"><button class="btn ghost" style="min-height:48px" data-act="dncero">No la empecé</button><button class="btn ghost" style="min-height:48px" data-act="dnviendo">La estoy viendo</button><button class="btn ghost" style="min-height:48px" data-act="dnpausa">La empecé y quiero seguirla</button><button class="btn ghost" style="min-height:48px" data-act="dntodo">'+(nx?'Vi hasta el último que salió (T'+ult+'·E'+ls.n+')':'La vi completa')+'</button></div><div class="acts" style="justify-content:center"><button class="btn ghost sm" data-act="dnno">'+(x.prov?'Cancelar':'Después')+'</button></div></div>'}
 function vPreg(){const x=D.watch.find(z=>z.id===S.preg);if(!x||!pregNeed(x)){S.preg=null;return ''}const E=EPC[x.tvm]&&EPC[x.tvm].e;
   let h='<div class="card preg"><div class="det" style="margin:0 0 10px">'+poster(x.img,x.t)+'<div><h2>'+(S.pgPausa?'¿Hasta dónde llegaste en ':'¿Por dónde vas en ')+esc(x.t)+'?</h2><p class="hint" style="margin:4px 0 0">'+(S.pgPausa?'La dejo en Pendientes y el plan la retoma desde ahí.':'Así el plan arranca desde donde estás.')+'</p></div></div>';
   if(!E)return h+'<p class="mut">Cargando episodios…</p></div>';const A=aired(E);if(!A.length)return h+'<p class="mut">Todavía no salió ningún episodio.</p><div class="acts"><button class="btn ghost sm" data-act="pgno">Cerrar</button></div></div>';
@@ -2427,7 +2438,7 @@ function atras(){
   if($('#gmenu')){gMenuCerrar();return true}
   if(S.tip){tipFin();return true}
   if(S.preg){S.preg=null;render();return true}
-  if(S.donde){S.donde=null;S.dnAnc=null;render();return true}
+  if(S.donde){dnProvQuitar();S.donde=null;S.dnAnc=null;render();return true}
   if(S.qr){S.qr=false;S.sres=null;S.ssel=null;S.sq='';render();return true}
   if(S.wsel||S.wres||S.wman||S.wbusy){S.wsel=null;S.wres=null;S.wman=false;render();return true}
   if(S.ssel||S.sres||(S.sadd&&D.series.length)){S.ssel=null;S.sres=null;S.sadd=false;render();return true}
