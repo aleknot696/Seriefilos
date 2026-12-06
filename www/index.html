@@ -230,6 +230,8 @@ a.gi{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}a.gi.g
 .ptag{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:700;color:var(--amb);background:rgba(255,210,63,.12)}.ptag.ok{color:var(--ok,#4ade80);background:rgba(74,222,128,.12)}.ptag.gr{color:var(--mut);background:rgba(255,255,255,.08)}
 .pell{font-size:13px;margin-top:6px}.pok{color:var(--ok,#4ade80)}.pam{color:var(--amb)}.pelop{font-size:13px;margin-top:6px;color:var(--amb);padding:0}
 .pelops{width:100%}.pelopt{padding:12px;border-radius:12px;border:1px solid var(--line);margin-top:8px}.pelopt>div{display:flex;justify-content:space-between;gap:8px}.pelopt.rec{border:2px solid var(--amb);background:rgba(255,210,63,.07)}.pelopt small{display:block;margin:4px 0}
+.tdats{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}.tdat{padding:7px 10px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08)}.tdat small{display:block;font-size:10.5px;font-weight:800;letter-spacing:.05em;color:var(--mut)}.tdat b{font-size:15px}.tdat.amb b{color:var(--amb)}.tdat.ok b{color:var(--ok,#4ade80)}
+.thoysvc{margin:12px 0 2px;font-size:13px;font-weight:800;color:#d4d4d8}.thoysvc:first-of-type{margin-top:4px}
 .pelsep{margin:12px 0 4px;font-size:12px;font-weight:800;letter-spacing:.04em;color:var(--amb)}.pelrow{display:flex;gap:10px;align-items:center;margin-top:8px;padding:8px 10px;border-radius:12px;background:rgba(255,210,63,.07);border:1px solid rgba(255,210,63,.25);color:var(--ink);text-decoration:none}.pelrow .tpst{width:32px;flex:none}.pelrow small{display:block}
 .pelvis{margin-top:14px}.pelvis summary{cursor:pointer;color:var(--mut);font-weight:700;padding:8px 6px}
 .pelfondo{border-radius:16px;overflow:hidden;aspect-ratio:16/9;background:#111}.pelfondo img{width:100%;height:100%;object-fit:cover}
@@ -1707,10 +1709,17 @@ function vLinea(pc,L,FF,auto){let h=vAprov();const PP=pelAsig(pc).M;const hoyIds
   const fut=pc.pasos.map(p=>({p,it:p.it.filter(w=>w.estr||!hoyIds.has(w.id))})).filter(o=>o.it.length).sort((a,b)=>a.p.start<b.p.start?-1:a.p.start>b.p.start?1:0);
   /* Hoy */
   const fijos=[...new Set(D.subs.filter(x=>!x.rot&&!x.pausa&&x.svc).map(x=>svcName(x.svc)+' (fija)'))],act=pc.pasos.filter(p=>p.actual).map(p=>svcName(p.svc)+' hasta el '+fDM(p.fin));
-  let hoy='<div class="tnodo thoy'+(fut.length?'':' tult')+'"><span class="tdot hoy"></span><div class="tcont"><div class="thd"><b class="tti" style="color:var(--amb)">Hoy</b><small class="mut">'+esc(fijos.concat(act).join(' · '))+'</small></div>';
+  let hoy='<div class="tnodo thoy'+(fut.length?'':' tult')+'"><span class="tdot hoy"></span><div class="tcont"><div class="thd"><b class="tti" style="color:var(--amb)">Hoy</b></div>';
   const nPar=pc.pasos.filter(p=>p.actual&&!esFijo(p.svc)).length;if(nPar>1)hoy+='<p class="tpar">Estás pagando '+nPar+' plataformas a la vez: se reparten tu ritmo.</p>';
-  hoy+=L.length?L.map((x,ix)=>{const e=restEps(x),fin=FF[ix];return '<div class="trow">'+'<a href="#ver/'+esc(x.id)+'" class="tpst" aria-label="'+esc(x.t)+'">'+poster(x.img,x.t)+'</a><div class="ttx"><b>'+esc(x.t)+'</b><small class="mut">'+esc(svcName(x.svc))+' · '+esc(progTxt(x))+(e.n&&fin?' · terminás ~'+fDM(fin):'')+'</small>'+progBar(x)+'</div>'+
-      (S.tmenu===x.id?'<span class="tmenu">'+(auto?'<button class="btn ghost sm" data-pahora="'+esc(x.id)+'">Fijar</button>':'<button class="btn ghost sm" data-dejo="'+esc(x.id)+'">La dejé</button><button class="btn ghost sm" data-pquitar="'+esc(x.id)+'">Más tarde</button>')+'</span>':'<button class="tmas" data-act="tmenu" data-id="'+esc(x.id)+'" aria-label="Opciones de '+esc(x.t)+'">⋯</button>')+'</div>'}).join(''):'<p class="mut" style="margin:6px 0">Nada en curso. Arrastrá una serie hasta acá para empezarla.</p>';
+  const fila=(x,ix,solo)=>{const e=restEps(x),fin=FF[ix];return '<div class="trow">'+'<a href="#ver/'+esc(x.id)+'" class="tpst" aria-label="'+esc(x.t)+'">'+poster(x.img,x.t)+'</a><div class="ttx"><b>'+esc(x.t)+'</b><small class="mut">'+esc(progTxt(x))+(e.n&&fin&&!solo?' · terminás ~'+fDM(fin):'')+'</small>'+progBar(x)+'</div>'+
+      (S.tmenu===x.id?'<span class="tmenu">'+(auto?'<button class="btn ghost sm" data-pahora="'+esc(x.id)+'">Fijar</button>':'<button class="btn ghost sm" data-dejo="'+esc(x.id)+'">La dejé</button><button class="btn ghost sm" data-pquitar="'+esc(x.id)+'">Más tarde</button>')+'</span>':'<button class="tmas" data-act="tmenu" data-id="'+esc(x.id)+'" aria-label="Opciones de '+esc(x.t)+'">⋯</button>')+'</div>'};
+  const EP=pelAsig(pc).E,FS=new Set(fut.map(o=>o.p)),sinPaso=e=>!e.p||!FS.has(e.p),pelYa=svc=>pelTrue().filter(x=>!x.vista&&EP[x.tmdb]&&EP[x.tmdb].k==='ya'&&sinPaso(EP[x.tmdb])&&EP[x.tmdb].svc===svc),G=[];
+  L.forEach((x,ix)=>{let g=G.find(z=>z.svc===x.svc);if(!g)G.push(g={svc:x.svc,it:[]});g.it.push([x,ix])});
+  [...new Set(Object.values(EP).filter(e=>e.k==='ya'&&sinPaso(e)).map(e=>e.svc))].forEach(sv=>{if(!G.some(g=>g.svc===sv))G.push({svc:sv,it:[]})});
+  hoy+=G.length?G.map(g=>{const st=pc.pasos.find(p=>p.actual&&p.svc===g.svc),cs=D.subs.find(x=>x.svc===g.svc&&x.rot&&subCorte(x)&&subCorte(x)>=today()),fija=esFijo(g.svc),corte=st?st.fin:cs?subCorte(cs):'';
+      const fins=g.it.map(([x,ix])=>FF[ix]).filter(Boolean).sort(),fin=fins[fins.length-1],pe=pelYa(g.svc),libre=corte?Math.max(0,entreD(fin&&fin>today()?fin:today(),corte)):0;
+      return '<p class="thoysvc">'+esc(svcName(g.svc))+(fija?' · la pagás siempre':corte?' · hasta el '+fDM(corte)+(cs&&cs.baja?' (ya diste de baja)':''):'')+'</p>'+g.it.map(([x,ix])=>fila(x,ix,g.it.length===1)).join('')+pelPasoHTML(pe).replace('También en este paso · sin costo extra','También para ver · sin costo extra')+
+        tDatos([fin?tDato('TERMINÁS','~'+fDM(fin)):'',!fija&&corte?tDato(fin?'TE SOBRAN':'TE QUEDAN','~'+pl(libre,'día'),libre>0?'ok':''):'',!g.it.length&&pe.length?tDato('PARA VER',pl(pe.length,'película','películas')):''])}).join(''):'<p class="mut" style="margin:6px 0">Nada en curso. Arrastrá una serie hasta acá para empezarla.</p>';
   hoy+='</div></div>';
   /* lo que sigue */
   const vistos={};let pasos='',gi=0;
@@ -1720,14 +1729,12 @@ function vLinea(pc,L,FF,auto){let h=vAprov();const PP=pelAsig(pc).M;const hoyIds
     const esOpt=p.opt||(p.junto&&p.junto.length);pasos+='<div class="tgap" data-g="'+ix+'"><span>Nuevo paso acá</span></div>';
     pasos+='<div class="tnodo tpaso'+(dup?' dup':'')+(ix===fut.length-1?' tult':'')+'" data-svc="'+esc(p.svc)+'"'+(p.estr&&!p.juntas?' data-est="'+esc(p.estr.id)+'"':'')+' data-ids="'+esc(o.it.filter(w=>!w.estr).map(w=>w.id).join(','))+'"><span class="tdot"></span><div class="tcont"><div class="tcaja"><div class="thd"><b class="tti">'+esc(svcName(p.svc))+'</b><small class="mut">'+per+'</small><span style="flex:1"></span>'+est+'</div>'+
       o.it.map(w=>{if(w.estr){const sx=D.series.find(z=>'est:'+z.id===w.id);return '<div class="trow"><span class="tpst">'+poster(w.img||(sx&&sx.img),w.t)+'</span><div class="ttx"><b><span class="tag amb">Estreno</span> '+esc(w.t)+'</b><small class="mut">'+(p.estr?'sale el '+fDM(p.estr.f||p.estr.a)+(p.estr.sem?' · 1 por semana hasta el '+fDM(p.estr.a):' · todos juntos')+(p.estr.estim?' (estimado)':''):'sale el '+fDM(p.start))+'</small></div><span class="tfijo" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span></div>'}
-        const e=restEps(w);return '<div class="trow" data-wid="'+esc(w.id)+'"><a href="#ver/'+esc(w.id)+'" class="tpst" aria-label="'+esc(w.t)+'">'+poster(w.img,w.t)+'</a><div class="ttx"><b>'+esc(w.t)+(w.pin?' <button class="tpin" data-act="unpin" data-id="'+esc(w.id)+'" aria-label="Fijada por vos: tocá para que la acomode la app">📌</button>':'')+'</b><small class="mut">'+(e.n?pl(e.n,'capítulo')+(e.est?' (estimado)':''):'')+(p.ok&&!p.actual&&p.it.length===1?(p.sobra>1?' · te sobran ~'+p.sobra+' días':''):'')+'</small></div><span class="tdh" role="button" tabindex="0" aria-label="Mover '+esc(w.t)+'">'+hdots+'</span></div>'}).join('')+
+        const e=restEps(w);return '<div class="trow" data-wid="'+esc(w.id)+'"><a href="#ver/'+esc(w.id)+'" class="tpst" aria-label="'+esc(w.t)+'">'+poster(w.img,w.t)+'</a><div class="ttx"><b>'+esc(w.t)+(w.pin?' <button class="tpin" data-act="unpin" data-id="'+esc(w.id)+'" aria-label="Fijada por vos: tocá para que la acomode la app">📌</button>':'')+'</b><small class="mut">'+(e.n?pl(e.n,'capítulo')+(e.est?' (estimado)':''):'')+'</small></div><span class="tdh" role="button" tabindex="0" aria-label="Mover '+esc(w.t)+'">'+hdots+'</span></div>'}).join('')+
       (()=>{const A=pc.asig||{},otros=p.estr?[]:D.watch.filter(w=>w.svc===p.svc&&A[w.id]&&A[w.id]!=='main'&&!p.it.includes(w));if(!otros.length||p.estr)return '';const dest=k=>{const q=pc.pasos.find(z=>z.key===k||(z.estr&&'e:'+z.estr.id===k));return q&&q.estr?'con el estreno de '+q.estr.t:q?'en otra vuelta ('+fDM(q.start)+')':'más adelante'};const G={};otros.forEach(w=>{const q=pc.pasos.find(z=>z.it.includes(w)),k=q?(q.estr?'e:'+q.estr.id:q.key):'?';(G[k]=G[k]||[]).push(w.t)});
         return '<p class="mut tnota">'+esc(nombres(p.it.filter(w=>!w.estr).map(w=>w.t)))+' ahora y '+Object.entries(G).map(([k,t])=>esc(nombres(t))+' '+esc(dest(k))).join('; ')+': así aprovechás mejor lo que pagás.</p>'})()+
       (p.juntas&&p.modoOpt?(()=>{const q=pc.pasos.find(q=>q!==p&&q.svc!==p.svc&&q.start<=p.finish&&q.finish>=p.start);if(!q)return '';const ds=entreD(p.start>q.start?p.start:q.start,p.finish<q.finish?p.finish:q.finish)+1;return '<p class="mut tnota">Estos '+pl(ds,'día')+' pagás '+esc(svcName(p.svc))+' y '+esc(svcName(q.svc))+' juntas: sale más barato que esperar.</p>'})():'')+
       pelPasoHTML(PP.get(p))+
-      (ix===0&&!p.actual&&!p.estr?'<p class="mut tnota">'+actTxt(p)+'</p>':'')+
-      
-      (okk?'':'<p class="mut tnota">A '+fmtR(pc.rR)+' necesitás '+pl(p.need,'día')+': el plan ya cuenta '+pl(p.meses,'mes','meses')+(p.pm>1?' (con la promo)':'')+'.</p>')+
+      pasoDatos(p)+(p.uso&&!p.estr?'<p class="mut tnota">'+actTxt(p)+'</p>':'')+
       '</div>'+''+'</div></div>';gi=ix+1});
   pasos+='<div class="tgap" data-g="'+gi+'"><span>Nuevo paso acá</span></div>';
   h+='<div class="card tlinea"><h2 style="margin:0 0 12px">Tu línea de tiempo</h2>'+hoy+pasos+'</div>';
@@ -1833,6 +1840,17 @@ function vPlan(){const P=PL();if(!P.cfg)return wSeg('plan')+vPlanCfg(false);
   if(dif.length)h+='<div class="card"><h3>Para otra vuelta</h3>'+dif.map(w=>'<div class="row"><span>'+esc(w.t)+' <small class="mut">· '+esc(svcName(w.svc))+'</small></span><button class="btn ghost sm" data-pdif="'+esc(w.id)+'">Volver al plan</button></div>').join('')+'</div>';
   h+=vDeportes();
   return h}
+/* Plan: cuatro datos por paso (activá, date de baja, terminás, te sobran) */
+const tDato=(k,v,c)=>'<div class="tdat'+(c?' '+c:'')+'"><small>'+k+'</small><b>'+v+'</b></div>';
+const tDatos=L=>'<div class="tdats">'+L.filter(Boolean).join('')+'</div>';
+function bajaDe(p){if((p.activa||p.ren||p.actual)&&D.subs.some(x=>x.svc===p.svc&&x.rot&&x.baja&&subCorte(x)&&subCorte(x)>=today()))return '✓ ya la diste';const m=p.meses||1,ult=addD(p.start,m-1),xr=p.ren&&D.subs.find(x=>x.svc===p.svc&&x.renueva),ulr=()=>{const d0=dObj(p.ren);return ymd(diaMes(d0.getFullYear(),d0.getMonth()+m-2,+xr.renueva))};
+  if(p.pm>1&&p.alc)return xr?(m<=1?'antes del '+fDM(p.ren):'desde el '+fDM(addD(m>2?ulr():p.ren,0,1))):'al terminar';
+  if(p.pm>1)return 'último mes de promo';
+  if(p.ren&&xr)return p.ok?'antes del '+fDM(p.ren):'después del '+fDM(m>2?ulr():p.ren);
+  if(p.activa)return p.ok?'hoy':'—';
+  return p.ok?(p.start<=today()?'hoy':fDM(p.start)):fDM(ult)}
+function pasoDatos(p){const sob=pelSlack(p),ya=p.activa||p.ren||p.actual;
+  return tDatos([tDato('ACTIVÁ',ya?'ya activa':p.start<=today()?'hoy':fDM(p.start)),(b=>tDato('DATE DE BAJA',b,b[0]==='✓'?'ok':'amb'))(bajaDe(p)),p.finish?tDato('TERMINÁS','~'+fDM(p.finish)):'',tDato('TE SOBRAN','~'+pl(sob,'día'),sob>0?'ok':'')])}
 function actTxt(p){const t=actTxt0(p);if(!p.uso)return t;const u=p.uso;return 'Vas a empezar a usar <b>'+esc(svcName(p.svc))+'</b> el '+fDM(u.f)+', cuando termines '+esc(nombres(u.t))+'. '+(p.pm>1?'Ojo: la promo corre igual mientras tanto. '+t:entreD(p.fin,u.f)>=10?'Hasta entonces la pagás sin usarla: <b>te conviene darla de baja ahora</b> (la seguís teniendo hasta el '+fDM(p.fin)+') y volver a activarla el '+fDM(addD(u.f,0,-1))+'. Desde ese día vas a necesitar unos '+pl(Math.max(1,Math.ceil(p.need/30)),'mes','meses')+'.':t)}
 function actTxt0(p){const N=esc(svcName(p.svc)),m=p.meses,ult=addD(p.start,m-1);
   if(p.pm>1&&p.alc){const xr=p.ren&&D.subs.find(x=>x.svc===p.svc&&x.renueva),d0=xr&&dObj(p.ren),ul=xr&&m>1?ymd(diaMes(d0.getFullYear(),d0.getMonth()+m-2,+xr.renueva)):'',pre='Tenés la promo de <b>'+N+'</b> por '+pl(p.pm,'mes','meses')+' más y te alcanza: la terminás ~'+fDM(p.finish)+'. ',sob=p.pm>m?' No hace falta pagar '+(p.pm-m>1?'los '+(p.pm-m)+' meses de promo que te sobran':'el mes de promo que te sobra')+': se paga mes a mes.':'';
@@ -2022,7 +2040,7 @@ function pelSlack(p){const finP=!p.ok&&p.meses>1?addD(p.fin,p.meses-1):p.fin,ini
   if(p.ok&&p.finish)return Math.max(0,entreD(p.finish<ini?ini:p.finish,finP));return Math.max(0,entreD(ini,finP)+1-(+p.need||0))}
 function pelAsig(pc){const M=new Map(),E={};if(!pc||!pc.pasos)return{M,E};const hoy=today(),cupo=new Map();pc.pasos.forEach(p=>cupo.set(p,pelSlack(p)));
   pelTrue().filter(x=>!x.vista).forEach(x=>{const ss=x.svcs&&x.svcs.length?x.svcs:x.svc?[x.svc]:[];if(!ss.length){E[x.tmdb]={k:x.cine&&x.cine>hoy?'cine':'espera'};return}
-    const ya=ss.find(s=>yaPaga(s)||D.subs.some(q=>q.svc===s&&!q.rot&&!q.pausa&&subPaga(q)));if(ya){E[x.tmdb]={k:'ya',svc:ya};return}
+    const ya=ss.find(s=>yaPaga(s)||D.subs.some(q=>q.svc===s&&!q.rot&&!q.pausa&&subPaga(q)));if(ya){const sp=pc.pasos.find(p=>p.svc===ya&&(p.actual||p.activa||p.ren||p.start<=hoy));if(sp)(M.get(sp)||M.set(sp,[]).get(sp)).push(x);E[x.tmdb]={k:'ya',svc:ya,p:sp||null};return}
     const st=pc.pasos.filter(p=>ss.includes(p.svc)&&!p.actual&&p.start>=hoy).sort((a,b)=>a.start<b.start?-1:1),p=st.find(q=>cupo.get(q)>=1);
     if(p){cupo.set(p,cupo.get(p)-1);(M.get(p)||M.set(p,[]).get(p)).push(x);E[x.tmdb]={k:'plan',svc:p.svc,p};return}
     E[x.tmdb]={k:'fuera',svc:x.svc||ss[0],luego:st[0]||null}});return{M,E}}
