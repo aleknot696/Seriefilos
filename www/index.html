@@ -221,6 +221,19 @@ a.gi{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}a.gi.g
 .ajtog i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#a1a1aa;transition:left .2s,background .2s}
 .ajtog.on{background:var(--amb)}
 .ajtog.on i{left:21px;background:#111}
+.subseg{display:flex;gap:4px;margin:-13px 13px 12px;padding:4px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-top:0;border-radius:0 0 13px 13px;position:relative;z-index:0}
+.seg.conpv{position:relative;z-index:1;background:#18181b}.subseg{background:#141417}
+.subseg button{flex:1;border:0;border-radius:9px;padding:7px 0;font:inherit;font-weight:700;font-size:13.5px;background:transparent;color:var(--mut);transition:background .25s,color .25s}.subseg button[aria-pressed=true]{background:#f4f4f5;color:#111}
+.subseg .ambas{flex:1;display:flex;align-items:center;background:#f4f4f5;border-radius:9px}.subseg .ambas button{color:#111}.subseg .ambas i{font-style:normal;color:#111;opacity:.35}
+.seg.dtipo{margin-bottom:10px}
+.pelc{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}.pelc .pelin{width:62px;flex:none}.pelc .pelin .pst{width:62px}.pelx{flex:1;min-width:0}.peltt{display:block;font-weight:800;font-size:16px;color:var(--ink);text-decoration:none}
+.ptag{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:700;color:var(--amb);background:rgba(255,210,63,.12)}.ptag.ok{color:var(--ok,#4ade80);background:rgba(74,222,128,.12)}.ptag.gr{color:var(--mut);background:rgba(255,255,255,.08)}
+.pell{font-size:13px;margin-top:6px}.pok{color:var(--ok,#4ade80)}.pam{color:var(--amb)}.pelop{font-size:13px;margin-top:6px;color:var(--amb);padding:0}
+.pelops{width:100%}.pelopt{padding:12px;border-radius:12px;border:1px solid var(--line);margin-top:8px}.pelopt>div{display:flex;justify-content:space-between;gap:8px}.pelopt.rec{border:2px solid var(--amb);background:rgba(255,210,63,.07)}.pelopt small{display:block;margin:4px 0}
+.pelsep{margin:12px 0 4px;font-size:12px;font-weight:800;letter-spacing:.04em;color:var(--amb)}.pelrow{display:flex;gap:10px;align-items:center;margin-top:8px;padding:8px 10px;border-radius:12px;background:rgba(255,210,63,.07);border:1px solid rgba(255,210,63,.25);color:var(--ink);text-decoration:none}.pelrow .tpst{width:32px;flex:none}.pelrow small{display:block}
+.pelvis{margin-top:14px}.pelvis summary{cursor:pointer;color:var(--mut);font-weight:700;padding:8px 6px}
+.pelfondo{border-radius:16px;overflow:hidden;aspect-ratio:16/9;background:#111}.pelfondo img{width:100%;height:100%;object-fit:cover}
+.ptl{display:flex;gap:12px;position:relative;padding-bottom:12px}.ptl i{width:14px;height:14px;border-radius:50%;border:2px solid #52525b;flex:none;margin-top:3px;position:relative}.ptl.ok i{background:var(--amb);border-color:var(--amb)}.ptl:not(.last):before{content:'';position:absolute;left:6px;top:20px;bottom:0;width:2px;background:#3a3a40}.ptl small{display:block}
 .notiex{padding:2px 14px 12px;border-bottom:1px solid rgba(255,255,255,.06)}.ajgrp>.notiex:last-child{border-bottom:0}.ajgrp>.ajrow:has(+.notiex){border-bottom:0}.notiex label{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:10px;font-size:14px;color:var(--mut)}.notiex input{max-width:130px}
 button.back{all:unset;display:inline-flex;align-items:center;gap:4px;color:var(--mut);min-height:44px;font-size:15px;margin:-6px 0 4px -6px;padding-right:8px;cursor:pointer}
 
@@ -455,6 +468,7 @@ function notifPlan(){const out=[],now=Date.now(),at=(f,h)=>{const d=dObj(f);d.se
     if(x.promo&&notiOn('promos')){const fk=promoFin(x);add('p'+nm+fk,fk+'-01','Termina tu promo de '+nm,'Desde '+lab(addM(fk,1))+' vuelve a '+fmt(subFin(x))+' por mes.')}});
   {const hm=horaAviso().split(':').map(Number);if(notiOn('bajas'))out.unshift(...bajaNotifs(now,f=>{const d=dObj(f);d.setHours(hm[0],hm[1],0,0);return d}));if(notiOn('depTemp'))out.unshift(...depNotifs(now,f=>{const d=dObj(f);d.setHours(hm[0],hm[1],0,0);return d}))}
   if(notiOn('depPart'))out.unshift(...depEvNotifs(now));if(notiOn('hab'))out.push(...habNotifs(now));
+  try{pelNotifs(add,planCalc());if(notiOn('pelis'))(D.pelLlego||[]).forEach(x=>{if(now-x.ts<10*6e4)out.unshift({id:hid('pl'+x.id),title:'“'+x.t+'” llegó a '+svcName(x.svc),body:'Ya se puede ver en streaming. Mirá en Mi lista › Películas cuándo te conviene verla.',isExactNotification:false,schedule:{at:new Date(now+90000),allowWhileIdle:true}})})}catch(e){}
   return planNotifs(now).concat(notiOn('anual')?anualNotifs(now):[],out).slice(0,60)}
 /* Avisos del plan: a la hora que eligió el usuario */
 function hoyAbrir(){S.hoy=1;S.hoyN={};if(location.hash==='#hoy')render();else location.hash='hoy'}
@@ -482,6 +496,7 @@ const notiOn=k=>!(D.noti&&D.noti[k]===false);
 const NOTI=[
  ['TUS SERIES',[['diario','Preguntarme qué vi','Todos los días, para marcar los episodios.'],['estrenos','Estrenos de lo que esperás','Unos días antes y el día que sale.'],['novedades','Novedades de Vuelven','Temporada confirmada, fecha de estreno o que la serie terminó.']]],
  ['PLATAFORMAS Y PLAN',[['plan','Qué activar y cuándo','Cuando estás por terminar una plataforma y qué sigue.'],['bajas','Cuándo darte de baja','El día justo para que no te cobren de nuevo.'],['cortes','Se corta con cosas pendientes','Si dejaste de pagar y te falta ver algo.'],['promos','Fin de una promo','El mes en que vuelve al precio normal.'],['anual','Renovación del plan anual','Una semana antes de que te cobren otro año.']]],
+ ['PELÍCULAS',[['pelis','Películas','Estreno en cines, llegada a una plataforma y cuándo verlas.']]],
  ['DEPORTES',[['depPart','Partidos y carreras','De los deportes y equipos que seguís.'],['depTemp','Temporadas','Cuándo arranca y termina, y cambios de derechos.']]],
  ['TU TELE',[['hab','Antes de tu horario de series','Un rato antes de que te sientes a ver.'],['teleMarc','Episodios marcados por la tele','Lo que la tele anotó, y si tengo una duda.'],['telePreg','Si la tele no registró una serie','Por si la viste en otro lado.'],['rev','Revisión semanal del seguimiento','Los domingos, para corregir si algo no coincide.']]]];
 const notiVis=g=>g==='DEPORTES'?!!(D.dep||[]).length:g==='TU TELE'?!!(TL()&&(D.teleReg||D.teleSam||D.teleGtv||D.teleRoku)):true;
@@ -698,8 +713,8 @@ function enEmision(E){const A=aired(E||[]);if(!A.length)return null;const ls=Mat
 function progTxt(x){const p=x.prog;if(p&&p.t)return p.v>=p.t?(p.nf!=null?'Al día · '+(p.nf?'nuevo capítulo el '+fSem(p.nf):'faltan capítulos por salir'):'Al día · '+pl(p.t,'episodio')):p.v?'T'+p.s+' · '+p.v+' de '+p.t:'Sin empezar · '+pl(p.t,'episodio');if(x.tipo&&x.tipo!=='Serie')return x.tipo;return x.tvm?'Sin empezar':'Sin capítulos cargados'}
 const progBar=x=>x.prog&&x.prog.t?'<div class="bar"><i data-b="'+esc(x.id)+'" style="width:'+Math.round(100*Math.min(1,x.prog.v/x.prog.t))+'%"></i></div>':'';
 function pSeg(t){return '<nav class="seg" aria-label="Plataformas"><a href="#plataformas"'+(t==='plat'?' aria-current="page"':'')+'>Mis plataformas</a><a href="#promos"'+(t==='promos'?' aria-current="page"':'')+'>Promos</a></nav>'}
-function wSeg(t){return '<nav class="seg" aria-label="Para ver"><a href="#paraver"'+(t==='lista'?' aria-current="page"':'')+'>Mi lista</a><a href="#plan"'+(t==='plan'?' aria-current="page"':'')+'>Plan</a></nav>'}
-function vParaver(){$('#hero').innerHTML='';if(S.det)return vDet();if(S.info)return vInfo();if(S.ptab==='plan')return vPlan();
+function wSeg(t){return '<nav class="seg conpv" aria-label="Para ver"><a href="#paraver"'+(t==='lista'?' aria-current="page"':'')+'>Mi lista</a><a href="#plan"'+(t==='plan'?' aria-current="page"':'')+'>Plan</a></nav>'+pvSub(t)}
+function vParaver(){$('#hero').innerHTML='';if(S.det)return vDet();if(S.info)return vInfo();if(S.ptab==='plan')return vPlan();if(S.pvt==='p')return wSeg('lista')+vPelLista();
   const w=D.watch,pd=w.filter(x=>!x.visto),cs=catS(),sg=sugerencia(),sin=D.subs.filter(x=>x.rot&&subPaga(x)&&!pend(x.svc).length);
   let h=wSeg('lista')+'<form data-wa class="addrow"><label class="srch">'+ico('search',18)+'<input data-wq value="'+esc(S.wq)+'" placeholder="Agregar un título…" aria-label="Agregar un título" enterkeyhint="search"></label><button class="btn" type="submit">Agregar</button></form>';
   if(S.wsel){const s=S.wsel,svs=Object.keys(cs).sort((a,b)=>cs[a].n.localeCompare(cs[b].n));
@@ -775,8 +790,10 @@ async function descLoad(){if(S.dbusy||(DESC&&DESC.d===today()&&DESC.n>=14))retur
       await new Promise(q=>setTimeout(q,450))}
     if(err>=3&&!DESC.it.length)break;DESC.n=i+1;try{localStorage.setItem(KDESC,JSON.stringify(DESC))}catch(x){}if(S.route==='descubrir'&&!S.det)render()}
   S.dbusy=false;if(DESC.n<14)S.derr=true;else widNativo();if(S.route==='descubrir')render()}
-function vDesc(){if(!DESC||DESC.d!==today()||DESC.n<14){if(!S.dbusy&&!S.derr)setTimeout(descLoad,0)}
-  const mias=new Set(D.subs.filter(x=>x.svc).map(x=>x.svc));if(S.df==null)S.df=mias.size?'mias':'todas';const solo=S.df==='mias'&&mias.size;
+function vDesc(){const mias=new Set(D.subs.filter(x=>x.svc).map(x=>x.svc));if(S.df==null)S.df=mias.size?'mias':'todas';const solo=S.df==='mias'&&mias.size;
+  const dsel='<div class="seg dtipo" role="group" aria-label="Series o películas"><button data-dtipo="s" aria-pressed="'+(S.dt!=='p')+'">Series</button><button data-dtipo="p" aria-pressed="'+(S.dt==='p')+'">Películas</button></div>',fch=mias.size?'<div class="chips" role="group" aria-label="Plataformas"><button class="chip" data-df="mias" aria-pressed="'+(S.df==='mias')+'">En mis plataformas</button><button class="chip" data-df="todas" aria-pressed="'+(S.df==='todas')+'">Todas</button></div>':'';
+  if(S.dt==='p')return dsel+fch+vDescPel(solo,mias);
+  if(!DESC||DESC.d!==today()||DESC.n<14){if(!S.dbusy&&!S.derr)setTimeout(descLoad,0)}
   const enL=new Set(D.watch.filter(w=>w.tvm).map(w=>w.tvm)),it=((DESC&&DESC.d===today())?DESC.it:[]).filter(z=>!solo||mias.has(z.svc)),hoy=today(),f7=addD(hoy,0,6);
   const grp=(L,lab)=>{const m=new Map();L.sort((a,b)=>a.f<b.f?-1:a.f>b.f?1:b.w-a.w||a.s-b.s||a.e-b.e).forEach(z=>{if(!m.has(z.sid))m.set(z.sid,z)});return[...m.values()].slice(0,20).map(z=>'<div><a href="#info/t'+z.sid+'" aria-label="Ver ficha de '+esc(z.n)+'">'+poster(z.img,z.n,svcName(z.svc))+'</a><div class="meta"><small>'+lab(z)+'</small>'+addBtn('d',z.sid,z.n)+'</div></div>').join('')};
   const r1=grp(it.filter(z=>z.f>=hoy&&z.f<=f7),z=>esc(fSem(z.f))+'<br>'+(z.e===1?(z.s===1?'Estreno':'T'+z.s+' · estreno'):'T'+z.s+'E'+z.e)),r2=grp(it.filter(z=>z.f>=hoy&&z.e===1&&z.s>1),z=>'T'+z.s+' · '+fDM(z.f));
@@ -786,7 +803,7 @@ function vDesc(){if(!DESC||DESC.d!==today()||DESC.n<14){if(!S.dbusy&&!S.derr)set
   if(TL)estPedir(TL.it.map(z=>z.id));const enT=new Set(D.watch.map(w=>w.tmdb).filter(Boolean)),r3=(TL?TL.it:[]).map(z=>'<div><a href="#info/m'+z.id+'" aria-label="Ver ficha de '+esc(z.n)+'">'+poster(z.img,z.n,'★ '+String(z.v.toFixed(1)).replace('.',','))+'</a><div class="meta"><small>'+(cancId(z.id)?'<b class="bad">Cancelada</b><br>':'')+esc(z.y||'')+'</small>'+addBtn('t',z.id,z.n)+'</div></div>').join('')+(TL&&TL.p<TL.tp?'<div><button class="pst more" data-act="topmore"'+(S.tbusy?' disabled':'')+'>'+(S.tbusy?'<span>Cargando…</span>':ico('plus',22)+'<span>Ver más</span>')+'</button></div>':'');
   const prog=S.dbusy?'<p class="mut" style="font-size:13px">Buscando estrenos… ('+(DESC?DESC.n:0)+' de 14 días)</p>':'';
   const row=(t,sub,html,vac)=>'<section class="dsec"><h2>'+t+'</h2><p class="hint">'+sub+'</p>'+(html?'<div class="hrow">'+html+'</div>':S.dbusy?skelFila(5):'<p class="mut" style="font-size:14px">'+vac+'</p>')+'</section>';
-  return(mias.size?'<div class="chips" role="group" aria-label="Plataformas"><button class="chip" data-df="mias" aria-pressed="'+(S.df==='mias')+'">En mis plataformas</button><button class="chip" data-df="todas" aria-pressed="'+(S.df==='todas')+'">Todas</button></div>':'')+prog+
+  return dsel+fch+prog+
    (S.derr&&!S.dbusy?'<div class="alert"><p>No pude traer toda la programación (¿sin conexión?).</p><div class="acts"><button class="btn sm" data-act="dretry">Reintentar</button></div></div>':'')+
    row('Estrenan esta semana','Episodios y temporadas nuevas '+(solo?'en lo que ya pagás':'en las plataformas que hay en Argentina')+'.',r1,'No encontré estrenos para estos días.')+
    row('Vuelven pronto','Temporadas nuevas que se estrenan en las próximas dos semanas.',r2,'No hay temporadas nuevas en estas dos semanas.')+
@@ -905,7 +922,7 @@ async function infoLoad(k,id){const key=k+id;if(INF[key])return;INF[key]={cargan
     const ex=sh.externals||{};if(TMDB_OK&&(ex.imdb||ex.thetvdb)){try{const q=await fetchT(TMDB+'/find/'+(ex.imdb||ex.thetvdb)+'?api_key='+TMDB_KEY+'&language=es-AR&external_source='+(ex.imdb?'imdb_id':'tvdb_id'));if(q.ok){const t=((await q.json()).tv_results||[])[0];if(t){const es=await tmdbTv(t.id);if(es.ov&&!es.en){I.ov=es.ov;I.en=false}if(es.gen.length)I.gen=es.gen;if(es.n)I.nes=es.n;I.tmdb=t.id}}}catch(e){}}}
   INF[key]=I}catch(e){INF[key]={err:1}}
   if(S.info&&S.info.k===k&&S.info.id===id)render()}
-function vInfo(){const{k,id}=S.info,I=INF[k+id],z=k==='m'?topFind(id):(DESC&&DESC.it.find(q=>q.sid===id));if(!I)setTimeout(()=>infoLoad(k,id),0);
+function vInfo(){if(S.info.k==='p')return vPelInfo(S.info.id);const{k,id}=S.info,I=INF[k+id],z=k==='m'?topFind(id):(DESC&&DESC.it.find(q=>q.sid===id));if(!I)setTimeout(()=>infoLoad(k,id),0);
   const n=(I&&(I.nes||I.n))||(z&&z.n)||'Serie',img=(z&&z.img)||(I&&I.img)||'',svc=z&&z.svc,w=D.watch.find(x=>!x.prov&&(k==='m'?x.tmdb===id:x.tvm===id));
   let h='<a class="back" href="#descubrir">'+ico('back')+'Descubrir</a><div class="det">'+poster(img,n,svc?svcName(svc):'')+'<div style="flex:1;min-width:0"><h2 style="font-size:24px">'+esc(n)+'</h2>';
   if(I&&!I.cargando&&!I.err){const v=I.v||(z&&z.v)||0;h+='<p class="mut" style="margin:4px 0 0;font-size:13px">'+esc([I.y,I.temps?pl(I.temps,'temporada'):'',I.est].filter(Boolean).join(' · '))+'</p>'+(I.est==='Cancelada'?'<p class="bad" style="margin:6px 0 0;font-size:14px;font-weight:600">Cancelada después de la temporada '+(I.temps||'')+': la historia puede quedar sin cerrar.</p>':'')+(I.gen.length?'<p class="mut" style="margin:2px 0 0;font-size:13px">'+esc(I.gen.join(', '))+'</p>':'')+(v?'<p style="margin:8px 0 0;font-weight:700"><span style="color:var(--amb)">★</span> '+String(v.toFixed(1)).replace('.',',')+'<small class="mut" style="font-weight:400"> / 10</small></p>':'')}
@@ -1681,7 +1698,7 @@ function vTuPlan(pc){const U=D.planUndo,rc=pc.pins?pc.rec:null,PC=D.planCambio&&
 function opcEst(pc,p){if(!pc.ov||p.estr)return [];const E2=pc.pasos.filter(q=>q.estr&&!q.juntas&&q.svc===p.svc&&q.start>p.start).slice(0,2);if(!E2.length)return [];const c0=planNota(pc).costo,R=[];
   p.it.filter(w=>!w.estr&&!w.pin&&!w.ahora).forEach(w=>E2.forEach(q=>{try{const d=planNota(planCalc0(mezclaOv(pc.ov,{jest:{[w.id]:q.estr.id}}))).costo-c0;if(d<=0)R.push({w,e:q.estr,d})}catch(e){}}));
   return R.sort((a,b)=>a.d-b.d).slice(0,2)}
-function vLinea(pc,L,FF,auto){let h=vAprov();const hoyIds=new Set(L.map(x=>x.id));
+function vLinea(pc,L,FF,auto){let h=vAprov();const PP=pelAsig(pc).M;const hoyIds=new Set(L.map(x=>x.id));
   if(pc.juntas>pc.rotando)h+='<div class="card tahorro"><small>Rotando una plataforma por vez</small><b>Ahorrás '+fmt(pc.juntas-pc.rotando)+'</b><small>'+(pc.span>1?'en los próximos '+pl(pc.span,'mes','meses')+' · ':'')+fmt(pc.rotando)+' en vez de '+fmt(pc.juntas)+(D.subs.some(x=>x.svc&&!x.rot&&subPaga(x))?' (sin contar las fijas)':'')+'</small>'+(difRec(pc)?'<button class="tlink" style="color:var(--amb);margin-top:6px" data-act="irrec">Con el recomendado ahorrarías '+fmt(difRec(pc))+' más ›</button>':'')+'</div>';
   h+=vArranque();const cu=vTuPlan(pc);h+=cu||vPromoPlan(pc);
   const fut=pc.pasos.map(p=>({p,it:p.it.filter(w=>w.estr||!hoyIds.has(w.id))})).filter(o=>o.it.length).sort((a,b)=>a.p.start<b.p.start?-1:a.p.start>b.p.start?1:0);
@@ -1704,6 +1721,7 @@ function vLinea(pc,L,FF,auto){let h=vAprov();const hoyIds=new Set(L.map(x=>x.id)
       (()=>{const A=pc.asig||{},otros=p.estr?[]:D.watch.filter(w=>w.svc===p.svc&&A[w.id]&&A[w.id]!=='main'&&!p.it.includes(w));if(!otros.length||p.estr)return '';const dest=k=>{const q=pc.pasos.find(z=>z.key===k||(z.estr&&'e:'+z.estr.id===k));return q&&q.estr?'con el estreno de '+q.estr.t:q?'en otra vuelta ('+fDM(q.start)+')':'más adelante'};const G={};otros.forEach(w=>{const q=pc.pasos.find(z=>z.it.includes(w)),k=q?(q.estr?'e:'+q.estr.id:q.key):'?';(G[k]=G[k]||[]).push(w.t)});
         return '<p class="mut tnota">'+esc(nombres(p.it.filter(w=>!w.estr).map(w=>w.t)))+' ahora y '+Object.entries(G).map(([k,t])=>esc(nombres(t))+' '+esc(dest(k))).join('; ')+': así aprovechás mejor lo que pagás.</p>'})()+
       (p.juntas&&p.modoOpt?(()=>{const q=pc.pasos.find(q=>q!==p&&q.svc!==p.svc&&q.start<=p.finish&&q.finish>=p.start);if(!q)return '';const ds=entreD(p.start>q.start?p.start:q.start,p.finish<q.finish?p.finish:q.finish)+1;return '<p class="mut tnota">Estos '+pl(ds,'día')+' pagás '+esc(svcName(p.svc))+' y '+esc(svcName(q.svc))+' juntas: sale más barato que esperar.</p>'})():'')+
+      pelPasoHTML(PP.get(p))+
       (ix===0&&!p.actual&&!p.estr?'<p class="mut tnota">'+actTxt(p)+'</p>':'')+
       
       (okk?'':'<p class="mut tnota">A '+fmtR(pc.rR)+' necesitás '+pl(p.need,'día')+': el plan ya cuenta '+pl(p.meses,'mes','meses')+(p.pm>1?' (con la promo)':'')+'.</p>')+
@@ -1971,6 +1989,111 @@ const AJ_DOLAR=()=>'<div class="card"><h2>Dólar</h2><p class="hint">Para las pl
 const AJ_DATOS=()=>'<div class="card"><h2>Tus datos</h2><p class="hint">Todo queda guardado en este celular, y Android lo incluye en la copia de seguridad de tu cuenta de Google: si cambiás de teléfono y restaurás la copia, vuelve solo. Por las dudas, podés exportar una copia a mano.</p><div class="acts"><button class="btn ghost" data-act="exp">Exportar copia</button><label class="btn ghost" style="flex-direction:row;color:var(--ink);font-size:16px">Importar copia<input type="file" accept="application/json,.json,text/plain,application/octet-stream" data-imp hidden></label><button class="btn ghost" data-act="borrar" style="color:var(--bad)">Borrar todo</button></div></div>';
 const AJ_ACERCA=()=>'<div class="card"><h2>Acerca de</h2><p class="hint" style="margin-top:6px"><button type="button" data-act="vertap" style="all:unset;cursor:default">Mirá+ '+VERSION+(BUILD.startsWith('__')?'':' (prueba '+BUILD+')')+'</button>. Precios y promos de referencia para Argentina, revisados una vez por mes; pueden variar. Datos de series de TVmaze (CC BY-SA). “Mejor puntuadas”: datos y carátulas de TMDB; esta app usa la API de TMDB pero no está avalada ni certificada por TMDB. Disponibilidad en plataformas: JustWatch. Búsquedas en JustWatch. Mirá+ no está afiliada a ninguna plataforma.</p><a class="btn ghost" href="https://aleknot696.github.io/Seriefilos/privacidad.html" target="_blank" rel="noopener">Política de privacidad</a></div>';
 
+/* ===== Películas (prueba): lista propia, cuándo y dónde verlas sin pagar un mes entero =====
+   Regla: una película nunca justifica pagar un mes. Entra en las noches que sobran de un paso del plan
+   (1 película = 1 noche, se ve entera), se ve ya si la plataforma está paga, o se alquila / se espera. */
+const PINF={};const ALQ_USD=()=>+(CAT&&CAT.alquilerUSD)||3.99;
+const pelTrue=()=>D.pelis||(D.pelis=[]);
+const pelSvc=id=>{for(const k of Object.keys(TPROV))if(TPROV[k]===id&&catS()[k])return k;return ''};
+async function pelFetch(id){const r=await fetchT(TMDB+'/movie/'+id+'?api_key='+TMDB_KEY+'&language=es-AR&append_to_response=release_dates,watch/providers,videos');if(!r.ok)throw 0;const j=await r.json();
+  const ar=((j.release_dates||{}).results||[]).find(x=>x.iso_3166_1==='AR'),cs=ar?(ar.release_dates||[]).filter(x=>x.type===3||x.type===2).map(x=>(x.release_date||'').slice(0,10)).filter(Boolean).sort():[];
+  const P=(((j['watch/providers']||{}).results||{}).AR)||{},fl=(P.flatrate||[]).map(p=>pelSvc(p.provider_id)).filter(Boolean);
+  const nom=L=>[...new Set((L||[]).map(p=>p.provider_name))].slice(0,3);
+  const V=((j.videos||{}).results||[]).filter(v=>v.site==='YouTube'&&v.key&&(v.type==='Trailer'||v.type==='Teaser')),sc=v=>(v.type==='Trailer'?0:4)+(v.iso_639_1==='es'?0:v.iso_639_1==='en'?2:9),tv=V.sort((a,b)=>sc(a)-sc(b))[0];
+  const o={id:j.id,t:j.title||j.original_title,img:j.poster_path?TIMG+j.poster_path:'',fondo:j.backdrop_path?'https://image.tmdb.org/t/p/w780'+j.backdrop_path:'',y:(j.release_date||'').slice(0,4),dur:j.runtime||0,
+    gen:((j.genres||[])[0]||{}).name||'',v:j.vote_average||0,res:j.overview||'',cine:cs[0]||'',cineG:!cs.length&&j.release_date||'',svcs:fl,rent:nom((P.rent||[]).concat(P.buy||[])),gratis:nom((P.free||[]).concat(P.ads||[])),trl:tv&&sc(tv)<9?{k:tv.key,es:tv.iso_639_1==='es'}:null};
+  PINF[id]=o;return o}
+const pelEn=id=>pelTrue().find(p=>p.tmdb===id);
+function pelDe(o,p){p=p||{};const mias=new Set(D.subs.filter(x=>x.svc).map(x=>x.svc));Object.assign(p,{tmdb:o.id,t:o.t,img:o.img,y:o.y,dur:o.dur,gen:o.gen,cine:o.cine||'',cineG:o.cineG||'',rent:o.rent,gratis:o.gratis,svcs:o.svcs,svc:o.svcs.find(k=>mias.has(k))||o.svcs[0]||'',chk:today()});return p}
+async function pelAgregar(id,z){if(pelEn(id))return;const p={id:uid(),tmdb:id,t:z?z.n:'',img:z?z.img:'',ad:today()};pelTrue().push(p);save();render();vib(12);
+  toast('“'+(p.t||'Película')+'” agregada a tus películas');try{pelDe(PINF[id]||await pelFetch(id),p);save();render();scheduleNotifs()}catch(e){}}
+function pelQuitar(id){const L=pelTrue(),p=L.find(x=>x.tmdb===id);if(!p)return;const i=L.indexOf(p);L.splice(i,1);save();render();scheduleNotifs();vib(10);
+  toast('Saqué “'+p.t+'” de tus películas','Deshacer',()=>{if(!L.includes(p))L.splice(Math.min(i,L.length),0,p);save();render();scheduleNotifs()})}
+/* revisar de vez en cuando: estreno en cines, llegada a una plataforma */
+let pelRBusy=false;async function pelRefresh(){if(pelRBusy||!TMDB_OK)return;pelRBusy=true;let ch=false;
+  for(const p of pelTrue()){if(p.vista)continue;const cada=p.svc?7:1;if(p.chk&&entreD(p.chk,today())<cada)continue;
+    try{const had=p.svc,o=await pelFetch(p.tmdb);pelDe(o,p);ch=true;if(!had&&p.svc){D.pelLlego=(D.pelLlego||[]).filter(x=>Date.now()-x.ts<2*864e5);D.pelLlego.push({id:p.tmdb,t:p.t,svc:p.svc,ts:Date.now()});toast('“'+p.t+'” llegó a '+svcName(p.svc))}}catch(e){break}}
+  pelRBusy=false;if(ch){save();scheduleNotifs();if(S.route==='paraver'||S.route==='descubrir')render()}}
+/* dónde entra cada película en el plan */
+function pelSlack(p){const finP=!p.ok&&p.meses>1?addD(p.fin,p.meses-1):p.fin,ini=p.actual?today():p.start;if(!finP||!ini)return 0;
+  if(p.ok&&p.finish)return Math.max(0,entreD(p.finish<ini?ini:p.finish,finP));return Math.max(0,entreD(ini,finP)+1-(+p.need||0))}
+function pelAsig(pc){const M=new Map(),E={};if(!pc||!pc.pasos)return{M,E};const hoy=today(),cupo=new Map();pc.pasos.forEach(p=>cupo.set(p,pelSlack(p)));
+  pelTrue().filter(x=>!x.vista).forEach(x=>{const ss=x.svcs&&x.svcs.length?x.svcs:x.svc?[x.svc]:[];if(!ss.length){E[x.tmdb]={k:x.cine&&x.cine>hoy?'cine':'espera'};return}
+    const ya=ss.find(s=>yaPaga(s)||D.subs.some(q=>q.svc===s&&!q.rot&&!q.pausa&&subPaga(q)));if(ya){E[x.tmdb]={k:'ya',svc:ya};return}
+    const st=pc.pasos.filter(p=>ss.includes(p.svc)&&!p.actual&&p.start>=hoy).sort((a,b)=>a.start<b.start?-1:1),p=st.find(q=>cupo.get(q)>=1);
+    if(p){cupo.set(p,cupo.get(p)-1);(M.get(p)||M.set(p,[]).get(p)).push(x);E[x.tmdb]={k:'plan',svc:p.svc,p};return}
+    E[x.tmdb]={k:'fuera',svc:x.svc||ss[0],luego:st[0]||null}});return{M,E}}
+const durTxt=m=>m?(Math.floor(m/60)?Math.floor(m/60)+' h '+String(m%60).padStart(2,'0'):m+' min'):'';
+const pelPasoFin=p=>!p.ok&&p.meses>1?addD(p.fin,p.meses-1):p.fin;
+function pelPasoHTML(L){if(!L||!L.length)return '';return '<p class="pelsep">También en este paso · sin costo extra</p>'+L.map(x=>'<a class="pelrow" href="#info/p'+x.tmdb+'"><span class="tpst">'+poster(x.img,x.t)+'</span><span><b>🎬 '+esc(x.t)+'</b><small class="mut">'+esc(durTxt(x.dur))+'</small></span></a>').join('')}
+/* el corredizo Series / Películas que cuelga de Mi lista · Plan */
+function pvSub(t){const pv=S.pvt==='p'?'p':'s';
+  if(t==='plan')return '<div class="subseg"><span class="ambas"><button data-pvtipo="s">Series</button><i>+</i><button data-pvtipo="p">Películas</button></span></div>';
+  return '<div class="subseg"><button data-pvtipo="s" aria-pressed="'+(pv==='s')+'">Series</button><button data-pvtipo="p" aria-pressed="'+(pv==='p')+'">Películas</button></div>'}
+function pelEstado(x,e){const hoy=today(),G=v=>'<span class="ptag ok">'+v+'</span>',A=v=>'<span class="ptag">'+v+'</span>',N=v=>'<span class="ptag gr">'+v+'</span>';
+  if(x.vista)return[N('Vista'),''];if(!e)return['',''];
+  if(e.k==='ya')return[G('Ya la pagás'),'<span class="pok">Vela cuando quieras: tenés '+esc(svcName(e.svc))+'.</span>'];
+  if(e.k==='plan')return[G('Entra en tu plan'),'<span class="pok">Vela entre el '+fDM(e.p.start)+' y el '+fDM(pelPasoFin(e.p))+', mientras tenés '+esc(svcName(e.svc))+'.</span>'];
+  if(e.k==='fuera')return[A(esc(svcName(e.svc))+(e.luego?' vuelve a tu plan el '+fDM(e.luego.start):' no está en tu plan')),'<span class="pam">'+(e.luego?'Esperá o alquilala':'Alquilala o esperá')+' ›</span>'];
+  if(e.k==='cine')return[A('Estreno en cines: '+fSem(x.cine)),'<span class="mut">Te aviso un día antes y cuando llegue a una plataforma.</span>'];
+  return[N(x.cine||x.cineG?'Se estrenó el '+fDM(x.cine||x.cineG):'Sin plataforma por ahora'),'<span class="mut">'+(x.gratis&&x.gratis.length?'Gratis en '+esc(x.gratis.join(', '))+'.':x.rent&&x.rent.length?'Se alquila en '+esc(x.rent.join(', '))+'. Te aviso si llega a una plataforma.':'Te aviso apenas llegue a una plataforma.')+'</span>']}
+function pelCard(x,e){const[c,l]=pelEstado(x,e),op=S.pelop===x.tmdb&&e&&e.k==='fuera';
+  let h='<div class="card pelc"><a class="pelin" href="#info/p'+x.tmdb+'">'+poster(x.img,x.t)+'</a><div class="pelx"><a href="#info/p'+x.tmdb+'" class="peltt">'+esc(x.t)+'</a><small class="mut">'+esc([x.gen,durTxt(x.dur),x.svc?svcName(x.svc):''].filter(Boolean).join(' · '))+'</small><div style="margin-top:6px">'+c+'</div>'+
+   (e&&e.k==='fuera'?'<button class="tlink pelop" data-pelop="'+x.tmdb+'">'+l+'</button>':'<div class="pell">'+l+'</div>')+'</div></div>';
+  if(op){const pr=cheapest(e.svc),alq=Math.round(toARS(ALQ_USD(),'USD')/100)*100,rent=x.rent&&x.rent.length;const rec=e.luego?'esp':rent&&(!pr||alq<pr)?'alq':pr?'mes':'esp';
+    const o=(k,t,s,v)=>'<div class="pelopt'+(k===rec?' rec':'')+'"><div><b>'+t+'</b><b>'+v+'</b></div><small class="mut">'+s+'</small>'+(k===rec?'<span class="ptag">Te conviene</span>':'')+'</div>';
+    h=h.slice(0,-6)+'<div class="pelops">'+o('esp','Esperar',e.luego?esc(svcName(e.svc))+' entra en tu plan el '+fDM(e.luego.start)+'. La ves ahí sin pagar de más.':'Cuando actives '+esc(svcName(e.svc))+' por una serie, la sumo a ese paso.',e.luego?'$0 extra':'—')+
+      (rent?o('alq','Alquilarla',esc(x.rent.join(', '))+'. Precio estimado.','~'+fmt(alq)):'')+o('mes','Pagar '+esc(svcName(e.svc))+' ahora',rec==='mes'?'Sale menos que alquilarla, y tenés el mes entero para ver más cosas.':'Un mes entero por una película. No conviene salvo que sumes más cosas.',pr?fmt(pr):'')+'</div></div>'}
+  return h}
+function vPelLista(){const L=pelTrue(),pc=planCalc(),{E}=pelAsig(pc);let h='<form data-pf class="addrow"><label class="srch">'+ico('search',18)+'<input data-pq value="'+esc(S.pq||'')+'" placeholder="Agregar una película…" aria-label="Agregar una película" enterkeyhint="search"></label><button class="btn" type="submit">Buscar</button></form>';
+  if(S.pbusy)h+='<p class="mut">Buscando…</p>';
+  else if(S.pres)h+='<div class="card">'+(S.pres.length?S.pres.map(z=>'<div class="res" style="align-items:center"><a href="#info/p'+z.id+'" style="display:contents;color:inherit;text-decoration:none">'+(z.img?'<img src="'+esc(z.img)+'" alt="" loading="lazy">':'<img alt="">')+'<span style="flex:1"><b>'+esc(z.n)+'</b><br><small class="mut">'+esc(z.y||'')+'</small></span></a>'+(pelEn(z.id)?'<button class="add on" data-pquitar="'+z.id+'" aria-label="Sacar">'+ico('check',16)+'</button>':'<button class="add" data-padd="'+z.id+'" aria-label="Agregar">'+ico('plus',16)+'</button>')+'</div>').join(''):'<p class="mut" style="margin:0">No encontré películas con ese nombre.</p>')+'<div class="acts"><button class="btn ghost sm" data-act="pcerrar">Cerrar</button></div></div>';
+  if(!L.length)return h+'<div class="card"><p style="margin:0"><b>Todavía no agregaste películas.</b></p><p class="mut" style="margin:6px 0 0;font-size:14px">Buscalas arriba o en Descubrir › Películas. Te digo cuándo verlas sin pagar un mes entero: en los días que te sobran de tu plan, alquiladas o cuando lleguen a tus plataformas.</p><div class="acts"><button class="btn sm" data-dtipoir="1">Ir a Descubrir</button></div></div>';
+  const G=[['PARA VER YA','Su plataforma ya la pagás o entra en tu plan',x=>!x.vista&&E[x.tmdb]&&(E[x.tmdb].k==='ya'||E[x.tmdb].k==='plan')],['ALQUILAR O ESPERAR','',x=>!x.vista&&E[x.tmdb]&&E[x.tmdb].k==='fuera'],['EN CINES Y POR ESTRENAR','',x=>!x.vista&&E[x.tmdb]&&E[x.tmdb].k==='cine'],['ESPERANDO PLATAFORMA','',x=>!x.vista&&(!E[x.tmdb]||E[x.tmdb].k==='espera')]];
+  G.forEach(([t,s,f])=>{const I=L.filter(f);if(!I.length)return;if(t==='PARA VER YA')I.sort((a,b)=>(E[a.tmdb].k==='ya'?'0':E[a.tmdb].p.start)<(E[b.tmdb].k==='ya'?'0':E[b.tmdb].p.start)?-1:1);h+='<div class="ajlab" style="margin-top:14px">'+t+'</div>'+(s?'<p class="hint" style="margin:-4px 6px 8px">'+s+'</p>':'')+I.map(x=>pelCard(x,E[x.tmdb])).join('')});
+  const V=L.filter(x=>x.vista);if(V.length)h+='<details class="pelvis"><summary>Vistas · '+V.length+'</summary>'+V.map(x=>pelCard(x,null)).join('')+'</details>';
+  return h}
+/* ficha de una película */
+function vPelInfo(id){const I=PINF[id],p=pelEn(id);if(!I&&!S['pl'+id]){S['pl'+id]=1;pelFetch(id).then(()=>{if(p){pelDe(PINF[id],p);save()}render()}).catch(()=>{PINF[id]={err:1};render()})}
+  if(!I)return '<button class="back" data-act="pinfback">‹ Volver</button><p class="mut">Cargando…</p>';if(I.err)return '<button class="back" data-act="pinfback">‹ Volver</button><div class="alert"><p>No pude cargar la película (¿sin conexión?).</p></div>';
+  const hoy=today(),e=p?pelAsig(planCalc()).E[id]:null,cineF=I.cine||'',ya=cineF&&cineF<=hoy,plat=I.svcs.length?I.svcs.map(svcName).join(', '):'';
+  const tl=(ok,t,s,last)=>'<div class="ptl'+(ok?' ok':'')+(last?' last':'')+'"><i></i><div><b>'+t+'</b><small class="mut">'+s+'</small></div></div>';
+  let h='<button class="back" data-act="pinfback">‹ Volver</button>'+(I.fondo?'<div class="pelfondo"><img src="'+esc(I.fondo)+'" alt=""></div>':'')+'<h2 style="margin:12px 0 4px;font-size:24px">'+esc(I.t)+'</h2><p class="mut" style="margin:0 0 12px">'+esc([I.gen,I.y,durTxt(I.dur),I.v?'★ '+String(I.v.toFixed(1)).replace('.',','):''].filter(Boolean).join(' · '))+'</p>';
+  h+='<div class="card"><p class="ajlab" style="margin:0 0 10px">CUÁNDO Y DÓNDE</p>'+
+    tl(!!ya,cineF?(ya?'Se estrenó en cines el ':'Estreno en cines · ')+fSem(cineF)+(ya?'':''):'Estreno en cines',cineF?'Fecha oficial para Argentina':I.cineG?'En Argentina no hay fecha de cine (en el mundo: '+fDM(I.cineG)+')':'Sin fecha anunciada para Argentina')+
+    tl(!!plat,plat?'Está en '+esc(plat):'Llega a una plataforma',plat?'Incluida en la suscripción':I.rent.length?'Por ahora solo se alquila o compra ('+esc(I.rent.join(', '))+'). Te aviso si llega a una plataforma':'Todavía sin anunciar. Te aviso apenas aparezca')+
+    tl(!!(e&&(e.k==='ya'||e.k==='plan')),'Entra en tu plan',e&&e.k==='ya'?'Ya pagás '+esc(svcName(e.svc))+': vela cuando quieras':e&&e.k==='plan'?'Entre el '+fDM(e.p.start)+' y el '+fDM(pelPasoFin(e.p))+', sin pagar de más':e&&e.k==='fuera'?'Su plataforma no tiene días libres en tu plan: alquilala o esperá':'Si llega a una plataforma que vas a pagar, la sumo a ese mes',true)+'</div>';
+  if(I.res)h+='<p style="font-size:15px;line-height:1.5">'+esc(I.res)+'</p>';
+  h+=trlBtn(I.trl||null,I.t,true);
+  h+=p?'<div class="acts" style="margin-top:10px"><button class="btn ghost" data-pvista="'+id+'">'+(p.vista?'No la vi todavía':'Ya la vi')+'</button><button class="btn ghost" data-pquitar="'+id+'">Sacar de mi lista</button></div>':'<button class="btn" style="width:100%;margin-top:10px" data-padd="'+id+'">Agregar a mis películas</button>';
+  return h+'<p class="foot">Datos: <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a> · Dónde ver: <a href="https://www.justwatch.com/ar" target="_blank" rel="noopener">JustWatch</a></p>'}
+/* Descubrir › Películas */
+const KPD='seriefilos:pdesc';let PDESC=null;try{PDESC=JSON.parse(localStorage.getItem(KPD)||'null')}catch(e){}
+const pmap=j=>(j.results||[]).filter(z=>z.poster_path).map(z=>({id:z.id,n:z.title||z.original_title,img:TIMG+z.poster_path,y:(z.release_date||'').slice(0,4),f:z.release_date||'',v:z.vote_average||0}));
+async function pdescLoad(key,svcs){if(S.pdbusy||!TMDB_OK)return;S.pdbusy=true;if(!PDESC||PDESC.d!==today())PDESC={d:today(),cine:null,plat:{}};
+  try{if(!PDESC.cine){const u=t=>TMDB+'/movie/'+t+'?api_key='+TMDB_KEY+'&language=es-AR&region=AR';const[a,b]=await Promise.all([fetchT(u('now_playing')),fetchT(u('upcoming'))]);
+      const A=a.ok?pmap(await a.json()):[],B=b.ok?pmap(await b.json()):[],m=new Map();A.forEach(z=>m.set(z.id,Object.assign(z,{en:1})));B.forEach(z=>{if(!m.has(z.id))m.set(z.id,z)});PDESC.cine=[...m.values()]}
+    if(key&&!PDESC.plat[key]){const ids=svcs.map(k=>TPROV[k]).filter(Boolean).join('|');const r=await fetchT(TMDB+'/discover/movie?api_key='+TMDB_KEY+'&language=es-AR&watch_region=AR&with_watch_monetization_types=flatrate&with_watch_providers='+ids+'&sort_by=popularity.desc&vote_count.gte=30');PDESC.plat[key]=r.ok?pmap(await r.json()):[]}
+    try{localStorage.setItem(KPD,JSON.stringify(PDESC))}catch(x){}S.pderr=false}catch(e){S.pderr=true}S.pdbusy=false;if(S.route==='descubrir')render()}
+function pBtn(z){return pelEn(z.id)?'<button class="add on" data-pquitar="'+z.id+'" aria-label="Sacar '+esc(z.n)+' de tus películas">'+ico('check',16)+'</button>':'<button class="add" data-padd="'+z.id+'" aria-label="Agregar '+esc(z.n)+' a tus películas">'+ico('plus',16)+'</button>'}
+function vDescPel(solo,mias){const tall=(solo?[...mias]:Object.keys(catS())).filter(k=>TPROV[k]).sort((a,b)=>svcName(a).localeCompare(svcName(b)));if(S.ptsel!=='all'&&!tall.includes(S.ptsel))S.ptsel='all';
+  const sv=S.ptsel==='all'?tall:[S.ptsel],key=sv.join(','),ok=PDESC&&PDESC.d===today();if(TMDB_OK&&(!ok||!PDESC.cine||(key&&!PDESC.plat[key]))&&!S.pdbusy&&!S.pderr)setTimeout(()=>pdescLoad(key,sv),0);
+  const hoy=today(),it=(L,lab)=>(L||[]).slice(0,20).map(z=>'<div><a href="#info/p'+z.id+'" aria-label="Ver ficha de '+esc(z.n)+'">'+poster(z.img,z.n,lab(z))+'</a><div class="meta"><small>'+esc(z.y)+(z.v?' · ★'+String(z.v.toFixed(1)).replace('.',','):'')+'</small>'+pBtn(z)+'</div></div>').join('');
+  const C=ok&&PDESC.cine||[],c1=it(C.filter(z=>z.f&&z.f<=hoy).sort((a,b)=>b.f<a.f?-1:1),()=>'En cines'),c2=it(C.filter(z=>z.f>hoy).sort((a,b)=>a.f<b.f?-1:1),z=>'Estreno '+fDM(z.f)),pl=it(ok&&PDESC.plat[key],z=>'');
+  const row=(t,sub,html,vac,extra)=>'<section class="dsec"><h2>'+t+'</h2><p class="hint">'+sub+'</p>'+(extra||'')+(html?'<div class="hrow">'+html+'</div>':S.pdbusy?skelFila(5):'<p class="mut" style="font-size:14px">'+vac+'</p>')+'</section>';
+  const chips=tall.length>1?'<div class="chips" role="group" aria-label="Plataforma"><button class="chip" data-ptp="all" aria-pressed="'+(S.ptsel==='all')+'">'+(solo?'Todas las mías':'Todas')+'</button>'+tall.map(k=>'<button class="chip" data-ptp="'+k+'" aria-pressed="'+(S.ptsel===k)+'">'+esc(svcName(k))+'</button>').join('')+'</div>':'';
+  if(!TMDB_OK)return '<p class="mut">Las películas necesitan la conexión con TMDB.</p>';
+  return (S.pderr&&!S.pdbusy?'<div class="alert"><p>No pude traer las películas (¿sin conexión?).</p><div class="acts"><button class="btn sm" data-act="pdretry">Reintentar</button></div></div>':'')+
+    row('Por estrenar en cines','Próximos estrenos en Argentina, con la fecha oficial.',c2,'No encontré estrenos próximos.')+
+    row('En cines ahora','Te aviso cuando lleguen a una plataforma.',c1,'No encontré películas en cartelera.')+
+    row('En '+(solo?'tus plataformas':'las plataformas'),'Las más vistas'+(S.ptsel!=='all'?' en '+esc(svcName(S.ptsel)):'')+' en Argentina.',pl,'No encontré películas.',chips)+
+    '<p class="foot">Películas: <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a> · Dónde ver: <a href="https://www.justwatch.com/ar" target="_blank" rel="noopener">JustWatch</a></p>'}
+async function pelBuscar(q){S.pbusy=true;S.pres=null;render();try{const r=await fetchT(TMDB+'/search/movie?api_key='+TMDB_KEY+'&language=es-AR&region=AR&query='+encodeURIComponent(q));S.pres=r.ok?pmap(await r.json()).slice(0,10):[]}catch(e){S.pres=[];toast('Sin conexión')}S.pbusy=false;render()}
+/* avisos de películas */
+function pelNotifs(add,pc){if(!notiOn('pelis'))return;const hoy=today();
+  pelTrue().forEach(x=>{if(x.vista)return;if(x.cine&&x.cine>hoy)add('pc'+x.tmdb+x.cine,addD(x.cine,0,-1),'Mañana se estrena en cines','“'+x.t+'” llega a los cines el '+fSem(x.cine)+'.')});
+  const{M}=pelAsig(pc);M.forEach((L,p)=>{if(p.start>hoy)add('pp'+p.svc+p.start,p.start,'Desde hoy tenés '+svcName(p.svc),'Además de tus series, podés ver '+(L.length===1?'“'+L[0].t+'”':L.length+' películas de tu lista')+' sin pagar de más.')})}
+
 const VIEWS={arr:vArr,inicio:vInicio,plataformas:()=>{const h=vPlataformas();return pSeg('plat')+h},paraver:vParaver,descubrir:()=>{$('#hero').innerHTML='';return S.info?vInfo():vDesc()},ayuda:vAyuda,promos:()=>pSeg('promos')+vPromos(),vuelven:()=>{$('#hero').innerHTML='';return vSeries()},ajustes:vAjustes};
 
 /* ===== efectos ===== */
@@ -2047,7 +2170,7 @@ const SCR={};function route(e){{const r0=location.hash.slice(1)||'inicio';
   if(r==='bienvenida'){location.replace('#inicio');setTimeout(()=>intro(true,true),0);return}
   if(r==='revisar'){S.route='inicio';S.revisar=true;render();setTimeout(()=>{const e=document.getElementById('revisar');if(e)e.scrollIntoView({block:'start'})},200);return}
   if(r==='hoy'){S.route='inicio';S.hoy=1;S.hoyN=S.hoyN||{};render();window.scrollTo(0,0);return}
-  if(/^info\/[tm]\d+$/.test(r)){S.route='descubrir';S.info={k:r[5],id:+r.slice(6)};render();window.scrollTo(0,0);return}
+  if(/^info\/[tmp]\d+$/.test(r)){S.route='descubrir';S.info={k:r[5],id:+r.slice(6)};render();window.scrollTo(0,0);return}
   if(r.startsWith('ver/')){S.route='paraver';S.det=decodeURIComponent(r.slice(4));S.dseas=null}else if(r==='series'||r==='vuelven'){S.route='vuelven'}else if(r==='plan'){S.route='paraver';S.ptab='plan'}else{S.route=VIEWS[r]?r:'inicio';if(r==='paraver')S.ptab='lista'}
   render();const y=!r.startsWith('ver/')&&SCR[r||'inicio'];window.scrollTo(0,y||0);if(y)requestAnimationFrame(()=>window.scrollTo(0,y))}
 window.addEventListener('hashchange',route);
@@ -2059,6 +2182,7 @@ V.addEventListener('input',e=>{const t=e.target,d=t.dataset;
   if(d.jw!=null){S.jw=t.value;const a=$('#jwA');if(a)a.href=JW(t.value);return}
   if(d.nw){S.nw[d.nw]=t.value;return}
   if(d.wq!=null){S.wq=t.value;return}
+  if(d.pq!=null){S.pq=t.value;return}
   if(d.arrq!=null){S.arr.q=t.value;return}
   if(d.gtvpin!=null){if(S.tv)S.tv.pinV=t.value.replace(/[^0-9a-f]/gi,'').toUpperCase().slice(0,6);return}
   if(d.cgen!=null){S.cgen=t.value;S.cerr=false;catPintar();catLoad();return}
@@ -2104,7 +2228,7 @@ V.addEventListener('input',e=>{const t=e.target,d=t.dataset;
   if(d.ser!=null){const x=D.series[+d.ser];x.prox=Object.assign({temp:+x.ult+1,estado:'confirmada'},x.prox||{});x.prox.manual=true;if(d.f==='temp')x.prox.temp=pn(t.value);else if(t.value)x.prox[d.f]=t.value;else delete x.prox[d.f];if(x.prox.f)x.prox.estado='fecha';save();needR=true;return}});
 V.addEventListener('focusout',()=>setTimeout(()=>{const a=document.activeElement;if(needR&&!(a&&a.tagName==='INPUT'&&V.contains(a))){needR=false;render()}},0));
 V.addEventListener('change',e=>{const t=e.target;if(t.dataset.imp!=null&&t.files[0]){const r=new FileReader();r.onload=async()=>{try{const j=JSON.parse(r.result);if(!j||j.app!=='seriefilos')throw 0;if(!await ask('¿Reemplazar tus datos por los de la copia?','Reemplazar'))return;D=Object.assign(D0(),j.datos);save();render();toast('Copia importada')}catch(x){toast('Ese archivo no es una copia de Mirá+')}};r.readAsText(t.files[0])}});
-V.addEventListener('submit',async e=>{if(e.target.dataset.arrf!=null){e.preventDefault();const A=S.arr,q=(A.q||'').trim();if(!q){toast('Escribí el nombre');return}A.busy=true;A.res=null;render();try{A.res=await tvmSearch(q)}catch(x){A.res=[];toast('Sin conexión')}A.busy=false;render();return}
+V.addEventListener('submit',async e=>{if(e.target.dataset.pf!=null){e.preventDefault();const q=(S.pq||'').trim();if(q)pelBuscar(q);return}if(e.target.dataset.arrf!=null){e.preventDefault();const A=S.arr,q=(A.q||'').trim();if(!q){toast('Escribí el nombre');return}A.busy=true;A.res=null;render();try{A.res=await tvmSearch(q)}catch(x){A.res=[];toast('Sin conexión')}A.busy=false;render();return}
   if(e.target.dataset.wa!=null){e.preventDefault();const q=S.wq.trim();if(!q){toast('Escribí un título');return}S.wsel=null;S.wman=false;S.wbusy=true;S.wres=null;render();try{S.wres=await tvmSearch(q);wresFin(S.wres)}catch(x){S.wres=[];toast('Sin conexión: podés agregarlo sin buscar')}S.wbusy=false;render();return}
   if(e.target.dataset.ss==null)return;e.preventDefault();const q=S.sq.trim();if(!q){toast('Escribí el nombre');return}
   S.sbusy=true;S.sres=null;render();try{S.sres=await tvmSearch(q);wresFin(S.sres)}catch(x){S.sres=null;toast('Sin conexión: probá de nuevo o cargala a mano');S.sbusy=false;S.sres=[];render();return}S.sbusy=false;render()});
@@ -2172,6 +2296,14 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(d.csvc!=null){S.csvc=d.csvc;S.cerr=false;S.cq='';render();return}
   if(d.tadd!=null){const z=topFind(+d.tadd);if(z){b.disabled=true;b.classList.add('pend');topAdd(z,new Set(D.subs.filter(x=>x.svc).map(x=>x.svc)))}return}
   if(d.dquitar!=null){dQuitar(d.dquitar);return}
+  if(d.pvtipo){S.pvt=d.pvtipo;if(S.ptab==='plan'||S.route!=='paraver'){location.hash='paraver'}else{render();scrollTo(0,0)}return}
+  if(d.dtipo){S.dt=d.dtipo;render();return}
+  if(d.dtipoir!=null){S.dt='p';location.hash='descubrir';return}
+  if(d.padd!=null){const id=+d.padd,z=(PDESC&&(PDESC.cine||[]).concat(...Object.values(PDESC.plat||{}))||[]).concat(S.pres||[]).find(q=>q.id===id)||PINF[id]&&{n:PINF[id].t,img:PINF[id].img};pelAgregar(id,z);return}
+  if(d.pquitar!=null){pelQuitar(+d.pquitar);return}
+  if(d.pvista!=null){const x=pelEn(+d.pvista);if(x){x.vista=!x.vista;if(x.vista)okFx&&okFx();save();render();scheduleNotifs()}return}
+  if(d.pelop!=null){S.pelop=S.pelop===+d.pelop?null:+d.pelop;render();return}
+  if(d.ptp!=null){S.ptsel=d.ptp;render();return}
   if(d.dadd!=null){const IF=INF['t'+d.dadd],z=(DESC&&DESC.it.find(q=>q.sid===+d.dadd))||(IF&&!IF.cargando&&!IF.err?{sid:+d.dadd,n:IF.n,img:IF.img,svc:IF.svc||''}:null);if(!z||D.watch.some(w=>!w.visto&&(w.tvm===z.sid||norm(w.t)===norm(z.n)))){if(z)toast('Ya está en tu lista');return}if(await prevAsk(z.sid,z.n))return;const nx={id:uid(),t:z.n,svc:z.svc,tipo:'Serie',tvm:z.sid,img:z.img};if(nx.tvm&&pregNeed(nx))nx.prov=1;D.watch.push(nx);save();dondeAbrir(nx);render();if(!nx.prov)toast('“'+z.n+'” agregada a tu lista');return}
   if(d.sr!=null){const s=S.sres[+d.sr];S.ssel={st:s.status||'',fin:s._fin||'',name:s.name,id:s.id,img:s.image&&s.image.medium||'',premiered:s.premiered,svc:svcFromNet((s.webChannel&&s.webChannel.name)||(s.network&&s.network.name)),temps:null,cargando:true};S.sult='1';render();
     const sel=S.ssel;serTemps(s.id).then(n=>{sel.temps=n;if(n)S.sult=String(n)}).catch(()=>{}).finally(()=>{sel.cargando=false;if(S.ssel===sel)render()});return}
@@ -2296,6 +2428,9 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     case 'pritmovisto':{const rv=ritmoVisto();if(rv){PL().ritmo=Math.round(rv*100)/100;save();render();toast('Tu ritmo ahora es '+fmtR(rv))}break}
     case 'infretry':if(S.info){delete INF[S.info.k+S.info.id];render()}break;
     case 'dretry':S.derr=false;S.terr=false;descLoad();render();break;
+    case 'pdretry':S.pderr=false;render();break;
+    case 'pcerrar':S.pres=null;S.pq='';render();break;
+    case 'pinfback':if(history.length>1)history.back();else location.hash='descubrir';break;
     
     
     
@@ -2488,7 +2623,7 @@ function intro(forzar,guia){if(!forzar&&D.introVisto)return false;D.introVisto=1
   const sig=()=>{if(guia)arrIniciar()};o.querySelector('#introEmp').onclick=()=>{if(red){o.remove();sig();return}const esc0=o.querySelector('.escena');A().forEach(a=>{if(a.effect&&a.effect.target===esc0)a.cancel();else{a.currentTime=4600;a.play()}});if(esc0){esc0.style.willChange='transform';esc0.animate([{transform:'scale(1)'},{transform:'scale(1)',offset:.12},{transform:'scale(110)'}],{duration:1640,easing:'cubic-bezier(.7,0,.3,1)',fill:'forwards'})}setTimeout(()=>{o.classList.add('fuera');sig();setTimeout(()=>o.remove(),260)},1700)};
   return true}
 const INTRO_HTML='<div style="position:absolute;inset:0;max-width:520px;margin:0 auto"><svg viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%" xmlns="http://www.w3.org/2000/svg"><g class="escena">  <!-- piso -->  <g class="mueble0">    <line x1="0" y1="601" x2="390" y2="601" stroke="#26262c" stroke-width="2"/>    <g class="carga">      <!-- mueble -->      <rect x="110" y="516" width="170" height="74" rx="8" fill="#17171b" stroke="#ffd23f" stroke-width="3"/>      <line x1="195" y1="524" x2="195" y2="582" stroke="#ffd23f" stroke-opacity=".5" stroke-width="2"/>      <circle cx="184" cy="553" r="3" fill="#ffd23f"/><circle cx="206" cy="553" r="3" fill="#ffd23f"/>      <path d="M122 590 v10 M268 590 v10" stroke="#ffd23f" stroke-width="5" stroke-linecap="round"/>      <!-- tele -->      <rect x="182" y="496" width="26" height="20" fill="#26262c"/>      <rect x="112" y="372" width="166" height="124" rx="10" fill="#1a1a20" stroke="#3a3a42" stroke-width="3"/>      <rect x="122" y="382" width="146" height="102" rx="4" fill="#050506"/>    </g>  </g>  <!-- destello al prender -->  <rect class="linea" x="122" y="382" width="146" height="102" rx="4" fill="#f4f4f5"/>  <!-- logo (como en la app) -->  <g class="logo">    <svg x="165" y="402" width="60" height="60" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#ffd23f"/><path d="M38 30 L80 54 L38 78 Z" fill="#c99a00" stroke="#c99a00" stroke-width="8" stroke-linejoin="round"/><path d="M30 22 L72 46 L30 70 Z" fill="#0b0b0c" stroke="#0b0b0c" stroke-width="8" stroke-linejoin="round"/><circle cx="78" cy="22" r="14" fill="#0b0b0c"/><path d="M78 15v14M71 22h14" stroke="#ffd23f" stroke-width="5" stroke-linecap="round"/></svg>  </g></g></svg><div class="lema"><div style="font-family: \'Space Grotesk\', system-ui, sans-serif;font-weight:800;font-size:34px;color:#f4f4f5">Mirá<span style="color:#ffd23f">+</span></div><div style="font:15px Inter;color:#a1a1aa">Mirá más, pagá menos</div></div><button type="button" class="emp" id="introEmp">Empezar</button></div>';
-pinMigrar();try{ritmoAjustar()}catch(e){}route();if(LN)LN.checkPermissions().then(p=>{const ok=p.display==='granted';if(ok!==!!D.notifOk){D.notifOk=ok;save();render()}}).catch(()=>{});loadCat();irPedido();setTimeout(estMias,4000);setTimeout(evF1,2500);if(NAT&&NAT.APP&&NAT.APP.addListener&&TL())NAT.APP.addListener('appStateChange',st=>{if(st&&st.isActive){regLeer();irPedido()}});if(TL()&&TL().regLeer)regLeer().then(()=>{if((D.teleReg||D.teleSam||D.teleGtv||D.teleRoku)&&S.reg){if(S.reg.activo){if(D.teleReg)regIniciar(D.teleReg,true);if(D.teleSam&&!S.reg.samIp)samReg(D.teleSam,true);if(D.teleGtv&&!S.reg.gIp)gtvReg(D.teleGtv,true);if(D.teleRoku&&!S.reg.rIp)rokuReg(D.teleRoku,true)}else{D.teleReg=null;D.teleSam=null;D.teleGtv=null;D.teleRoku=null;save()}}});setTimeout(()=>serRefresh(false),1500);setTimeout(progRefresh,4000);setTimeout(async()=>{await evF1();await evDeps();scheduleNotifs();if(S.route==='inicio')render()},2500);alarmaLeer().then(()=>{scheduleNotifs();if(S.route==='paraver'||S.route==='ajustes')render()});
+pinMigrar();try{ritmoAjustar()}catch(e){}route();if(LN)LN.checkPermissions().then(p=>{const ok=p.display==='granted';if(ok!==!!D.notifOk){D.notifOk=ok;save();render()}}).catch(()=>{});loadCat();irPedido();setTimeout(estMias,4000);setTimeout(evF1,2500);setTimeout(pelRefresh,6000);if(NAT&&NAT.APP&&NAT.APP.addListener&&TL())NAT.APP.addListener('appStateChange',st=>{if(st&&st.isActive){regLeer();irPedido()}});if(TL()&&TL().regLeer)regLeer().then(()=>{if((D.teleReg||D.teleSam||D.teleGtv||D.teleRoku)&&S.reg){if(S.reg.activo){if(D.teleReg)regIniciar(D.teleReg,true);if(D.teleSam&&!S.reg.samIp)samReg(D.teleSam,true);if(D.teleGtv&&!S.reg.gIp)gtvReg(D.teleGtv,true);if(D.teleRoku&&!S.reg.rIp)rokuReg(D.teleRoku,true)}else{D.teleReg=null;D.teleSam=null;D.teleGtv=null;D.teleRoku=null;save()}}});setTimeout(()=>serRefresh(false),1500);setTimeout(progRefresh,4000);setTimeout(async()=>{await evF1();await evDeps();scheduleNotifs();if(S.route==='inicio')render()},2500);alarmaLeer().then(()=>{scheduleNotifs();if(S.route==='paraver'||S.route==='ajustes')render()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){subVencidas();render();serRefresh(false);progRefresh();alarmaLeer().then(scheduleNotifs)}});
 </script>
 </body>
