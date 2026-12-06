@@ -575,7 +575,7 @@ function vInicio(){subVencidas();const st=subTot(),pag=D.subs.filter(x=>subPaga(
   if(false)h+='<div class="card"><header><h2>Próximos estrenos</h2><a href="#series" style="font-size:14px;font-weight:700;color:var(--amb);text-decoration:none">Ver todos</a></header><div class="hrow">'+nx.map(x=>{const d=dias(x.prox.f);return '<a href="#series" class="gi" aria-label="'+esc(x.t)+'">'+poster(x.img,x.t,x.svc?svcName(x.svc):'')+'<small><b style="color:var(--ink)">T'+esc(x.prox.temp)+' · '+fDM(x.prox.f)+'</b><br>'+(d?'en '+pl(d,'día'):'hoy')+'</small></a>'}).join('')+'</div></div>';
   if(!al&&!sg&&!nx.length&&!(D.intro&&!D.subs.length))h+='<div class="card empty">No hay nada urgente. Sumá títulos en “Para ver” y series en “Vuelven” para que la app te sugiera qué activar.</div>';
   return h}
-function subResumen(x,i){const pw=pend(x.svc).length,pt=pw?' · '+pw+' para ver':'',k=nowK(),P=x.promo;let e='ok',t='',b='';
+function subResumen(x,i){const pt='',k=nowK(),P=x.promo;let e='ok',t='',b='';
   let promo='';if(P){const fin=promoFin(x);if(k>=P.desde&&k<=fin)promo='<small class="subpr"><span class="tag amb">'+esc(P.pct?'-'+P.pct+'%':'Promo')+'</span> hasta '+esc(labS(fin))+'</small>'}
   if(x.pausa){e='off';t='Pausada · no la pagás';b='<button class="btn sm" data-act="subact" data-i="'+i+'">Activar</button>'}
   else if(x.anual&&!x.rot){t='Pago anual · se renueva el '+fDM(x.anual.vence)+pt}
@@ -1843,13 +1843,13 @@ function vPlan(){const P=PL();if(!P.cfg)return wSeg('plan')+vPlanCfg(false);
 /* Plan: cuatro datos por paso (activá, date de baja, terminás, te sobran) */
 const tDato=(k,v,c)=>'<div class="tdat'+(c?' '+c:'')+'"><small>'+k+'</small><b>'+v+'</b></div>';
 const tDatos=L=>'<div class="tdats">'+L.filter(Boolean).join('')+'</div>';
-function bajaDe(p){if((p.activa||p.ren||p.actual)&&D.subs.some(x=>x.svc===p.svc&&x.rot&&x.baja&&subCorte(x)&&subCorte(x)>=today()))return '✓ ya la diste';const m=p.meses||1,ult=addD(p.start,m-1),xr=p.ren&&D.subs.find(x=>x.svc===p.svc&&x.renueva),ulr=()=>{const d0=dObj(p.ren);return ymd(diaMes(d0.getFullYear(),d0.getMonth()+m-2,+xr.renueva))};
+function bajaDe(p){const vf=p.start>today()&&!p.actual;if(vf){const m=p.meses||1;return p.ok||m<=1?fDM(p.start):fDMY(addD(p.start,m-1))}if((p.activa||p.ren||p.actual)&&D.subs.some(x=>x.svc===p.svc&&x.rot&&x.baja&&subCorte(x)&&subCorte(x)>=today()))return '✓ ya la diste';const m=p.meses||1,ult=addD(p.start,m-1),xr=p.ren&&D.subs.find(x=>x.svc===p.svc&&x.renueva),ulr=()=>{const d0=dObj(p.ren);return ymd(diaMes(d0.getFullYear(),d0.getMonth()+m-2,+xr.renueva))};
   if(p.pm>1&&p.alc)return xr?(m<=1?'antes del '+fDM(p.ren):'desde el '+fDM(addD(m>2?ulr():p.ren,0,1))):'al terminar';
   if(p.pm>1)return 'último mes de promo';
   if(p.ren&&xr)return p.ok?'antes del '+fDM(p.ren):'después del '+fDM(m>2?ulr():p.ren);
   if(p.activa)return p.ok?'hoy':'—';
   return p.ok?(p.start<=today()?'hoy':fDM(p.start)):fDM(ult)}
-function pasoDatos(p){const sob=pelSlack(p),ya=p.activa||p.ren||p.actual;
+function pasoDatos(p){const sob=pelSlack(p),ya=(p.activa||p.ren||p.actual)&&!(p.start>today()&&!p.actual);
   return tDatos([tDato('ACTIVÁ',ya?'ya activa':p.start<=today()?'hoy':fDM(p.start)),(b=>tDato('DATE DE BAJA',b,b[0]==='✓'?'ok':'amb'))(bajaDe(p)),p.finish?tDato('TERMINÁS','~'+fDM(p.finish)):'',tDato('TE SOBRAN','~'+pl(sob,'día'),sob>0?'ok':'')])}
 function actTxt(p){const t=actTxt0(p);if(!p.uso)return t;const u=p.uso;return 'Vas a empezar a usar <b>'+esc(svcName(p.svc))+'</b> el '+fDM(u.f)+', cuando termines '+esc(nombres(u.t))+'. '+(p.pm>1?'Ojo: la promo corre igual mientras tanto. '+t:entreD(p.fin,u.f)>=10?'Hasta entonces la pagás sin usarla: <b>te conviene darla de baja ahora</b> (la seguís teniendo hasta el '+fDM(p.fin)+') y volver a activarla el '+fDM(addD(u.f,0,-1))+'. Desde ese día vas a necesitar unos '+pl(Math.max(1,Math.ceil(p.need/30)),'mes','meses')+'.':t)}
 function actTxt0(p){const N=esc(svcName(p.svc)),m=p.meses,ult=addD(p.start,m-1);
