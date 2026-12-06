@@ -433,6 +433,7 @@ public class TelesPlugin extends Plugin {
     /** Lista de series de "Vuelven" para revisar novedades a diario sin abrir la app. */
     @PluginMethod
     public void novDatos(PluginCall call) {
+        Novedades.prefs(getContext()).edit().putBoolean("on", call.getBoolean("on", true)).apply();
         Novedades.datos(getContext(), call.getString("series", "[]"));
         call.resolve();
     }

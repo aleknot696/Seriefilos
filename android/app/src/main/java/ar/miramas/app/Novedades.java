@@ -212,6 +212,7 @@ public class Novedades extends BroadcastReceiver {
     }
 
     private static void avisar(Context c, int id, String tit, String cuerpo) {
+        if (!prefs(c).getBoolean("on", true)) return;  // apagado en Ajustes > Notificaciones
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
         if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel(CANAL, "Novedades de tus series", NotificationManager.IMPORTANCE_DEFAULT));

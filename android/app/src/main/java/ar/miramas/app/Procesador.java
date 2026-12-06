@@ -213,6 +213,8 @@ public class Procesador {
 
     private static void avisar(Context c, JSONObject D, JSONArray res) {
         try {
+            JSONObject no = D.optJSONObject("noti");
+            if (no != null && !no.optBoolean("marc", true)) return;  // apagado en Ajustes > Notificaciones
             List<String> L = new ArrayList<>();
             int preg = 0;
             JSONObject nom = D.optJSONObject("nombres");

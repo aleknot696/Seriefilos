@@ -221,6 +221,7 @@ a.gi{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}a.gi.g
 .ajtog i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#a1a1aa;transition:left .2s,background .2s}
 .ajtog.on{background:var(--amb)}
 .ajtog.on i{left:21px;background:#111}
+.notiex{padding:2px 14px 12px;border-bottom:1px solid rgba(255,255,255,.06)}.ajgrp>.notiex:last-child{border-bottom:0}.ajgrp>.ajrow:has(+.notiex){border-bottom:0}.notiex label{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:10px;font-size:14px;color:var(--mut)}.notiex input{max-width:130px}
 button.back{all:unset;display:inline-flex;align-items:center;gap:4px;color:var(--mut);min-height:44px;font-size:15px;margin:-6px 0 4px -6px;padding-right:8px;cursor:pointer}
 
 /* agenda de deportes */
@@ -290,7 +291,7 @@ let cpT=0;function save(){if(S.prueba)return;try{const h=today();D.watch.forEach
 function widNativo(){try{if(!TL()||!TL().widDatos)return;const ids=[...new Set(D.watch.filter(w=>w.tvm&&!w.visto).map(w=>w.tvm).concat(D.series.map(x=>x.tvm).filter(Boolean)))],nom={};SCHMAP.forEach(([r,k])=>nom[k]=svcName(k));
   const it=DESC&&DESC.d===today()&&DESC.n>=14?DESC.it.filter(z=>z.e===1).map(z=>({sid:z.sid,n:z.n,img:z.img,svc:z.svc,f:z.f,s:z.s,w:z.w})):null;
   TL().widDatos({datos:JSON.stringify({mios:ids,pagas:[...new Set(D.subs.filter(x=>x.svc&&!x.pausa&&(!x.rot||x.alta)).map(x=>x.svc))],nombres:nom,fondo:D.widFondo||'oscuro',it})})}catch(e){}}
-function copiaNativa(){widNativo();try{if(TL()&&TL().copiaGuardar)TL().copiaGuardar({datos:JSON.stringify(D)});if(TL()&&TL().novDatos)TL().novDatos({series:JSON.stringify(D.series.filter(x=>x.tvm||x.anime).map(x=>Object.assign({id:x.id,t:x.t,tvm:x.tvm,ult:+x.ult||0,estado:x.prox&&x.prox.estado||'',f:x.prox&&x.prox.f||''},x.anime?{ani:{n:x.prox&&x.prox.ani||0,p:x.aniPrev||0,peli:!!(x.prox&&x.prox.peli),t:x.prox&&x.prox.t||''}}:{})))})}catch(e){}}
+function copiaNativa(){widNativo();try{if(TL()&&TL().copiaGuardar)TL().copiaGuardar({datos:JSON.stringify(D)});if(TL()&&TL().novDatos)TL().novDatos({on:notiOn('novedades'),series:JSON.stringify(D.series.filter(x=>x.tvm||x.anime).map(x=>Object.assign({id:x.id,t:x.t,tvm:x.tvm,ult:+x.ult||0,estado:x.prox&&x.prox.estado||'',f:x.prox&&x.prox.f||''},x.anime?{ani:{n:x.prox&&x.prox.ani||0,p:x.aniPrev||0,peli:!!(x.prox&&x.prox.peli),t:x.prox&&x.prox.t||''}}:{})))})}catch(e){}}
 const resumenUrl=x=>'https://www.youtube.com/results?search_query='+encodeURIComponent(x.t.replace(/\s*\(T\d+\)$/,'')+' temporada '+x.ult+' resumen');
 function irPedido(){try{if(TL()&&TL().ir)TL().ir().then(r=>{const v=r&&r.ir||'';if(!v||obEs())return;
   const ir=h=>{if(location.hash==='#'+h)route();else location.hash=h};
@@ -436,36 +437,45 @@ function notifPlan(){const out=[],now=Date.now(),at=(f,h)=>{const d=dObj(f);d.se
   const add=(key,f,title,body,extra)=>{const d=at(f);if(d.getTime()>now+60000)out.push({id:hid(key),title,body,extra,isExactNotification:false,schedule:{at:d,allowWhileIdle:true}})};
   D.series.forEach(x=>{const P=x.prox;if(!P||!P.f)return;const nueva=!+x.ult&&!P.peli,t=P.peli?'La película de '+x.t+' ('+(P.t||'')+')':nueva?x.t:'Temporada '+(P.temp||+x.ult+1)+' de '+x.t;const plan=serPlan(x).replace(/<[^>]+>/g,'');
     const rec=+x.ult>=1&&!P.peli,semanal=P.fin&&P.fin>P.f;
-    add('se1'+x.id+P.f,addD(P.f,0,-(+D.avisoEstreno||7)),t+(nueva||P.peli?' se estrena el ':' sale el ')+fDM(P.f),plan+(rec?' ¿Te acordás cómo terminó? Tocá para ver un resumen de la temporada '+x.ult+'.':''),rec?{url:resumenUrl(x)}:undefined);
+    if(!notiOn('estrenos'))return;add('se1'+x.id+P.f,addD(P.f,0,-(+D.avisoEstreno||7)),t+(nueva||P.peli?' se estrena el ':' sale el ')+fDM(P.f),plan+(rec?' ¿Te acordás cómo terminó? Tocá para ver un resumen de la temporada '+x.ult+'.':''),rec?{url:resumenUrl(x)}:undefined);
     if(semanal&&!P.peli)add('sef'+x.id+P.fin,P.fin,t+': ¡ya salió completa!','Es el momento de verla de corrido: activá '+svcName(x.svc)+' y aprovechá el mes entero.');
     else add('se0'+x.id+P.f,P.f,t+(nueva||P.peli?': ¡se estrena hoy!':': ¡sale hoy!'),semanal?'Sale de a un capítulo por semana: '+plan:plan)});
-  D.subs.forEach(x=>{const f=subCorte(x),nm=subInfo(x).n;if(x.baja&&f&&!(x.bajaSF&&!x.hasta)){const pw=pend(x.svc);if(pw.length){const tl=pw.slice(0,3).map(w=>w.t).join(', ');
+  D.subs.forEach(x=>{const f=subCorte(x),nm=subInfo(x).n;if(notiOn('cortes')&&x.baja&&f&&!(x.bajaSF&&!x.hasta)){const pw=pend(x.svc);if(pw.length){const tl=pw.slice(0,3).map(w=>w.t).join(', ');
       add('c7'+nm+f,addD(f,0,-(+D.aviso||7)),nm+' se corta el '+fDM(f),'Te falta ver: '+tl+'.');add('c2'+nm+f,addD(f,0,-2),nm+' se corta en 2 días','Te falta: '+tl+'. Si no llegás, reactivala antes del '+fDM(f)+'.')}}
-    if(x.promo){const fk=promoFin(x);add('p'+nm+fk,fk+'-01','Termina tu promo de '+nm,'Desde '+lab(addM(fk,1))+' vuelve a '+fmt(subFin(x))+' por mes.')}});
-  {const hm=horaAviso().split(':').map(Number);out.unshift(...bajaNotifs(now,f=>{const d=dObj(f);d.setHours(hm[0],hm[1],0,0);return d}));out.unshift(...depNotifs(now,f=>{const d=dObj(f);d.setHours(hm[0],hm[1],0,0);return d}))}
-  out.unshift(...depEvNotifs(now));out.push(...habNotifs(now));
-  return planNotifs(now).concat(anualNotifs(now),out).slice(0,60)}
+    if(x.promo&&notiOn('promos')){const fk=promoFin(x);add('p'+nm+fk,fk+'-01','Termina tu promo de '+nm,'Desde '+lab(addM(fk,1))+' vuelve a '+fmt(subFin(x))+' por mes.')}});
+  {const hm=horaAviso().split(':').map(Number);if(notiOn('bajas'))out.unshift(...bajaNotifs(now,f=>{const d=dObj(f);d.setHours(hm[0],hm[1],0,0);return d}));if(notiOn('depTemp'))out.unshift(...depNotifs(now,f=>{const d=dObj(f);d.setHours(hm[0],hm[1],0,0);return d}))}
+  if(notiOn('depPart'))out.unshift(...depEvNotifs(now));if(notiOn('hab'))out.push(...habNotifs(now));
+  return planNotifs(now).concat(notiOn('anual')?anualNotifs(now):[],out).slice(0,60)}
 /* Avisos del plan: a la hora que eligió el usuario */
 function hoyAbrir(){S.hoy=1;S.hoyN={};if(location.hash==='#hoy')render();else location.hash='hoy'}
 function horaAviso(){return PL().resp||'22:00'}
 function anualNotifs(now){const out=[];D.subs.filter(x=>x.anual&&x.anual.vence&&!x.rot).forEach(x=>{const f=addD(x.anual.vence,0,-7),d=new Date(f+'T10:00:00');if(d.getTime()>now+60000)out.push({id:hid('anual'+x.svc+x.anual.vence),title:'Tu plan anual de '+svcName(x.svc)+' se renueva el '+fDM(x.anual.vence),body:'Si no la vas a seguir usando, date de baja antes para que no te cobren otro año.',extra:{url:bajaUrl(x)||''},isExactNotification:false,schedule:{at:d,allowWhileIdle:true}})});return out}
-function planNotifs(now){const P=PL(),out=[];if(!P.cfg||!P.aviso)return out;const hm=horaAviso().split(':').map(Number);
+function planNotifs(now){const P=PL(),out=[];if(!P.cfg)return out;const hm=horaAviso().split(':').map(Number);
   const at=f=>{const d=dObj(f);d.setHours(hm[0],hm[1],0,0);return d};
   const L=ahoraList().L.filter(x=>x.tvm&&restEps(x).n>0);
-  for(let i=0;i<7&&L.length;i++){const f=addD(today(),0,i),d=at(f);if(d.getTime()<=now+60000)continue;
-    if(D.teleReg||D.teleSam){if(d.getDay()===0)out.push({id:hid('rev'+f),title:'¿Vamos bien con el seguimiento?',body:'Revisá en un minuto los episodios de esta semana: si alguno no coincide, lo corregís ahí.',extra:{hash:'revisar'},isExactNotification:false,schedule:{at:d,allowWhileIdle:true}});continue} /* con la tele conectada pregunta el propio seguimiento */
+  for(let i=0;i<7&&L.length&&P.aviso;i++){const f=addD(today(),0,i),d=at(f);if(d.getTime()<=now+60000)continue;
+    if(D.teleReg||D.teleSam){if(d.getDay()===0&&notiOn('rev'))out.push({id:hid('rev'+f),title:'¿Vamos bien con el seguimiento?',body:'Revisá en un minuto los episodios de esta semana: si alguno no coincide, lo corregís ahí.',extra:{hash:'revisar'},isExactNotification:false,schedule:{at:d,allowWhileIdle:true}});continue} /* con la tele conectada pregunta el propio seguimiento */
     if(L.length>3){out.push({id:hid('am'+f),title:'¿Qué estuviste mirando?',body:'Tocá y marcá tus '+L.length+' series en un toque.',extra:{hoy:1},isExactNotification:false,schedule:{at:d,allowWhileIdle:true}});continue}
     /* una notificación por serie: cada una con sus botones, así no hay dudas de a cuál corresponde */
     L.forEach(x=>{const nx=x.prog&&x.prog.t?'Ibas por el episodio '+(x.prog.v+1)+'. ':'';
       const quedan=x.tvm?restEps(x).n:0;out.push({id:hid('am'+f+x.id),title:quedan===1?'¿Viste el último capítulo de '+x.t+'?':'¿Viste '+x.t+'?',body:quedan===1?'Si lo viste, la doy por terminada y te pregunto con cuál seguís.':nx+(quedan===2?'Te quedan 2 capítulos. ':'')+'Tocá cuántos episodios viste. Si no viste, ignorala.',actionTypeId:quedan===1?'ver1':quedan===2?'ver2':'ver',group:'diario',extra:{wid:x.id},isExactNotification:false,schedule:{at:d,allowWhileIdle:true}})})}
   const p=planCalc().pasos,a=p[0],b=p[1];
-  if(a&&b&&a.ok){const f=addD(a.finish,0,-3),d=at(f);if(d.getTime()>now+60000)out.push({id:hid('pf'+a.svc+a.finish),title:'Terminás lo de '+svcName(a.svc)+' en 3 días',body:'Después sigue '+svcName(b.svc)+': activala el '+fDM(b.start)+(b.ok?' y dala de baja ese mismo día.':'; esa no la des de baja enseguida, necesitás unos '+pl(b.meses,'mes','meses')+'.'),isExactNotification:false,schedule:{at:d,allowWhileIdle:true}})}
-  p.slice(0,3).forEach((q,i)=>{if(i===0&&q.actual||q.ok||q.dos)return;const f=addD(q.start,0,-2),d=at(f);if(d.getTime()>now+60000)out.push({id:hid('pn'+q.svc+q.start),title:'Con un mes de '+svcName(q.svc)+' no te alcanza',body:'Tenés '+pl(q.eps,'episodio')+' pendientes: a tu ritmo necesitás unos '+q.need+' días. Mirá las opciones en el plan.',extra:{hash:'plan'},isExactNotification:false,schedule:{at:d,allowWhileIdle:true}})});
+  if(notiOn('plan')&&a&&b&&a.ok){const f=addD(a.finish,0,-3),d=at(f);if(d.getTime()>now+60000)out.push({id:hid('pf'+a.svc+a.finish),title:'Terminás lo de '+svcName(a.svc)+' en 3 días',body:'Después sigue '+svcName(b.svc)+': activala el '+fDM(b.start)+(b.ok?' y dala de baja ese mismo día.':'; esa no la des de baja enseguida, necesitás unos '+pl(b.meses,'mes','meses')+'.'),isExactNotification:false,schedule:{at:d,allowWhileIdle:true}})}
+  if(notiOn('plan'))p.slice(0,3).forEach((q,i)=>{if(i===0&&q.actual||q.ok||q.dos)return;const f=addD(q.start,0,-2),d=at(f);if(d.getTime()>now+60000)out.push({id:hid('pn'+q.svc+q.start),title:'Con un mes de '+svcName(q.svc)+' no te alcanza',body:'Tenés '+pl(q.eps,'episodio')+' pendientes: a tu ritmo necesitás unos '+q.need+' días. Mirá las opciones en el plan.',extra:{hash:'plan'},isExactNotification:false,schedule:{at:d,allowWhileIdle:true}})});
   return out}
 async function alarmaLeer(){if(!NAT||!NAT.ALM)return;try{const r=await NAT.ALM.proxima();if(r&&r.t){const d=new Date(+r.t);S.alarma=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}else S.alarma=null}catch(e){}}
 async function marcarSig(wid,n){const x=D.watch.find(z=>z.id===wid);if(!x||!x.tvm)return;try{const E=await epLoad(x.tvm),v=new Set(x.vistos||[]),nx=aired(E).filter(e=>!v.has(e.id)).slice(0,n);nx.forEach(e=>v.add(e.id));x.vistos=[...v];logVistos(nx.length,x);progUpd(x,E);x.progd=today();const fue=aVuelven(x,E);save();render();scheduleNotifs();if(nx.length&&!fue)toast('Marqué '+pl(nx.length,'episodio')+' de '+x.t)}catch(e){toast('No pude marcarlo: abrí la serie y marcalo a mano')}}
 if(LN)try{LN.registerActionTypes({types:[{id:'ver',actions:[{id:'si',title:'Vi 1'},{id:'dos',title:'Vi 2'},{id:'tres',title:'Vi 3'}]},{id:'ver2',actions:[{id:'si',title:'Vi 1'},{id:'dos',title:'Vi 2'},{id:'no',title:'No vi'}]},{id:'ver1',actions:[{id:'si',title:'Sí, lo vi'},{id:'no',title:'No'}]}]});
   LN.addListener('localNotificationActionPerformed',ev=>{const n=ev.notification||{},ex=n.extra||{},a=ev.actionId;if((ex.wid||ex.hoy)&&a!=='tap')hoyResp();if(ex.wid){S.marcaNotif=a!=='tap';setTimeout(()=>S.marcaNotif=false,8000);if(a==='si')marcarSig(ex.wid,1);else if(a==='dos')marcarSig(ex.wid,2);else if(a==='tres')marcarSig(ex.wid,3);else if(a==='tap')hoyAbrir()}else if(ex.hoy&&a==='tap')hoyAbrir();else if(ex.url&&a==='tap'){location.hash='inicio';setTimeout(()=>abrirUrl(ex.url),400)}else if(ex.hash&&a==='tap')location.hash=ex.hash})}catch(e){}
+/* ===== todos los avisos de la app, para prenderlos y apagarlos uno por uno en Ajustes > Notificaciones ===== */
+const notiOn=k=>!(D.noti&&D.noti[k]===false);
+const NOTI=[
+ ['TUS SERIES',[['diario','Preguntarme qué vi','Todos los días, para marcar los episodios.'],['estrenos','Estrenos de lo que esperás','Unos días antes y el día que sale.'],['novedades','Novedades de Vuelven','Temporada confirmada, fecha de estreno o que la serie terminó.']]],
+ ['PLATAFORMAS Y PLAN',[['plan','Qué activar y cuándo','Cuando estás por terminar una plataforma y qué sigue.'],['bajas','Cuándo darte de baja','El día justo para que no te cobren de nuevo.'],['cortes','Se corta con cosas pendientes','Si dejaste de pagar y te falta ver algo.'],['promos','Fin de una promo','El mes en que vuelve al precio normal.'],['anual','Renovación del plan anual','Una semana antes de que te cobren otro año.']]],
+ ['DEPORTES',[['depPart','Partidos y carreras','De los deportes y equipos que seguís.'],['depTemp','Temporadas','Cuándo arranca y termina, y cambios de derechos.']]],
+ ['TU TELE',[['hab','Antes de tu horario de series','Un rato antes de que te sientes a ver.'],['teleMarc','Episodios marcados por la tele','Lo que la tele anotó, y si tengo una duda.'],['telePreg','Si la tele no registró una serie','Por si la viste en otro lado.'],['rev','Revisión semanal del seguimiento','Los domingos, para corregir si algo no coincide.']]]];
+const notiVis=g=>g==='DEPORTES'?!!(D.dep||[]).length:g==='TU TELE'?!!(TL()&&(D.teleReg||D.teleSam||D.teleGtv||D.teleRoku)):true;
+const notiVal=k=>k==='diario'?!!PL().aviso:k==='depPart'?(D.depAviso||'ambos')!=='no'&&notiOn(k):k==='hab'?D.habAviso!==false&&notiOn(k):notiOn(k);
 let notTimer;function scheduleNotifs(){if(S.prueba)return;regDatosEnviar();if(!LN)return;clearTimeout(notTimer);notTimer=setTimeout(async()=>{try{
   const p=await LN.checkPermissions();if(p.display!=='granted')return;
   const pen=await LN.getPending();if(pen.notifications&&pen.notifications.length)await LN.cancel({notifications:pen.notifications.map(n=>({id:n.id}))});
@@ -1120,7 +1130,7 @@ function vRegistro(){const R=S.reg;if(!TL()||!TL().regLeer)return '';const lg=Ob
     '<p class="mut" style="margin:4px 0 0;font-size:13px">Mientras está activo, el celular queda atento a la tele y anota qué plataforma estuvo abierta y cuánto tiempo; con eso marco solo los episodios que viste. Usá la tele normal. Gasta un poco de batería; lo pausás cuando quieras.</p>'+
     '<div class="acts">'+(R.activo?'<button class="btn ghost sm" data-act="regparar">Pausar el marcado</button>':ip?'<button class="btn sm" data-regini="'+esc(ip)+'">Activar el marcado</button>':'')+'</div>'+
     '<p style="margin:12px 0 0;font-size:13px">'+(habHoras()?'Tu horario de series: <b>'+esc(habTxt())+'</b>. Estoy atento en ese horario y en los de los deportes que seguís; el resto del día descanso.':'Todavía estoy aprendiendo tu horario de series (necesito unos 4 días con algo visto). Mientras tanto estoy atento todo el día.')+'</p>'+
-    (habHoras()?'<label style="flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:14px;margin-top:6px"><input type="checkbox" data-habav'+(D.habAviso===false?'':' checked')+' style="width:20px;height:20px;min-height:0;margin:0"> Avisarme un rato antes de mi horario de series</label>':'')+
+    (habHoras()?'<p class="mut" style="margin:6px 0 0;font-size:12px">El aviso antes de tu horario lo prendés o apagás en Ajustes › Notificaciones.</p>':'')+
     (R.error?'<p class="bad" style="margin:6px 0 0;font-size:14px">Se perdió la conexión con la tele. Tocá Probar para volver a conectarla y después Activar.</p>':'')+
     '</div>'+((R.activo||R.samIp||R.gIp||R.rIp)?vNotifTip(true):'');
   h+='<div class="card"><h2>Lo que se vio en la tele</h2>';
@@ -1297,7 +1307,7 @@ async function regDatosYa(){if(S.prueba)return;if(!TL()||!TL().regDatos||!(D.tel
   const now=Date.now(),ev=[];eventos().forEach(e=>{if(!(D.dep||[]).includes(e.dep))return;const s=depBy(e.dep);if(!s)return;const sv=depOps(s).map(o=>o.svc).filter(Boolean);if(!sv.length)return;
     const a=Date.parse(e.ini)-REG('evAntes')*6e4,b=Date.parse(e.fin)+REG('evDespues')*6e4;if(b<now-2*864e5||a>now+14*864e5)return;ev.push([a,b,e.n,sv])});
   const apps=netMap().filter(([r,id])=>C[id]).map(([r,id])=>[r.source,id]),nombres={};Object.keys(C).forEach(k=>nombres[k]=svcName(k));
-  try{const PP=PL();await TL().regDatos({datos:JSON.stringify({aviso:PP.cfg&&PP.aviso?horaAviso():'',corte:REG('corte'),tramoMin:REG('tramoMin'),samMin:REG('samMin'),epFrac:REG('epFrac'),samTol:REG('samTol'),desde:D.regHasta,apps,nombres,series,ev})})}
+  try{const PP=PL();await TL().regDatos({datos:JSON.stringify({aviso:PP.cfg&&PP.aviso?horaAviso():'',noti:{preg:notiOn('telePreg'),marc:notiOn('teleMarc')},corte:REG('corte'),tramoMin:REG('tramoMin'),samMin:REG('samMin'),epFrac:REG('epFrac'),samTol:REG('samTol'),desde:D.regHasta,apps,nombres,series,ev})})}
   catch(e){if(/sin aplicar/.test(e.message||''))regProcesar()}}
 /* Samsung: el tiempo en pantalla incluye menús; solo se marca si cierra con un número entero de episodios */
 const SAMIDS_=()=>((CAT&&CAT.samsung)||[]).concat(SAMIDS0);
@@ -1910,12 +1920,27 @@ function ajFila(k,t,v,op){op=op||{};const ic='<span class="ajic">'+AJIC[k]+'</sp
   if(op.href)return '<a class="ajrow" href="'+esc(op.href)+'">'+ic+tx+'<span class="ajch">›</span></a>';
   return '<button type="button" class="ajrow" data-aj="'+(op.ir||k)+'">'+ic+tx+'<span class="ajch">›</span></button>'}
 const ajGrupo=(t,filas)=>{filas=filas.filter(Boolean);return filas.length?'<div class="ajlab">'+t+'</div><div class="card ajgrp">'+filas.join('')+'</div>':''};
+function notiResumen(){const L=NOTI.filter(g=>notiVis(g[0])).flatMap(g=>g[1]),n=L.filter(z=>notiVal(z[0])).length;return n===L.length?'Todas prendidas':n?n+' de '+L.length+' prendidas':'Todas apagadas'}
+function notiFila(k,t,v){const on=notiVal(k);return '<button type="button" class="ajrow" data-noti="'+k+'" role="switch" aria-checked="'+on+'"><span class="ajtx"><b>'+t+'</b><small>'+v+'</small></span><span class="ajtog'+(on?' on':'')+'"><i></i></span></button>'}
+const notiExtra=h=>'<div class="notiex">'+h+'</div>';
+function vNotis(){const P=PL(),fixed=TL()&&TL().notifAjustes&&(D.teleReg||D.teleSam||D.teleGtv||D.teleRoku);
+  let h=LN&&!D.notifOk?'<div class="card"><p style="margin:0;font-size:14px"><b>Falta el permiso del celular.</b> Sin él, los avisos quedan solo dentro de la app.</p><div class="acts"><button class="btn" data-act="notifs">Activar notificaciones</button></div></div>':'';
+  h+='<h2 class="ajtit" style="margin-top:0">Notificaciones</h2><p class="hint" style="margin:4px 6px 0">Prendé solo las que te sirvan. Lo de adentro de la app no cambia.</p>';
+  NOTI.forEach(([g,L])=>{if(!notiVis(g))return;h+='<div class="ajlab">'+g+'</div><div class="card ajgrp">'+L.map(([k,t,v])=>{let x=notiFila(k,t,v);
+    if(k==='diario'&&P.aviso)x+=notiExtra('<label>A qué hora<input type="time" data-presp value="'+esc(horaAviso())+'"></label>');
+    if(k==='estrenos'&&notiOn(k))x+=notiExtra('<label>Días antes<input inputmode="numeric" data-cfg="avisoEstreno" value="'+esc(D.avisoEstreno)+'"></label>');
+    if(k==='cortes'&&notiOn(k))x+=notiExtra('<label>Días antes<input inputmode="numeric" data-cfg="aviso" value="'+esc(D.aviso)+'"></label>');
+    if(k==='depPart'&&notiVal(k))x+='<div class="notiex"><div class="chips" style="flex-wrap:wrap">'+[['ambos','El mismo día y 30 min antes'],['dia','Solo el mismo día']].map(([m,t2])=>'<button class="chip" data-depav="'+m+'" aria-pressed="'+((D.depAviso||'ambos')===m)+'">'+t2+'</button>').join('')+'</div></div>';
+    return x}).join('')+'</div>'});
+  if(fixed)h+='<div class="ajlab">FIJA</div><div class="card"><p style="margin:0;font-size:14px"><b>Seguimiento automático</b></p><p class="mut" style="margin:4px 0 0;font-size:13px">Android obliga a mostrarla mientras el celular está atento a la tele. Podés ocultarla: en la pantalla que se abre, apagá “Seguimiento automático”. El marcado sigue igual.</p><div class="acts"><button class="btn ghost sm" data-act="notifaj">Ocultarla</button></div></div>';
+  if(LN&&D.notifOk)h+='<div class="acts" style="margin:14px 6px 0"><button class="btn ghost sm" data-act="notifs">Revisar permiso del celular</button></div>';
+  return h}
 function ajTeleTxt(){const R=S.reg||{},T=D.teles||{},L=Object.keys(T).filter(k=>tvOk(k)).map(k=>T[k].nombre||T[k].marca||'Tele');if(!L.length)return 'Sin conectar';const n=[...new Set(L)];return esc(n.length>1?n.slice(0,-1).join(', ')+' y '+n[n.length-1]:n[0])+(R.activo||R.samIp||R.gIp||R.rIp?' · activo':' · en pausa')}
 function vAjustes(){$('#hero').innerHTML='';if(S.aj)return vAjSub(S.aj);const P=PL(),nd=+D.avisoEstreno,nc=+D.aviso;
   return '<h2 class="ajtit">Ajustes</h2>'+
     ajGrupo('TU PLAN',[P.cfg&&ajFila('plan','Ritmo y series a la vez',pl(simEff(),'serie')+' a la vez · '+ritmoLbl()),DEPS().length&&ajFila('dep','Deportes',(D.dep||[]).length?'Seguís '+pl((D.dep||[]).length,'deporte o competencia','deportes o competencias'):'Buscá lo que mirás'),ajFila('dolar','Dólar',+D.dolarManual?'A mano: '+fmt(dolar()):'Oficial + '+esc(rec())+'% · hoy '+fmt(dolar()))])+
     (TL()?ajGrupo('TU TELE',[ajFila('tele','Seguimiento automático',ajTeleTxt())]):'')+
-    ajGrupo('AVISOS',[LN&&ajFila('notif','Notificaciones',D.notifOk?'Activadas':'Tocá para activarlas',{ir:'avisos'}),ajFila('preg','Preguntarme qué vi',P.aviso?'Todos los días a las '+esc(horaAviso()):'Apagado',{ir:'avisos'}),ajFila('est','Estrenos',nd?pl(nd,'día')+' antes':'Apagado',{ir:'avisos'}),ajFila('cortes','Cortes y renovaciones',nc?pl(nc,'día')+' antes':'Apagado',{ir:'avisos'}),(D.dep||[]).length&&ajFila('dep2','Partidos y carreras',{ambos:'El mismo día y 30 min antes',dia:'Solo el mismo día',no:'No avisar'}[D.depAviso||'ambos'],{ir:'avisos'})])+
+    ajGrupo('AVISOS',[ajFila('notif','Notificaciones',(LN&&!D.notifOk?'Falta el permiso · ':'')+notiResumen(),{ir:'avisos'})])+
     ajGrupo('LA APP',[ajFila('swipe','Deslizar entre secciones','',{tog:!D.swipeNo}),NAT&&ajFila('widget','Widget',D.widFondo==='trans'?'Fondo transparente':'Fondo oscuro'),ajFila('guia','Cómo funciona y guía','Qué hace cada sección y la guía inicial')])+
     ajGrupo('TUS DATOS Y AYUDA',[ajFila('datos','Copia y datos','Guardado en este celular y en tu copia de Google'),ajFila('coment','Enviar comentarios','',{href:fbMail()}),ajFila('acerca','Acerca de','Mirá+ '+VERSION+(BUILD.startsWith('__')?'':' (prueba '+BUILD+')'))])}
 function vAjSub(k){const vol='<button type="button" class="back" data-act="ajvolver">'+ico('back')+'Ajustes</button>';let h='';
@@ -1923,11 +1948,7 @@ function vAjSub(k){const vol='<button type="button" class="back" data-act="ajvol
   else if(k==='dep')h=vDepAjustes();
   else if(k==='dolar')h=AJ_DOLAR();
   else if(k==='tele')h=vTeles();
-  else if(k==='avisos'){const P=PL();h='<div class="card"><h2>Avisos</h2>'+(LN?'<div class="acts" style="margin-top:6px"><button class="btn ghost" data-act="notifs">'+(D.notifOk?'Revisar permiso de notificaciones':'Activar notificaciones')+'</button></div>':'')+
-    '<h3 style="margin:16px 0 8px">Aviso diario</h3><label style="flex-direction:row;align-items:center;gap:10px;color:var(--ink);font-size:15px"><input type="checkbox" data-paviso'+(P.aviso?' checked':'')+' style="width:22px;height:22px;min-height:0;margin:0">Preguntarme todos los días qué vi</label>'+
-    (P.aviso?'<div class="form" style="margin-top:8px"><label>A qué hora<input type="time" data-presp value="'+esc(horaAviso())+'"></label></div>':'')+
-    ((D.dep||[]).length?'<h3 style="margin:16px 0 8px">Partidos y carreras</h3><div class="chips" style="flex-wrap:wrap">'+[['ambos','El mismo día y 30 min antes'],['dia','Solo el mismo día'],['no','No avisar']].map(([k,t])=>'<button class="chip" data-depav="'+k+'" aria-pressed="'+((D.depAviso||'ambos')===k)+'">'+t+'</button>').join('')+'</div>'+((D.dep||[]).some(depEquipos)?'<p class="hint" style="margin:6px 0 0">En fútbol, básquet y NFL te aviso de los partidos de tus equipos. Los elegís en Inicio, en “Deportes esta semana”.</p>':''):'')+
-    '<h3 style="margin:16px 0 0">Con cuánta anticipación</h3><p class="hint" style="margin:4px 0 0">0 = no avisar.</p><div class="form" style="margin-top:8px"><label>Estrenos de lo que esperás (días antes)<input inputmode="numeric" data-cfg="avisoEstreno" value="'+esc(D.avisoEstreno)+'"></label><label>Cortes y renovaciones (días antes)<input inputmode="numeric" data-cfg="aviso" value="'+esc(D.aviso)+'"></label></div></div>'}
+  else if(k==='avisos')h=vNotis();
   else if(k==='widget')h=AJ_WIDGET();
   else if(k==='guia')h=AJ_COMO()+AJ_GUIA();
   else if(k==='datos')h=AJ_DATOS();
@@ -2103,6 +2124,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
    if(d.depeqv!=null&&S.depEq){const Q=D.depEq=D.depEq||{},v=d.depeqv;let q=(Q[S.depEq]||[]).slice();if(v==='*')q=q.includes('*')?[]:['*'];else{q=q.filter(x=>x!=='*');q=q.includes(v)?q.filter(x=>x!==v):q.concat(v)}Q[S.depEq]=q;save();render();return}
    if(d.actvia!=null){const x=D.subs[+d.i];if(x){if(d.actvia==='directo')delete x.via;else x.via=d.actvia;delete x.mVia;save();render()}return}
    if(d.depav!=null){D.depAviso=d.depav;save();render();scheduleNotifs();return}
+   if(d.noti){const k=d.noti,on=!notiVal(k);if(k==='diario'){const P=PL();P.aviso=on}else{D.noti=D.noti||{};if(on)delete D.noti[k];else D.noti[k]=false;if(k==='depPart'&&on&&D.depAviso==='no')D.depAviso='ambos';if(k==='hab'&&on)D.habAviso=true}save();render();scheduleNotifs();regDatosEnviar();copiaNativa();return}
    if(d.rokureg!=null){rokuReg(d.rokureg);return}
   if(d.regp!=null){regResp(d.regp);return}
   if(d.regok!=null){D.regHechos=(D.regHechos||[]).filter(z=>z.id!==d.regok);save();render();return}
