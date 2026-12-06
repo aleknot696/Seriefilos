@@ -496,7 +496,7 @@ const notiOn=k=>!(D.noti&&D.noti[k]===false);
 const NOTI=[
  ['TUS SERIES',[['diario','Preguntarme qué vi','Todos los días, para marcar los episodios.'],['estrenos','Estrenos de lo que esperás','Unos días antes y el día que sale.'],['novedades','Novedades de Vuelven','Temporada confirmada, fecha de estreno o que la serie terminó.']]],
  ['PLATAFORMAS Y PLAN',[['plan','Qué activar y cuándo','Cuando estás por terminar una plataforma y qué sigue.'],['bajas','Cuándo darte de baja','El día justo para que no te cobren de nuevo.'],['cortes','Se corta con cosas pendientes','Si dejaste de pagar y te falta ver algo.'],['promos','Fin de una promo','El mes en que vuelve al precio normal.'],['anual','Renovación del plan anual','Una semana antes de que te cobren otro año.']]],
- ['PELÍCULAS',[['pelis','Películas','Estreno en cines, llegada a una plataforma y cuándo verlas.']]],
+ ['PELÍCULAS',[['pelis','Películas','Cuando llegan a una plataforma y cuándo verlas.']]],
  ['DEPORTES',[['depPart','Partidos y carreras','De los deportes y equipos que seguís.'],['depTemp','Temporadas','Cuándo arranca y termina, y cambios de derechos.']]],
  ['TU TELE',[['hab','Antes de tu horario de series','Un rato antes de que te sientes a ver.'],['teleMarc','Episodios marcados por la tele','Lo que la tele anotó, y si tengo una duda.'],['telePreg','Si la tele no registró una serie','Por si la viste en otro lado.'],['rev','Revisión semanal del seguimiento','Los domingos, para corregir si algo no coincide.']]]];
 const notiVis=g=>g==='DEPORTES'?!!(D.dep||[]).length:g==='TU TELE'?!!(TL()&&(D.teleReg||D.teleSam||D.teleGtv||D.teleRoku)):true;
@@ -792,7 +792,7 @@ async function descLoad(){if(S.dbusy||(DESC&&DESC.d===today()&&DESC.n>=14))retur
   S.dbusy=false;if(DESC.n<14)S.derr=true;else widNativo();if(S.route==='descubrir')render()}
 function vDesc(){const mias=new Set(D.subs.filter(x=>x.svc).map(x=>x.svc));if(S.df==null)S.df=mias.size?'mias':'todas';const solo=S.df==='mias'&&mias.size;
   const dsel='<div class="seg dtipo" role="group" aria-label="Series o películas"><button data-dtipo="s" aria-pressed="'+(S.dt!=='p')+'">Series</button><button data-dtipo="p" aria-pressed="'+(S.dt==='p')+'">Películas</button></div>',fch=mias.size?'<div class="chips" role="group" aria-label="Plataformas"><button class="chip" data-df="mias" aria-pressed="'+(S.df==='mias')+'">En mis plataformas</button><button class="chip" data-df="todas" aria-pressed="'+(S.df==='todas')+'">Todas</button></div>':'';
-  if(S.dt==='p')return dsel+fch+vDescPel(solo,mias);
+  if(S.dt==='p')return dsel+vDescPel(solo,mias);
   if(!DESC||DESC.d!==today()||DESC.n<14){if(!S.dbusy&&!S.derr)setTimeout(descLoad,0)}
   const enL=new Set(D.watch.filter(w=>w.tvm).map(w=>w.tvm)),it=((DESC&&DESC.d===today())?DESC.it:[]).filter(z=>!solo||mias.has(z.svc)),hoy=today(),f7=addD(hoy,0,6);
   const grp=(L,lab)=>{const m=new Map();L.sort((a,b)=>a.f<b.f?-1:a.f>b.f?1:b.w-a.w||a.s-b.s||a.e-b.e).forEach(z=>{if(!m.has(z.sid))m.set(z.sid,z)});return[...m.values()].slice(0,20).map(z=>'<div><a href="#info/t'+z.sid+'" aria-label="Ver ficha de '+esc(z.n)+'">'+poster(z.img,z.n,svcName(z.svc))+'</a><div class="meta"><small>'+lab(z)+'</small>'+addBtn('d',z.sid,z.n)+'</div></div>').join('')};
@@ -833,46 +833,49 @@ async function estMias(){if(!TMDB_OK||estWBusy)return;estWBusy=true;const L=D.wa
   if(cambio)save();estWBusy=false;estPedir(L.map(x=>x.tmdb).filter(Boolean))}
 /* ===== Catálogo completo de series por plataforma en Argentina (TMDB; disponibilidad de JustWatch) ===== */
 const CGEN=[['','Todos los géneros'],['18','Drama'],['35','Comedia'],['80','Policial'],['10765','Ciencia ficción y fantasía'],['9648','Misterio'],['10759','Acción y aventura'],['16','Animación'],['99','Documental'],['10751','Familia'],['10764','Reality']];
+const CGENP=[['','Todos los géneros'],['18','Drama'],['35','Comedia'],['80','Policial'],['878','Ciencia ficción'],['14','Fantasía'],['53','Suspenso'],['27','Terror'],['28','Acción'],['12','Aventura'],['10749','Romance'],['16','Animación'],['99','Documental'],['10751','Familia']];
+const CTP=()=>S.dt==='p'?'movie':'tv',CPEL=()=>S.dt==='p';
 const CORD=[['pop','Más populares'],['top','Mejor puntuadas'],['new','Más nuevas']];
-let CATL={};const catKey=()=>[S.csvc,S.cgen||'',S.cord||'pop'].join('|');
+let CATL={};const catKey=()=>[CTP(),S.csvc,S.cgen||'',S.cord||'pop'].join('|');
 async function catLoad(more){if(!TMDB_OK||S.cbusy||S.cq)return;const k=catKey(),L=CATL[k];if(L&&!more)return;if(more&&(!L||L.p>=L.tp))return;const pid=S.csvc==='todas'?[...new Set(Object.keys(catS()).map(k=>TPROV[k]).filter(Boolean))].join('|'):TPROV[S.csvc];if(!pid)return;
   S.cbusy=true;S.cerr=false;catPintar();const pg=more?L.p+1:1,o=S.cord||'pop';
-  const q='&sort_by='+(o==='top'?'vote_average.desc&vote_count.gte=150':o==='new'?'first_air_date.desc&first_air_date.lte='+today():'popularity.desc')+(S.cgen?'&with_genres='+S.cgen:'');
-  try{const r=await fetchT(TMDB+'/discover/tv?api_key='+TMDB_KEY+'&language=es-AR&watch_region=AR&with_watch_monetization_types=flatrate&with_watch_providers='+encodeURIComponent(pid)+'&without_genres=10763|10767'+q+'&page='+pg,10000);if(!r.ok)throw 0;
-    const j=await r.json(),nv=(j.results||[]).map(x=>({id:x.id,n:x.name,img:x.poster_path?TIMG+x.poster_path:'',v:+x.vote_average||0,y:(x.first_air_date||'').slice(0,4)})),prev=more?L.it:[],ids=new Set(prev.map(z=>z.id));
+  const q='&sort_by='+(o==='top'?'vote_average.desc&vote_count.gte=150':o==='new'?(CPEL()?'primary_release_date.desc&primary_release_date.lte=':'first_air_date.desc&first_air_date.lte=')+today():'popularity.desc')+(S.cgen?'&with_genres='+S.cgen:'');
+  try{const r=await fetchT(TMDB+'/discover/'+CTP()+'?api_key='+TMDB_KEY+'&language=es-AR&watch_region=AR&with_watch_monetization_types=flatrate&with_watch_providers='+encodeURIComponent(pid)+(CPEL()?'':'&without_genres=10763|10767')+q+'&page='+pg,10000);if(!r.ok)throw 0;
+    const j=await r.json(),nv=(j.results||[]).map(x=>({id:x.id,n:x.name||x.title,img:x.poster_path?TIMG+x.poster_path:'',v:+x.vote_average||0,y:(x.first_air_date||x.release_date||'').slice(0,4)})),prev=more?L.it:[],ids=new Set(prev.map(z=>z.id));
     CATL[k]={it:prev.concat(nv.filter(z=>!ids.has(z.id))),p:pg,tp:Math.min(+j.total_pages||1,500),tot:+j.total_results||0}}
   catch(e){S.cerr=true}S.cbusy=false;catPintar();if(S.csvc==='todas'&&CATL[k])catProv(CATL[k].it)}
-const PROVC={};async function catProv(L){const fal=L.filter(z=>z.svc==null&&!PROVC[z.id]);L.forEach(z=>{if(PROVC[z.id])z.svc=PROVC[z.id]});
-  for(let i=0;i<fal.length;i+=6){await Promise.all(fal.slice(i,i+6).map(async z=>{try{const p=await fetchT(TMDB+'/tv/'+z.id+'/watch/providers?api_key='+TMDB_KEY,8000);const j=await p.json(),F=((j.results||{}).AR||{}).flatrate||[];z.svc=PROVC[z.id]=Object.keys(TPROV0).concat(Object.keys((CAT&&CAT.tmdb)||{})).filter((s,k,a)=>a.indexOf(s)===k&&F.some(f=>f.provider_id===TPROV[s]))}catch(e){}}));catPintar()}}
+const PROVC={};async function catProv(L){const tp=CTP();const fal=L.filter(z=>z.svc==null&&!PROVC[tp+z.id]);L.forEach(z=>{if(PROVC[tp+z.id])z.svc=PROVC[tp+z.id]});
+  for(let i=0;i<fal.length;i+=6){await Promise.all(fal.slice(i,i+6).map(async z=>{try{const p=await fetchT(TMDB+'/'+tp+'/'+z.id+'/watch/providers?api_key='+TMDB_KEY,8000);const j=await p.json(),F=((j.results||{}).AR||{}).flatrate||[];z.svc=PROVC[tp+z.id]=Object.keys(TPROV0).concat(Object.keys((CAT&&CAT.tmdb)||{})).filter((s,k,a)=>a.indexOf(s)===k&&F.some(f=>f.provider_id===TPROV[s]))}catch(e){}}));catPintar()}}
 /* búsqueda en todo TMDB, con dónde se ve en Argentina */
 let CBUS={},cqT=null;
-async function catBuscar(q){if(!TMDB_OK)return;if(CBUS[q])return catPintar();S.cbusy=true;catPintar();
-  try{const r=await fetchT(TMDB+'/search/tv?api_key='+TMDB_KEY+'&language=es-AR&query='+encodeURIComponent(q),10000);if(!r.ok)throw 0;
-    const L=((await r.json()).results||[]).slice(0,12).map(x=>({id:x.id,n:x.name,img:x.poster_path?TIMG+x.poster_path:'',v:+x.vote_average||0,y:(x.first_air_date||'').slice(0,4),svc:null}));
-    await Promise.all(L.map(async z=>{try{const p=await fetchT(TMDB+'/tv/'+z.id+'/watch/providers?api_key='+TMDB_KEY,8000);const j=await p.json(),F=((j.results||{}).AR||{}).flatrate||[];
+async function catBuscar(q){if(!TMDB_OK)return;const tp=CTP(),qk=tp+'|'+q;if(CBUS[qk])return catPintar();S.cbusy=true;catPintar();
+  try{const r=await fetchT(TMDB+'/search/'+tp+'?api_key='+TMDB_KEY+'&language=es-AR&query='+encodeURIComponent(q),10000);if(!r.ok)throw 0;
+    const L=((await r.json()).results||[]).slice(0,12).map(x=>({id:x.id,n:x.name||x.title,img:x.poster_path?TIMG+x.poster_path:'',v:+x.vote_average||0,y:(x.first_air_date||x.release_date||'').slice(0,4),svc:null}));
+    await Promise.all(L.map(async z=>{try{const p=await fetchT(TMDB+'/'+tp+'/'+z.id+'/watch/providers?api_key='+TMDB_KEY,8000);const j=await p.json(),F=((j.results||{}).AR||{}).flatrate||[];
       z.svc=Object.keys(TPROV0).concat(Object.keys((CAT&&CAT.tmdb)||{})).filter(s=>F.some(f=>f.provider_id===TPROV[s]))}catch(e){z.svc=[]}}));
-    CBUS[q]={it:L}}catch(e){S.cerr=true}S.cbusy=false;catPintar()}
+    CBUS[qk]={it:L}}catch(e){S.cerr=true}S.cbusy=false;catPintar()}
 const pagoAhora=()=>new Set(D.subs.filter(x=>x.svc&&!x.pausa&&(!x.rot||x.alta)).map(x=>x.svc));
 const provBadge=z=>z.svc==null?'':!z.svc.length?'No está':(()=>{const P=pagoAhora(),o=z.svc.slice().sort((a,b)=>P.has(b)-P.has(a));return (P.has(o[0])?'● ':'')+svcName(o[0])+(o.length>1?' +'+(o.length-1):'')})();
-function catItem(z,enT,badge,pago){const st=z.v?'★ '+String(z.v.toFixed(1)).replace('.',','):'';return '<div><a href="#info/m'+z.id+'" aria-label="Ver ficha de '+esc(z.n)+'">'+(pago?poster(z.img,z.n,badge||st).replace('<em>','<em class="pg">'):poster(z.img,z.n,badge||st))+'</a><div class="meta"><small>'+(cancId(z.id)?'<b class="bad">Cancelada</b><br>':'')+esc(z.y||'')+(badge&&st?' · '+st.replace('★ ','★'):'')+'</small>'+addBtn('t',z.id,z.n)+'</div></div>'}
+function catItem(z,enT,badge,pago){const st=z.v?'★ '+String(z.v.toFixed(1)).replace('.',','):'',pe=CPEL();return '<div><a href="#info/'+(pe?'p':'m')+z.id+'" aria-label="Ver ficha de '+esc(z.n)+'">'+(pago?poster(z.img,z.n,badge||st).replace('<em>','<em class="pg">'):poster(z.img,z.n,badge||st))+'</a><div class="meta"><small>'+(!pe&&cancId(z.id)?'<b class="bad">Cancelada</b><br>':'')+esc(z.y||'')+(badge&&st?' · '+st.replace('★ ','★'):'')+'</small>'+(pe?pBtn(z):addBtn('t',z.id,z.n))+'</div></div>'}
 function catHTML(){const enT=new Set(D.watch.map(w=>w.tmdb).filter(Boolean));
-  if(S.cq){const B=CBUS[S.cq];if(!B)return S.cbusy?skel(6):'<p class="mut" style="font-size:14px">'+(S.cerr?'No pude buscar (¿sin conexión?).':'')+'</p>';
-    if(!B.it.length)return '<p class="mut" style="font-size:14px">No encontré series con ese nombre.</p>';
-    estPedir(B.it.map(z=>z.id));
+  const pe=CPEL(),nom=pe?'películas':'series';if(S.cq){const B=CBUS[CTP()+'|'+S.cq];if(!B)return S.cbusy?skel(6):'<p class="mut" style="font-size:14px">'+(S.cerr?'No pude buscar (¿sin conexión?).':'')+'</p>';
+    if(!B.it.length)return '<p class="mut" style="font-size:14px">No encontré '+nom+' con ese nombre.</p>';
+    if(!pe)estPedir(B.it.map(z=>z.id));
     return '<div class="grid3 cgrid">'+B.it.map(z=>catItem(z,enT,provBadge(z),z.svc&&z.svc.some(k=>pagoAhora().has(k)))).join('')+'</div><p class="mut" style="font-size:12px;margin-top:8px">“No está”: no aparece en ninguna plataforma de suscripción en Argentina.</p>'}
   const L=CATL[catKey()];if(!L)return S.cerr?'<p class="mut" style="font-size:14px">No pude traer el catálogo (¿sin conexión?).</p>':skel(9);
-  if(!L.it.length)return '<p class="mut" style="font-size:14px">No encontré series con esos filtros.</p>';
-  estPedir(L.it.map(z=>z.id));
+  if(!L.it.length)return '<p class="mut" style="font-size:14px">No encontré '+nom+' con esos filtros.</p>';
+  if(!pe)estPedir(L.it.map(z=>z.id));
   const todas=S.csvc==='todas';
-  return '<p class="mut" style="font-size:13px;margin:0 0 8px">'+L.tot.toLocaleString('es-AR')+' series en '+(todas?'todas las plataformas':esc(svcName(S.csvc)))+'</p><div class="grid3 cgrid">'+L.it.map(z=>catItem(z,enT,todas?provBadge(z):'',todas&&z.svc&&z.svc.some(k=>pagoAhora().has(k)))).join('')+'</div>'+
+  return '<p class="mut" style="font-size:13px;margin:0 0 8px">'+L.tot.toLocaleString('es-AR')+' '+nom+' en '+(todas?'todas las plataformas':esc(svcName(S.csvc)))+'</p><div class="grid3 cgrid">'+L.it.map(z=>catItem(z,enT,todas?provBadge(z):'',todas&&z.svc&&z.svc.some(k=>pagoAhora().has(k)))).join('')+'</div>'+
     (L.p<L.tp?'<div id="catmas" style="height:40px;display:flex;align-items:center;justify-content:center"><span class="mut" style="font-size:13px">'+(S.cbusy?'Cargando más…':S.cerr?'No pude traer más.':'')+'</span></div>':'<p class="mut" style="font-size:13px;text-align:center">Llegaste al final del catálogo.</p>')}
 let catObs=null;function catObservar(){const m=$('#catmas');if(catObs)catObs.disconnect();if(!m||!('IntersectionObserver' in window))return;catObs=new IntersectionObserver(E=>{if(E.some(e=>e.isIntersecting))catLoad(true)},{rootMargin:'600px'});catObs.observe(m)}
-let catAnim='';function catPintar(){const g=$('#catgrid');if(g){g.innerHTML=catHTML();catObservar();const k=S.cq?'q'+S.cq:catKey(),L=S.cq?CBUS[S.cq]:CATL[catKey()];if(L&&L.it&&L.it.length&&k!==catAnim){catAnim=k;g.classList.remove('cin');void g.offsetWidth;g.classList.add('cin');setTimeout(()=>g.classList.remove('cin'),2200)}}}
+let catAnim='';function catPintar(){const g=$('#catgrid');if(g){g.innerHTML=catHTML();catObservar();const k=S.cq?'q'+CTP()+S.cq:catKey(),L=S.cq?CBUS[CTP()+'|'+S.cq]:CATL[catKey()];if(L&&L.it&&L.it.length&&k!==catAnim){catAnim=k;g.classList.remove('cin');void g.offsetWidth;g.classList.add('cin');setTimeout(()=>g.classList.remove('cin'),2200)}}}
 function vCatalogo(tall){if(!TMDB_OK||!tall.length)return '';if(!S.csvc||(S.csvc!=='todas'&&!tall.includes(S.csvc)))S.csvc='todas';
   if(!S.cq&&!CATL[catKey()]&&!S.cbusy)setTimeout(()=>catLoad(),0);setTimeout(catObservar,0);
-  return '<section class="dsec"><h2>Catálogo completo</h2><p class="hint">Todas las series de las plataformas en Argentina. Elegí una o mirá todas juntas.</p>'+
+  const GN=CPEL()?CGENP:CGEN;if(S.cgen&&!GN.some(g=>g[0]===S.cgen))S.cgen='';
+  return '<section class="dsec"><h2>Catálogo completo</h2><p class="hint">Todas las '+(CPEL()?'películas':'series')+' de las plataformas en Argentina. Elegí una o mirá todas juntas.</p>'+
     '<div class="chips" role="group" aria-label="Plataforma del catálogo"><button class="chip" data-csvc="todas" aria-pressed="'+(S.csvc==='todas')+'">Todas</button>'+tall.map(k=>'<button class="chip" data-csvc="'+k+'" aria-pressed="'+(S.csvc===k)+'">'+esc(svcName(k))+'</button>').join('')+'</div>'+
-    '<div class="form cfil"><label>Género<select data-cgen>'+CGEN.map(g=>'<option value="'+g[0]+'"'+((S.cgen||'')===g[0]?' selected':'')+'>'+esc(g[1])+'</option>').join('')+'</select></label><label>Orden<select data-cord>'+CORD.map(g=>'<option value="'+g[0]+'"'+((S.cord||'pop')===g[0]?' selected':'')+'>'+esc(g[1])+'</option>').join('')+'</select></label>'+
+    '<div class="form cfil"><label>Género<select data-cgen>'+GN.map(g=>'<option value="'+g[0]+'"'+((S.cgen||'')===g[0]?' selected':'')+'>'+esc(g[1])+'</option>').join('')+'</select></label><label>Orden<select data-cord>'+CORD.map(g=>'<option value="'+g[0]+'"'+((S.cord||'pop')===g[0]?' selected':'')+'>'+esc(g[1])+'</option>').join('')+'</select></label>'+
     '</div><label class="srch" style="margin:4px 0 12px">'+ico('search',18)+'<input data-cq value="'+esc(S.cq||'')+'" placeholder="Buscá en todas las plataformas" aria-label="Buscá en todas las plataformas" autocomplete="off"></label>'+
     '<div id="catgrid">'+catHTML()+'</div></section>'}
 /* Mejor puntuadas: TMDB (disponibilidad por plataforma en Argentina: JustWatch). Esta app usa la API de TMDB pero no está avalada ni certificada por TMDB. */
@@ -887,7 +890,7 @@ const topFind=id=>{for(const M of [TOP.l,CATL,CBUS])for(const k in M){const z=M[
 async function topLoad(svcs,more){const key=topKey(svcs);if(!key||S.tbusy)return;if(TOP.d!==today())TOP={d:today(),l:{}};const Lx=TOP.l[key];if(Lx&&!more)return;if(more&&(!Lx||Lx.p>=Lx.tp))return;
   S.tbusy=true;S.terr=false;if(more&&S.route==='descubrir'&&!S.det)render();const pg=more?Lx.p+1:1;
   try{const r=await fetchT(TMDB+'/discover/tv?api_key='+TMDB_KEY+'&language=es-AR&watch_region=AR&with_watch_monetization_types=flatrate&with_watch_providers='+encodeURIComponent(key)+'&without_genres=10763|10767&sort_by=vote_average.desc&vote_count.gte=300&page='+pg,10000);if(!r.ok)throw 0;
-    const j=await r.json(),nv=(j.results||[]).map(x=>({id:x.id,n:x.name,img:x.poster_path?TIMG+x.poster_path:'',v:+x.vote_average||0,y:(x.first_air_date||'').slice(0,4)})),prev=more?Lx.it:[],ids=new Set(prev.map(z=>z.id));
+    const j=await r.json(),nv=(j.results||[]).map(x=>({id:x.id,n:x.name||x.title,img:x.poster_path?TIMG+x.poster_path:'',v:+x.vote_average||0,y:(x.first_air_date||x.release_date||'').slice(0,4)})),prev=more?Lx.it:[],ids=new Set(prev.map(z=>z.id));
     TOP.l[key]={it:prev.concat(nv.filter(z=>!ids.has(z.id))),p:pg,tp:Math.min(+j.total_pages||1,5)};try{localStorage.setItem(KTOP,JSON.stringify(TOP))}catch(e){}}
   catch(e){S.terr=true}S.tbusy=false;if(S.route==='descubrir'&&!S.det)render()}
 async function topAdd(z,mias){toast('Agregando “'+z.n+'”…');let tvm=null,img=z.img,svc='';
@@ -2035,7 +2038,7 @@ function pelEstado(x,e){const hoy=today(),G=v=>'<span class="ptag ok">'+v+'</spa
   if(e.k==='ya')return[G('Ya la pagás'),'<span class="pok">Vela cuando quieras: tenés '+esc(svcName(e.svc))+'.</span>'];
   if(e.k==='plan')return[G('Entra en tu plan'),'<span class="pok">Vela entre el '+fDM(e.p.start)+' y el '+fDM(pelPasoFin(e.p))+', mientras tenés '+esc(svcName(e.svc))+'.</span>'];
   if(e.k==='fuera')return[A(esc(svcName(e.svc))+(e.luego?' vuelve a tu plan el '+fDM(e.luego.start):' no está en tu plan')),'<span class="pam">'+(e.luego?'Esperá o alquilala':'Alquilala o esperá')+' ›</span>'];
-  if(e.k==='cine')return[A('Estreno en cines: '+fSem(x.cine)),'<span class="mut">Te aviso un día antes y cuando llegue a una plataforma.</span>'];
+  if(e.k==='cine')return[A('Estreno en cines: '+fSem(x.cine)),'<span class="mut">Te aviso cuando llegue a una plataforma.</span>'];
   return[N(x.cine||x.cineG?'Se estrenó el '+fDM(x.cine||x.cineG):'Sin plataforma por ahora'),'<span class="mut">'+(x.gratis&&x.gratis.length?'Gratis en '+esc(x.gratis.join(', '))+'.':x.rent&&x.rent.length?'Se alquila en '+esc(x.rent.join(', '))+'. Te aviso si llega a una plataforma.':'Te aviso apenas llegue a una plataforma.')+'</span>']}
 function pelCard(x,e){const[c,l]=pelEstado(x,e),op=S.pelop===x.tmdb&&e&&e.k==='fuera';
   let h='<div class="card pelc"><a class="pelin" href="#info/p'+x.tmdb+'">'+poster(x.img,x.t)+'</a><div class="pelx"><a href="#info/p'+x.tmdb+'" class="peltt">'+esc(x.t)+'</a><small class="mut">'+esc([x.gen,durTxt(x.dur),x.svc?svcName(x.svc):''].filter(Boolean).join(' · '))+'</small><div style="margin-top:6px">'+c+'</div>'+
@@ -2077,21 +2080,20 @@ async function pdescLoad(key,svcs){if(S.pdbusy||!TMDB_OK)return;S.pdbusy=true;if
     try{localStorage.setItem(KPD,JSON.stringify(PDESC))}catch(x){}S.pderr=false}catch(e){S.pderr=true}S.pdbusy=false;if(S.route==='descubrir')render()}
 function pBtn(z){return pelEn(z.id)?'<button class="add on" data-pquitar="'+z.id+'" aria-label="Sacar '+esc(z.n)+' de tus películas">'+ico('check',16)+'</button>':'<button class="add" data-padd="'+z.id+'" aria-label="Agregar '+esc(z.n)+' a tus películas">'+ico('plus',16)+'</button>'}
 function vDescPel(solo,mias){const tall=(solo?[...mias]:Object.keys(catS())).filter(k=>TPROV[k]).sort((a,b)=>svcName(a).localeCompare(svcName(b)));if(S.ptsel!=='all'&&!tall.includes(S.ptsel))S.ptsel='all';
-  const sv=S.ptsel==='all'?tall:[S.ptsel],key=sv.join(','),ok=PDESC&&PDESC.d===today();if(TMDB_OK&&(!ok||!PDESC.cine||(key&&!PDESC.plat[key]))&&!S.pdbusy&&!S.pderr)setTimeout(()=>pdescLoad(key,sv),0);
+  const ok=PDESC&&PDESC.d===today();if(TMDB_OK&&(!ok||!PDESC.cine)&&!S.pdbusy&&!S.pderr)setTimeout(()=>pdescLoad('',[]),0);
   const hoy=today(),it=(L,lab)=>(L||[]).slice(0,20).map(z=>'<div><a href="#info/p'+z.id+'" aria-label="Ver ficha de '+esc(z.n)+'">'+poster(z.img,z.n,lab(z))+'</a><div class="meta"><small>'+esc(z.y)+(z.v?' · ★'+String(z.v.toFixed(1)).replace('.',','):'')+'</small>'+pBtn(z)+'</div></div>').join('');
-  const C=ok&&PDESC.cine||[],c1=it(C.filter(z=>z.f&&z.f<=hoy).sort((a,b)=>b.f<a.f?-1:1),()=>'En cines'),c2=it(C.filter(z=>z.f>hoy).sort((a,b)=>a.f<b.f?-1:1),z=>'Estreno '+fDM(z.f)),pl=it(ok&&PDESC.plat[key],z=>'');
+  const C=ok&&PDESC.cine||[],c1=it(C.filter(z=>z.f&&z.f<=hoy).sort((a,b)=>b.f<a.f?-1:1),()=>'En cines'),c2=it(C.filter(z=>z.f>hoy).sort((a,b)=>a.f<b.f?-1:1),z=>'Estreno '+fDM(z.f));
   const row=(t,sub,html,vac,extra)=>'<section class="dsec"><h2>'+t+'</h2><p class="hint">'+sub+'</p>'+(extra||'')+(html?'<div class="hrow">'+html+'</div>':S.pdbusy?skelFila(5):'<p class="mut" style="font-size:14px">'+vac+'</p>')+'</section>';
   const chips=tall.length>1?'<div class="chips" role="group" aria-label="Plataforma"><button class="chip" data-ptp="all" aria-pressed="'+(S.ptsel==='all')+'">'+(solo?'Todas las mías':'Todas')+'</button>'+tall.map(k=>'<button class="chip" data-ptp="'+k+'" aria-pressed="'+(S.ptsel===k)+'">'+esc(svcName(k))+'</button>').join('')+'</div>':'';
   if(!TMDB_OK)return '<p class="mut">Las películas necesitan la conexión con TMDB.</p>';
   return (S.pderr&&!S.pdbusy?'<div class="alert"><p>No pude traer las películas (¿sin conexión?).</p><div class="acts"><button class="btn sm" data-act="pdretry">Reintentar</button></div></div>':'')+
     row('Por estrenar en cines','Próximos estrenos en Argentina, con la fecha oficial.',c2,'No encontré estrenos próximos.')+
     row('En cines ahora','Te aviso cuando lleguen a una plataforma.',c1,'No encontré películas en cartelera.')+
-    row('En '+(solo?'tus plataformas':'las plataformas'),'Las más vistas'+(S.ptsel!=='all'?' en '+esc(svcName(S.ptsel)):'')+' en Argentina.',pl,'No encontré películas.',chips)+
+    vCatalogo(Object.keys(catS()).filter(k=>TPROV[k]).sort((a,b)=>svcName(a).localeCompare(svcName(b))))+
     '<p class="foot">Películas: <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a> · Dónde ver: <a href="https://www.justwatch.com/ar" target="_blank" rel="noopener">JustWatch</a></p>'}
 async function pelBuscar(q){S.pbusy=true;S.pres=null;render();try{const r=await fetchT(TMDB+'/search/movie?api_key='+TMDB_KEY+'&language=es-AR&region=AR&query='+encodeURIComponent(q));S.pres=r.ok?pmap(await r.json()).slice(0,10):[]}catch(e){S.pres=[];toast('Sin conexión')}S.pbusy=false;render()}
 /* avisos de películas */
 function pelNotifs(add,pc){if(!notiOn('pelis'))return;const hoy=today();
-  pelTrue().forEach(x=>{if(x.vista)return;if(x.cine&&x.cine>hoy)add('pc'+x.tmdb+x.cine,addD(x.cine,0,-1),'Mañana se estrena en cines','“'+x.t+'” llega a los cines el '+fSem(x.cine)+'.')});
   const{M}=pelAsig(pc);M.forEach((L,p)=>{if(p.start>hoy)add('pp'+p.svc+p.start,p.start,'Desde hoy tenés '+svcName(p.svc),'Además de tus series, podés ver '+(L.length===1?'“'+L[0].t+'”':L.length+' películas de tu lista')+' sin pagar de más.')})}
 
 const VIEWS={arr:vArr,inicio:vInicio,plataformas:()=>{const h=vPlataformas();return pSeg('plat')+h},paraver:vParaver,descubrir:()=>{$('#hero').innerHTML='';return S.info?vInfo():vDesc()},ayuda:vAyuda,promos:()=>pSeg('promos')+vPromos(),vuelven:()=>{$('#hero').innerHTML='';return vSeries()},ajustes:vAjustes};
@@ -2297,7 +2299,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(d.tadd!=null){const z=topFind(+d.tadd);if(z){b.disabled=true;b.classList.add('pend');topAdd(z,new Set(D.subs.filter(x=>x.svc).map(x=>x.svc)))}return}
   if(d.dquitar!=null){dQuitar(d.dquitar);return}
   if(d.pvtipo){S.pvt=d.pvtipo;if(S.ptab==='plan'||S.route!=='paraver'){location.hash='paraver'}else{render();scrollTo(0,0)}return}
-  if(d.dtipo){S.dt=d.dtipo;render();return}
+  if(d.dtipo){if(S.dt!==d.dtipo){S.dt=d.dtipo;S.cq='';S.cerr=false}render();return}
   if(d.dtipoir!=null){S.dt='p';location.hash='descubrir';return}
   if(d.padd!=null){const id=+d.padd,z=(PDESC&&(PDESC.cine||[]).concat(...Object.values(PDESC.plat||{}))||[]).concat(S.pres||[]).find(q=>q.id===id)||PINF[id]&&{n:PINF[id].t,img:PINF[id].img};pelAgregar(id,z);return}
   if(d.pquitar!=null){pelQuitar(+d.pquitar);return}
