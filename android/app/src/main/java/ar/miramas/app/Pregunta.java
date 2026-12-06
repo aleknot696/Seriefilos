@@ -78,8 +78,8 @@ public class Pregunta extends BroadcastReceiver {
         JSONObject D = new JSONObject(p.getString("datos", "{}"));
         JSONArray S = D.optJSONArray("series");
         if (S == null) return;
-        JSONObject no = D.optJSONObject("noti");
-        if (no != null && !no.optBoolean("preg", true)) return;  // apagado en Ajustes > Notificaciones
+        JSONObject nt = D.optJSONObject("noti");
+        if (nt != null && !nt.optBoolean("preg", true)) return;  // apagado en Ajustes > Notificaciones
         Calendar k = Calendar.getInstance();
         k.set(Calendar.HOUR_OF_DAY, 0); k.set(Calendar.MINUTE, 0); k.set(Calendar.SECOND, 0);
         long desde = k.getTimeInMillis() - 3 * 3600000L;  // incluye lo de la madrugada
