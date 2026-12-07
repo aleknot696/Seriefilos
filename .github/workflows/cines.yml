@@ -1,0 +1,24 @@
+name: Cines (OpenStreetMap)
+
+# Una vez por semana actualiza docs/cines.json con los cines de Argentina (OpenStreetMap).
+# Si OpenStreetMap no responde o trae muy pocos, deja la lista anterior y el workflow falla (llega el mail).
+on:
+  schedule:
+    - cron: "41 9 * * 1"   # lunes 6:41 en Argentina
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  cines:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/cines.py
+      - name: Guardar si cambió
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/cines.json
+          git diff --cached --quiet || (git commit -m "Cines: lista actualizada desde OpenStreetMap" && git push)
