@@ -65,6 +65,14 @@ public class TelesPlugin extends Plugin {
         return cli;
     }
 
+    /** Tamaño de letra elegido en el celular (1 = normal). */
+    @PluginMethod
+    public void fuente(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("escala", getContext().getResources().getConfiguration().fontScale);
+        call.resolve(r);
+    }
+
     /** Vibración corta al tocar: la del WebView (navigator.vibrate) en muchos celulares no se siente. */
     @PluginMethod
     public void vibrar(PluginCall call) {
