@@ -21,7 +21,7 @@ import org.json.JSONObject;
  * marcan los episodios sin abrir la app; la app lo aplica cuando se abre (como el resto del seguimiento).
  */
 public class Pregunta extends BroadcastReceiver {
-    static final String HORA = "ar.miramas.app.PREGUNTA", VI = "ar.miramas.app.VI";
+    static final String HORA = "ar.miramas.app.PREGUNTA", VI = "ar.miramas.app.VI", PELI = "ar.miramas.app.PELI";
     private static final String CANAL = "pregunta";
 
     private static int fl() { return PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0); }
@@ -48,6 +48,7 @@ public class Pregunta extends BroadcastReceiver {
         try {
             if (HORA.equals(a)) { programar(c); preguntar(c); }
             else if (VI.equals(a)) marcar(c, i.getStringExtra("wid"), i.getIntExtra("n", 1), i.getIntExtra("nid", 0));
+            else if (PELI.equals(a)) marcarPeli(c, i.getLongExtra("pid", 0), i.getStringExtra("t"), i.getIntExtra("nid", 0));
             else programar(c);
         } catch (Exception e) { }
     }
@@ -87,6 +88,26 @@ public class Pregunta extends BroadcastReceiver {
         if (nm == null) return;
         if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel(CANAL, "¿Qué viste hoy?", NotificationManager.IMPORTANCE_DEFAULT));
         PendingIntent abrir = PendingIntent.getActivity(c, 52, new Intent(c, MainActivity.class), fl());
+        /* ¿la tele estuvo conectada anoche? (si no, lo decimos en vez de preguntar como si no hubieras visto nada) */
+        boolean sinTv = p.getLong("contacto", 0) < desde;
+        String pre = sinTv ? "Anoche no vi el TV conectado. " : "";
+        JSONArray P = D.optJSONArray("pelis");
+        for (int i = 0; P != null && i < P.length(); i++) {
+            JSONObject m = P.getJSONObject(i);
+            if (!m.optBoolean("ahora", false) || registrada(p, D, m.optString("svc"), desde)) continue;
+            long pid = m.optLong("id");
+            int nid = 7900 + (int) (Math.abs(pid) % 90);
+            String txt = pre + "Si la viste, la marco como vista.";
+            NotificationCompat.Builder b = new NotificationCompat.Builder(c, CANAL)
+                .setSmallIcon(R.drawable.ic_stat_miramas)
+                .setContentTitle("¿Viste " + m.optString("t") + "?")
+                .setContentText(txt)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(txt))
+                .setContentIntent(abrir).setAutoCancel(true).setGroup("diario");
+            b.addAction(0, "Sí, la vi", PendingIntent.getBroadcast(c, nid * 10 + 1, new Intent(c, Pregunta.class).setAction(PELI).putExtra("pid", pid).putExtra("t", m.optString("t")).putExtra("nid", nid), fl()));
+            b.addAction(0, "No", PendingIntent.getBroadcast(c, nid * 10, new Intent(c, Pregunta.class).setAction(PELI).putExtra("pid", 0L).putExtra("nid", nid), fl()));
+            nm.notify(nid, b.build());
+        }
         for (int i = 0; i < S.length(); i++) {
             JSONObject s = S.getJSONObject(i);
             if (!s.optBoolean("ahora", true)) continue;
@@ -96,7 +117,7 @@ public class Pregunta extends BroadcastReceiver {
             String wid = s.optString("id");
             int nid = 7000 + (Math.abs(wid.hashCode()) % 900);
             int q = eps.length();
-            String txt = q == 1 ? "La tele no lo registró hoy. Si lo viste en otro lado, la doy por terminada." : "La tele no la registró hoy. Si la viste en otro lado, tocá cuántos episodios" + (q == 2 ? " (te quedan 2)." : "; si no, ignorala.");
+            String txt = pre + (q == 1 ? (sinTv ? "" : "La tele no lo registró hoy. ") + "Si lo viste en otro lado, la doy por terminada." : (sinTv ? "" : "La tele no la registró hoy. ") + "Si la viste en otro lado, tocá cuántos episodios" + (q == 2 ? " (te quedan 2)." : "; si no, ignorala."));
             NotificationCompat.Builder b = new NotificationCompat.Builder(c, CANAL)
                 .setSmallIcon(R.drawable.ic_stat_miramas)
                 .setContentTitle(q == 1 ? "¿Viste el último capítulo de " + s.optString("t") + "?" : "¿Viste " + s.optString("t") + "?")
@@ -115,6 +136,20 @@ public class Pregunta extends BroadcastReceiver {
             }
             nm.notify(nid, b.build());
         }
+    }
+
+    /** "Sí, la vi" desde la notificación: la app la marca como vista cuando se abre. */
+    static void marcarPeli(Context c, long pid, String t, int nid) throws Exception {
+        if (pid != 0) synchronized (Procesador.class) {
+            SharedPreferences p = TeleServicio.prefs(c);
+            JSONObject D = new JSONObject(p.getString("datos", "{}"));
+            Procesador.quitarPeli(D, pid);
+            JSONArray res = new JSONArray(p.getString("resultados", "[]"));
+            res.put(new JSONObject().put("tipo", "peli").put("manual", true).put("pid", pid).put("t_", t == null ? "" : t).put("min", 0).put("t", System.currentTimeMillis()));
+            p.edit().putString("datos", D.toString()).putString("resultados", res.toString()).apply();
+        }
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null && nid != 0) nm.cancel(nid);
     }
 
     /** Marca los próximos n episodios de esa serie, igual que lo haría el seguimiento. */

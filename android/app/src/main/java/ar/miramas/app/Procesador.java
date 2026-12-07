@@ -130,6 +130,25 @@ public class Procesador {
                 }
                 if (serie == 0) continue;
                 long min = Math.round(serie / 60000.0);
+                /* películas pendientes en esa plataforma: un rato largo y seguido es la película */
+                JSONObject peli = peliDe(D, svc);
+                if (peli != null) {
+                    long largo = 0;
+                    for (int k = 0; k < TS.length(); k++) largo = Math.max(largo, TS.getJSONArray(k).getLong(1) - TS.getJSONArray(k).getLong(0));
+                    double dur = peli.optDouble("dur", 110);
+                    boolean hayS = tieneSerie(D, svc);
+                    if (!hayS && min >= dur * (sam ? 0.7 : 0.6)) {
+                        res.put(new JSONObject().put("tipo", "peli").put("pid", peli.optLong("id")).put("t_", peli.optString("t")).put("svc", svc).put("min", min).put("t", i0).put("T", TS).put("sam", sam));
+                        quitarPeli(D, peli.optLong("id"));
+                        nuevos++;
+                        continue;
+                    }
+                    if (!hayS || largo >= Math.max(70, dur * 0.6) * 60000L) {
+                        res.put(new JSONObject().put("tipo", "preg").put("svc", svc).put("min", min).put("t", i0).put("T", TS).put("sam", sam).put("peli", peli.optLong("id")).put("peliT", peli.optString("t")));
+                        nuevos++;
+                        continue;
+                    }
+                }
                 JSONObject w = unica(D, svc);
                 JSONArray eps = w != null ? w.optJSONArray("eps") : null;
                 long mm = 0;
@@ -149,6 +168,29 @@ public class Procesador {
     private static int ultimoIndice(JSONArray a, String tv) throws Exception {
         for (int i = a.length() - 1; i >= 0; i--) if (a.getJSONObject(i).optString("tv", "").equals(tv)) return i;
         return -1;
+    }
+
+    /** La primera película pendiente de esa plataforma (la app manda solo las que se pueden ver ahí). */
+    private static JSONObject peliDe(JSONObject D, String svc) throws Exception {
+        JSONArray P = D.optJSONArray("pelis");
+        for (int i = 0; P != null && i < P.length(); i++) if (svc.equals(P.getJSONObject(i).optString("svc"))) return P.getJSONObject(i);
+        return null;
+    }
+
+    private static boolean tieneSerie(JSONObject D, String svc) throws Exception {
+        JSONArray S = D.optJSONArray("series");
+        for (int i = 0; S != null && i < S.length(); i++) {
+            JSONObject w = S.getJSONObject(i);
+            JSONArray e = w.optJSONArray("eps");
+            if (svc.equals(w.optString("svc")) && e != null && e.length() > 0) return true;
+        }
+        return false;
+    }
+
+    static void quitarPeli(JSONObject D, long id) throws Exception {
+        JSONArray P = D.optJSONArray("pelis"), q = new JSONArray();
+        for (int i = 0; P != null && i < P.length(); i++) if (P.getJSONObject(i).optLong("id") != id) q.put(P.get(i));
+        D.put("pelis", q);
     }
 
     /** La única serie en curso de esa plataforma; si hay varias (o ninguna) hay que preguntar. */
@@ -220,14 +262,15 @@ public class Procesador {
             JSONObject nom = D.optJSONObject("nombres");
             for (int i = 0; i < res.length(); i++) {
                 JSONObject r = res.getJSONObject(i);
-                if ("hecho".equals(r.optString("tipo"))) {
+                if ("peli".equals(r.optString("tipo"))) L.add("Marqué " + r.optString("t_") + " como vista (" + r.optLong("min") + " min)");
+                else if ("hecho".equals(r.optString("tipo"))) {
                     int n = r.getJSONArray("eps").length();
                     if (n > 0 && r.optBoolean("fin")) L.add("Terminaste " + r.optString("t_") + ": abrí Mirá+ para elegir con cuál seguís");
                     else if (n > 0) L.add("Marqué " + n + (n == 1 ? " episodio de " : " episodios de ") + r.optString("t_") + (r.optString("ult").isEmpty() ? "" : " (vas por " + r.optString("ult").replace("·", " ") + ")"));
                 } else {
                     preg++;
                     String sv = nom != null ? nom.optString(r.optString("svc"), r.optString("svc")) : r.optString("svc");
-                    L.add(r.has("ev") ? "¿Viste " + r.optString("ev") + "?" : "¿Qué viste en " + sv + "? (" + r.optLong("min") + " min)");
+                    L.add(r.has("ev") ? "¿Viste " + r.optString("ev") + "?" : r.has("peliT") ? "¿Viste " + r.optString("peliT") + "? (" + sv + ", " + r.optLong("min") + " min)" : "¿Qué viste en " + sv + "? (" + r.optLong("min") + " min)");
                 }
             }
             if (L.isEmpty()) return;

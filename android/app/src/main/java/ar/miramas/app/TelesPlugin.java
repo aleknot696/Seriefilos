@@ -1,6 +1,7 @@
 package ar.miramas.app;
 
 import android.content.Context;
+import android.content.Intent;
 import android.os.Build;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
@@ -63,6 +64,38 @@ public class TelesPlugin extends Plugin {
             .pingInterval(20, TimeUnit.SECONDS)
             .build();
         return cli;
+    }
+
+    /** ¿Android deja trabajar a Mirá+ de noche? (batería "Sin restricciones") */
+    @PluginMethod
+    public void bateria(PluginCall call) {
+        JSObject r = new JSObject();
+        boolean ok = true;
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 23) {
+                android.os.PowerManager pm = (android.os.PowerManager) getContext().getSystemService(Context.POWER_SERVICE);
+                ok = pm == null || pm.isIgnoringBatteryOptimizations(getContext().getPackageName());
+            }
+        } catch (Exception e) { }
+        r.put("libre", ok);
+        call.resolve(r);
+    }
+
+    /** Muestra el cartel de Android para dejar a Mirá+ sin restricciones de batería (o la pantalla de ajustes). */
+    @PluginMethod
+    public void bateriaPedir(PluginCall call) {
+        try {
+            Intent i = new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:" + getContext().getPackageName()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+        } catch (Exception e) {
+            try {
+                Intent i = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + getContext().getPackageName()));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(i);
+            } catch (Exception x) { }
+        }
+        call.resolve();
     }
 
     /** Tamaño de letra elegido en el celular (1 = normal). */
@@ -264,6 +297,7 @@ public class TelesPlugin extends Plugin {
         android.content.SharedPreferences p = TeleServicio.prefs(getContext());
         JSObject r = new JSObject();
         r.put("activo", p.getBoolean("activo", false));
+        r.put("contacto", p.getLong("contacto", 0));
         r.put("sesiones", p.getString("sesiones", "[]"));
         r.put("app", p.getString("act_app", ""));
         r.put("desde", p.getLong("act_desde", 0));

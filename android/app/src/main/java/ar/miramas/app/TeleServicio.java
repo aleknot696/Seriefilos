@@ -105,7 +105,9 @@ public class TeleServicio extends Service {
             android.app.AlarmManager am = (android.app.AlarmManager) getSystemService(Context.ALARM_SERVICE);
             int fl = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
             PendingIntent pi = PendingIntent.getBroadcast(this, 2, new Intent(this, TeleDespertar.class), fl);
-            if (Build.VERSION.SDK_INT >= 23) am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, t, pi);
+            boolean exacta = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms();
+            if (Build.VERSION.SDK_INT >= 23 && exacta) am.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, t, pi);
+            else if (Build.VERSION.SDK_INT >= 23) am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, t, pi);
             else am.set(android.app.AlarmManager.RTC_WAKEUP, t, pi);
         } catch (Exception e) { }
     }
@@ -202,6 +204,7 @@ public class TeleServicio extends Service {
                 continue;
             }
             tomarLocks();
+            prefs(this).edit().putLong("despierto", now).apply();
             notificar("Anoto qué plataforma está abierta y cuánto tiempo");
             boolean conecto = false;
             try { conecto = sesionTv(); } catch (InterruptedException e) { return; } catch (Exception e) { /* reintenta */ }
@@ -338,6 +341,7 @@ public class TeleServicio extends Service {
     private synchronized void registrar(String app) {
         SharedPreferences p = prefs(this);
         long now = System.currentTimeMillis();
+        p.edit().putLong("contacto", now).apply();
         String act = p.getString("act_app", "");
         if (app.equals(act)) { p.edit().putLong("act_visto", now).apply(); return; }
         cerrarSesion(now);
@@ -396,6 +400,7 @@ public class TeleServicio extends Service {
     private synchronized void registrarS(String app) {
         SharedPreferences p = prefs(this);
         long now = System.currentTimeMillis();
+        p.edit().putLong("contacto", now).apply();
         if (app.equals(p.getString("s_app", ""))) { p.edit().putLong("s_visto", now).apply(); return; }
         cerrarS(now);
         p.edit().putString("s_app", app).putLong("s_desde", now).putLong("s_visto", now).apply();
@@ -468,6 +473,7 @@ public class TeleServicio extends Service {
     private synchronized void registrarG(String app) {
         SharedPreferences p = prefs(this);
         long now = System.currentTimeMillis();
+        p.edit().putLong("contacto", now).apply();
         if (app.equals(p.getString("g_app", ""))) { p.edit().putLong("g_visto", now).apply(); return; }
         cerrarG(now);
         p.edit().putString("g_app", app).putLong("g_desde", now).putLong("g_visto", now).apply();
@@ -526,6 +532,7 @@ public class TeleServicio extends Service {
     private synchronized void registrarR(String app) {
         SharedPreferences p = prefs(this);
         long now = System.currentTimeMillis();
+        p.edit().putLong("contacto", now).apply();
         if (app.equals(p.getString("r_app", ""))) { p.edit().putLong("r_visto", now).apply(); return; }
         cerrarR(now);
         p.edit().putString("r_app", app).putLong("r_desde", now).putLong("r_visto", now).apply();
