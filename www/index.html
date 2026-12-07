@@ -923,20 +923,24 @@ async function topLoad(svcs,more){const key=topKey(svcs);if(!key||S.tbusy)return
   catch(e){S.terr=true}S.tbusy=false;if(S.route==='descubrir'&&!S.det)render()}
 /* ===== Te sobran X días: qué entra en esos días ===== */
 const SOBC={};
-async function sobCargar(svc,n){const pid=TPROV[svc],r=rEff(),k=svc+'|'+today();if(SOBC[k])return SOBC[k];if(!pid||!TMDB_OK)return {S:[],P:[]};
-  const disc=async tp=>{const q=await fetchT(TMDB+'/discover/'+tp+'?api_key='+TMDB_KEY+'&language=es-AR&watch_region=AR&with_watch_monetization_types=flatrate&with_watch_providers='+pid+(tp==='tv'?'&without_genres=10763|10767|10764':'')+'&sort_by=popularity.desc',10000);return q.ok?((await q.json()).results||[]):[]};
-  const [T,M]=await Promise.all([disc('tv'),disc('movie')]),enW=new Set(D.watch.map(w=>w.tmdb).filter(Boolean)),enP=new Set(pelTrue().map(x=>x.tmdb));
+async function sobCargar(svc,n){const pid=TPROV[svc],r=rEff(),k=svc+'|'+today()+'|2';if(SOBC[k])return SOBC[k];if(!pid||!TMDB_OK)return {S:[],P:[]};
+  /* populares (3 páginas), mejor puntuadas y más nuevas de esa plataforma: así aparecen también las cortas que no están arriba de todo */
+  const disc=async(tp,o,pg)=>{try{const q=await fetchT(TMDB+'/discover/'+tp+'?api_key='+TMDB_KEY+'&language=es-AR&watch_region=AR&with_watch_monetization_types=flatrate&with_watch_providers='+pid+(tp==='tv'?'&without_genres=10763|10767|10764|10762':'')+'&sort_by='+o+'&page='+pg,10000);return q.ok?((await q.json()).results||[]):[]}catch(e){return []}};
+  const nuevo=tp=>(tp==='tv'?'first_air_date.desc&first_air_date.lte=':'primary_release_date.desc&primary_release_date.lte=')+today()+'&vote_count.gte=20';
+  const uni=L=>{const v=new Set();return L.flat().filter(z=>!v.has(z.id)&&v.add(z.id))};
+  const [T,M]=await Promise.all([Promise.all([disc('tv','popularity.desc',1),disc('tv','popularity.desc',2),disc('tv','popularity.desc',3),disc('tv','vote_average.desc&vote_count.gte=150',1),disc('tv',nuevo('tv'),1)]).then(uni),
+    Promise.all([disc('movie','popularity.desc',1),disc('movie','vote_average.desc&vote_count.gte=500',1)]).then(uni)]),enW=new Set(D.watch.map(w=>w.tmdb).filter(Boolean)),enP=new Set(pelTrue().map(x=>x.tmdb));
   const det=async(tp,z)=>{try{const q=await fetchT(TMDB+'/'+tp+'/'+z.id+'?api_key='+TMDB_KEY+'&language=es-AR',8000);return q.ok?await q.json():null}catch(e){return null}};
-  const S=[];for(const z of T.filter(z=>!enW.has(z.id)).slice(0,16)){const j=await det('tv',z);if(!j)continue;const eps=+j.number_of_episodes||0;if(!eps)continue;const d=Math.max(1,Math.ceil(eps/r));
-    S.push({id:z.id,n:z.name,img:z.poster_path?TIMG+z.poster_path:'',eps,d,mini:(+j.number_of_seasons||1)===1});}
-  const P=[];for(const z of M.filter(z=>!enP.has(z.id)).slice(0,6)){const j=await det('movie',z);P.push({id:z.id,n:z.title,img:z.poster_path?TIMG+z.poster_path:'',dur:j&&+j.runtime||0})}
+  const S=[],TT=T.filter(z=>!enW.has(z.id)).slice(0,60);for(let i=0;i<TT.length;i+=10){(await Promise.all(TT.slice(i,i+10).map(async z=>{const j=await det('tv',z);if(!j)return null;const eps=+j.number_of_episodes||0;if(!eps)return null;
+    return{id:z.id,n:z.name,img:z.poster_path?TIMG+z.poster_path:'',eps,d:Math.max(1,Math.ceil(eps/r)),mini:(+j.number_of_seasons||1)===1,pop:i}}))).forEach(x=>{if(x)S.push(x)})}
+  const P=[];const MM=M.filter(z=>!enP.has(z.id)).slice(0,8);(await Promise.all(MM.map(z=>det('movie',z)))).forEach((j,k)=>{const z=MM[k];P.push({id:z.id,n:z.title,img:z.poster_path?TIMG+z.poster_path:'',dur:j&&+j.runtime||0})});
   return SOBC[k]={S,P}}
 function sobCerrar(){const m=$('#sobh');if(m)m.remove();S.sob=null}
 function sobPintar(){const o=S.sob;if(!o)return;let m=$('#sobh');if(!m){m=document.createElement('div');m.id='sobh';m.addEventListener('click',e=>{if(e.target===m)sobCerrar()});document.body.append(m)}
   const N=esc(svcName(o.svc));let h='<div role="dialog" aria-modal="true"><div class="sgrip"></div>';
   h+='<h3>Te sobran ~'+pl(o.n,'día')+' de '+N+'</h3><p class="mut" style="margin:4px 0 0;font-size:14px">Del '+fDM(o.a)+' al '+fDM(o.b)+'. Lo que sumes acá queda como extra: tu plan no cambia.</p>';
   const L=o.L;if(!L)h+='<p class="mut" style="margin:18px 0">Buscando qué entra…</p>';else{
-    const cab=Math.max(1,o.n),Sx=L.S.filter(z=>z.d<=cab).sort((a,b)=>(b.mini?1:0)-(a.mini?1:0)).slice(0,6),Pe=L.P.filter(z=>!pelEn(z.id)).slice(0,4);
+    const cab=Math.max(1,o.n),Sx=L.S.filter(z=>z.d<=cab).sort((a,b)=>b.d-a.d||a.pop-b.pop).slice(0,8),Pe=L.P.filter(z=>!pelEn(z.id)).slice(0,4);
     if(Sx.length)h+='<div class="slab">SERIES QUE ENTRAN</div>'+Sx.map(z=>'<div class="sit">'+poster(z.img,z.n)+'<div style="flex:1"><b>'+esc(z.n)+'</b><small>'+(z.mini?'Miniserie · ':'')+pl(z.eps,'capítulo')+' · ~'+pl(z.d,'día')+' a tu ritmo</small><small style="color:#d4d4d8;font-weight:600">Entra como extra · no cambia tu plan</small></div>'+(D.watch.some(w=>w.tmdb===z.id)?'<span class="tok">✓</span>':'<button class="smas" data-act="sobsel" data-id="'+z.id+'" aria-label="Agregar '+esc(z.n)+'">+</button>')+'</div>').join('');
     if(Pe.length)h+='<div class="slab">PELÍCULAS</div>'+Pe.map(z=>'<div class="sit">'+poster(z.img,z.n)+'<div style="flex:1"><b>'+esc(z.n)+'</b><small>Película'+(z.dur?' · '+Math.floor(z.dur/60)+' h '+String(z.dur%60).padStart(2,'0'):'')+' · sin costo extra</small></div><button class="smas" data-act="sobpel" data-id="'+z.id+'" aria-label="Agregar '+esc(z.n)+'">+</button></div>').join('');
     if(!Sx.length&&!Pe.length)h+='<p class="mut" style="margin:18px 0">No encontré nada que entre en esos días.</p>'}
