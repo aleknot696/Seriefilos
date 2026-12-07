@@ -117,7 +117,7 @@ public class Pregunta extends BroadcastReceiver {
             String wid = s.optString("id");
             int nid = 7000 + (Math.abs(wid.hashCode()) % 900);
             int q = eps.length();
-            String txt = pre + (q == 1 ? (sinTv ? "" : "La tele no lo registró hoy. ") + "Si lo viste en otro lado, la doy por terminada." : (sinTv ? "" : "La tele no la registró hoy. ") + "Si la viste en otro lado, tocá cuántos episodios" + (q == 2 ? " (te quedan 2)." : "; si no, ignorala."));
+            String txt = pre + (q == 1 ? (sinTv ? "" : "La tele no lo registró hoy. ") + "Si lo viste en otro lado, la doy por terminada." : (sinTv ? "" : "La tele no la registró hoy. ") + "Si la viste en otro lado, marcá los capítulos.");
             NotificationCompat.Builder b = new NotificationCompat.Builder(c, CANAL)
                 .setSmallIcon(R.drawable.ic_stat_miramas)
                 .setContentTitle(q == 1 ? "¿Viste el último capítulo de " + s.optString("t") + "?" : "¿Viste " + s.optString("t") + "?")
@@ -126,14 +126,14 @@ public class Pregunta extends BroadcastReceiver {
                 .setContentIntent(abrir)
                 .setAutoCancel(true)
                 .setGroup("diario");
-            for (int n = 1; n <= 3 && n <= q; n++) {
-                Intent vi = new Intent(c, Pregunta.class).setAction(VI).putExtra("wid", wid).putExtra("n", n).putExtra("nid", nid);
-                b.addAction(0, q == 1 ? "Sí, lo vi" : "Vi " + n, PendingIntent.getBroadcast(c, nid * 10 + n, vi, fl()));
-            }
-            if (q <= 2) {
-                Intent no = new Intent(c, Pregunta.class).setAction(VI).putExtra("wid", wid).putExtra("n", 0).putExtra("nid", nid);
-                b.addAction(0, q == 1 ? "No" : "No vi", PendingIntent.getBroadcast(c, nid * 10, no, fl()));
-            }
+            /* dos opciones: abrir la app para marcar los capítulos, o "No vi nada" */
+            Intent marcar = new Intent(c, MainActivity.class).setAction(Intent.ACTION_VIEW).putExtra("ir", "hoy").putExtra("nid", nid)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            b.addAction(0, q == 1 ? "Sí, lo vi" : "Marcar capítulos", q == 1
+                ? PendingIntent.getBroadcast(c, nid * 10 + 1, new Intent(c, Pregunta.class).setAction(VI).putExtra("wid", wid).putExtra("n", 1).putExtra("nid", nid), fl())
+                : PendingIntent.getActivity(c, nid * 10 + 5, marcar, fl()));
+            Intent no = new Intent(c, Pregunta.class).setAction(VI).putExtra("wid", wid).putExtra("n", 0).putExtra("nid", nid);
+            b.addAction(0, "No vi nada", PendingIntent.getBroadcast(c, nid * 10, no, fl()));
             nm.notify(nid, b.build());
         }
     }

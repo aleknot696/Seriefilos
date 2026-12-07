@@ -322,6 +322,7 @@ function copiaNativa(){widNativo();try{if(TL()&&TL().copiaGuardar)TL().copiaGuar
 const resumenUrl=x=>'https://www.youtube.com/results?search_query='+encodeURIComponent(x.t.replace(/\s*\(T\d+\)$/,'')+' temporada '+x.ult+' resumen');
 function irPedido(){try{if(TL()&&TL().ir)TL().ir().then(r=>{const v=r&&r.ir||'';if(!v||obEs())return;
   const ir=h=>{if(location.hash==='#'+h)route();else location.hash=h};
+  if(v==='hoy'){hoyAbrir();return}
   if(v==='vuelven'){S.qr=false;ir('vuelven')}
   else if(v==='descubrir'){S.info=null;ir('descubrir')}
   else if(/^info\/t\d+$/.test(v))ir(v);

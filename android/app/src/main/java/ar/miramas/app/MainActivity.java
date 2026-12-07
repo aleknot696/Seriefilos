@@ -30,6 +30,8 @@ public class MainActivity extends BridgeActivity {
         String ir = i != null ? i.getStringExtra("ir") : null;
         if (ir == null) return;
         i.removeExtra("ir");
+        int nid = i.getIntExtra("nid", 0);
+        if (nid != 0) { try { ((android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE)).cancel(nid); } catch (Exception e) { } }
         if ("voz".equals(ir)) {
             // el micrófono del widget: dictado de Android y después se busca lo que dijo
             try {
