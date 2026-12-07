@@ -230,6 +230,7 @@ a.gi{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}a.gi.g
 .ptag{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:700;color:var(--amb);background:rgba(255,210,63,.12)}.ptag.ok{color:var(--ok,#4ade80);background:rgba(74,222,128,.12)}.ptag.gr{color:var(--mut);background:rgba(255,255,255,.08)}
 .pell{font-size:13px;margin-top:6px}.pok{color:var(--ok,#4ade80)}.pam{color:var(--amb)}.pelop{font-size:13px;margin-top:6px;color:var(--amb);padding:0}
 .pelops{width:100%}.pelopt{padding:12px;border-radius:12px;border:1px solid var(--line);margin-top:8px}.pelopt>div{display:flex;justify-content:space-between;gap:8px}.pelopt.rec{border:2px solid var(--amb);background:rgba(255,210,63,.07)}.pelopt small{display:block;margin:4px 0}
+.cinrow{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}.cinrow small{display:block}.cinbt{display:flex;gap:6px;flex:none}.angosto .cinrow{flex-wrap:wrap}
 .ajradio{width:22px;height:22px;border-radius:50%;border:2px solid var(--mut);flex:none;position:relative}.ajradio.on{border-color:var(--amb)}.ajradio.on:after{content:'';position:absolute;inset:4px;border-radius:50%;background:var(--amb)}
 .angosto nav.tabs a{font-size:0;gap:0;justify-content:center}.angosto nav.tabs a[aria-current=page]{font-size:10px;gap:2px}.angosto nav.tabs a svg{width:23px;height:23px}
 .angosto .tot>div:first-child{flex-wrap:wrap}.angosto .acts{flex-wrap:wrap}.angosto .tdat b{font-size:14px}.angosto .addrow{flex-wrap:wrap}.angosto .addrow .srch{flex:1 1 100%}.angosto .addrow>.btn{flex:1}
@@ -2088,7 +2089,7 @@ function vPelLista(){const L=pelTrue(),pc=planCalc(),{E}=pelAsig(pc);let h='<for
   const V=L.filter(x=>x.vista);if(V.length)h+='<details class="pelvis"><summary>Vistas · '+V.length+'</summary>'+V.map(x=>pelCard(x,null)).join('')+'</details>';
   return h}
 /* ficha de una película */
-function vPelInfo(id){const I=PINF[id],p=pelEn(id);if(!I&&!S['pl'+id]){S['pl'+id]=1;pelFetch(id).then(()=>{if(p){pelDe(PINF[id],p);save()}render()}).catch(()=>{PINF[id]={err:1};render()})}
+function vPelInfo(id){if(S.cinFor!==id){S.cinFor=id;S.cin=null}const I=PINF[id],p=pelEn(id);if(!I&&!S['pl'+id]){S['pl'+id]=1;pelFetch(id).then(()=>{if(p){pelDe(PINF[id],p);save()}render()}).catch(()=>{PINF[id]={err:1};render()})}
   if(!I)return '<button class="back" data-act="pinfback">‹ Volver</button><p class="mut">Cargando…</p>';if(I.err)return '<button class="back" data-act="pinfback">‹ Volver</button><div class="alert"><p>No pude cargar la película (¿sin conexión?).</p></div>';
   const hoy=today(),e=p?pelAsig(planCalc()).E[id]:null,cineF=I.cine||'',ya=cineF&&cineF<=hoy,plat=I.svcs.length?I.svcs.map(svcName).join(', '):'';
   const tl=(ok,t,s,last)=>'<div class="ptl'+(ok?' ok':'')+(last?' last':'')+'"><i></i><div><b>'+t+'</b><small class="mut">'+s+'</small></div></div>';
@@ -2097,10 +2098,27 @@ function vPelInfo(id){const I=PINF[id],p=pelEn(id);if(!I&&!S['pl'+id]){S['pl'+id
     tl(!!ya,cineF?(ya?'Se estrenó en cines el ':'Estreno en cines · ')+fSem(cineF)+(ya?'':''):'Estreno en cines',cineF?'Fecha oficial para Argentina':I.cineG?'En Argentina no hay fecha de cine (en el mundo: '+fDM(I.cineG)+')':'Sin fecha anunciada para Argentina')+
     tl(!!plat,plat?'Está en '+esc(plat):'Llega a una plataforma',plat?'Incluida en la suscripción':I.rent.length?'Por ahora solo se alquila o compra ('+esc(I.rent.join(', '))+'). Te aviso si llega a una plataforma':'Todavía sin anunciar. Te aviso apenas aparezca')+
     tl(!!(e&&(e.k==='ya'||e.k==='plan')),'Entra en tu plan',e&&e.k==='ya'?'Ya pagás '+esc(svcName(e.svc))+': vela cuando quieras':e&&e.k==='plan'?'Entre el '+fDM(e.p.start)+' y el '+fDM(pelPasoFin(e.p))+', sin pagar de más':e&&e.k==='fuera'?'Su plataforma no tiene días libres en tu plan: alquilala o esperá':'Si llega a una plataforma que vas a pagar, la sumo a ese mes',true)+'</div>';
+  if(enCines(I))h+=cinesHTML(I);
   if(I.res)h+='<p style="font-size:15px;line-height:1.5">'+esc(I.res)+'</p>';
   h+=trlBtn(I.trl||null,I.t,true);
   h+=p?'<div class="acts" style="margin-top:10px"><button class="btn ghost" data-pvista="'+id+'">'+(p.vista?'No la vi todavía':'Ya la vi')+'</button><button class="btn ghost" data-pquitar="'+id+'">Sacar de mi lista</button></div>':'<button class="btn" style="width:100%;margin-top:10px" data-padd="'+id+'">Agregar a mis películas</button>';
   return h+'<p class="foot">Datos: <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a> · Dónde ver: <a href="https://www.justwatch.com/ar" target="_blank" rel="noopener">JustWatch</a></p>'}
+/* Comprar entradas: cines cercanos (lista semanal de OpenStreetMap) y la página de la cadena */
+const CADENA={cinemark:['Cinemark Hoyts','https://www.cinemarkhoyts.com.ar/'],cinepolis:['Cinépolis','https://www.cinepolis.com.ar/'],showcase:['Showcase','https://www.todoshowcase.com/'],atlas:['Atlas Cines','https://www.atlascines.com/'],multiplex:['Multiplex','https://www.multiplex.com.ar/'],cinemacenter:['Cinemacenter','https://www.cinemacenter.com.ar/']};
+const CINES_URL='https://raw.githubusercontent.com/aleknot696/Seriefilos/main/docs/cines.json',KCIN='seriefilos:cines';let CINES=null;try{CINES=JSON.parse(localStorage.getItem(KCIN)||'null')}catch(e){}
+const enCines=I=>{const c=I&&(I.cine||I.cineG);if(!c)return false;const d=entreD(today(),c);return d<=10&&d>=-75};
+async function cinesCargar(){if(CINES&&CINES.t&&Date.now()-CINES.t<7*864e5)return CINES;const r=await fetchT(CINES_URL,15000);if(!r.ok)throw 0;const j=await r.json();CINES={t:Date.now(),L:j.cines||[]};try{localStorage.setItem(KCIN,JSON.stringify(CINES))}catch(e){}return CINES}
+const kmEntre=(a,b,c,d)=>{const R=6371,r=x=>x*Math.PI/180,x=Math.sin(r(c-a)/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(r(d-b)/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
+function cinesBuscar(){S.cin={busy:1};render();const fin=(pos,err)=>{cinesCargar().then(C=>{const L=(C.L||[]).map(z=>Object.assign({},z,{km:pos?kmEntre(pos.lat,pos.lon,z.lat,z.lon):null}));
+    S.cin={pos,err,L:pos?L.sort((a,b)=>a.km-b.km).slice(0,8):[]};render()}).catch(()=>{S.cin={fallo:1};render()})};
+  if(!navigator.geolocation)return fin(null,1);navigator.geolocation.getCurrentPosition(p=>fin({lat:p.coords.latitude,lon:p.coords.longitude}),()=>fin(null,1),{enableHighAccuracy:false,timeout:12000,maximumAge:30*6e4})}
+function cinesHTML(I){const C=S.cin;let h='<div class="card cinc"><h2>Comprar entradas</h2>';
+  if(!C)return h+'<p class="hint" style="margin:4px 0 10px">Te muestro los cines más cercanos y te llevo a su página para elegir función y comprar.</p><button class="btn" style="width:100%" data-act="cinbuscar">Buscar cines cerca</button></div>';
+  if(C.busy)return h+'<p class="mut">Buscando cines cerca…</p></div>';
+  if(C.fallo)return h+'<p class="mut">No pude traer la lista de cines (¿sin conexión?).</p><div class="acts"><button class="btn sm" data-act="cinbuscar">Reintentar</button></div></div>';
+  if(!C.pos)return h+'<p class="mut" style="font-size:14px">No pude saber dónde estás (¿le diste permiso de ubicación?).</p><div class="acts"><button class="btn sm" data-act="cinbuscar">Probar de nuevo</button><button class="btn ghost sm" data-cinmapa="1">Ver cines en el mapa</button></div></div>';
+  h+='<p class="hint" style="margin:4px 0 6px">Los más cercanos. Cada cadena decide qué pasa: fijate la función en su página.</p>'+C.L.map((z,i)=>{const ca=CADENA[z.c];return '<div class="cinrow"><div><b>'+esc(z.n)+'</b><small class="mut">'+esc([ca?ca[0]:'',z.loc||'',z.km!=null?(z.km<10?z.km.toFixed(1).replace('.',','):Math.round(z.km))+' km':''].filter(Boolean).join(' · '))+'</small></div><div class="cinbt"><button class="btn sm" data-cincomprar="'+i+'">Entradas</button><button class="btn ghost sm" data-cinmapa="'+i+'" aria-label="Ver en el mapa">Mapa</button></div></div>'}).join('');
+  return h+'<p class="foot" style="margin-top:8px">Cines: © OpenStreetMap</p></div>'}
 /* Descubrir › Películas */
 const KPD='seriefilos:pdesc';let PDESC=null;try{PDESC=JSON.parse(localStorage.getItem(KPD)||'null')}catch(e){}
 const pmap=j=>(j.results||[]).filter(z=>z.poster_path).map(z=>({id:z.id,n:z.title||z.original_title,img:TIMG+z.poster_path,y:(z.release_date||'').slice(0,4),f:z.release_date||'',v:z.vote_average||0}));
@@ -2328,6 +2346,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(d.subtg!=null){const n=+d.subtg;S.subOpen=S.subOpen===n?null:n;S.bj=null;S.act=null;S.pf=null;render();return}
   if(d.csvc!=null){S.csvc=d.csvc;S.cerr=false;S.cq='';render();return}
   if(d.tadd!=null){const z=topFind(+d.tadd);if(z){b.disabled=true;b.classList.add('pend');topAdd(z,new Set(D.subs.filter(x=>x.svc).map(x=>x.svc)))}return}
+  if(d.cincomprar!=null){const z=S.cin&&S.cin.L[+d.cincomprar];if(z){const ca=CADENA[z.c];abrirUrl(ca?ca[1]:z.web||'https://www.google.com/search?q='+encodeURIComponent('cartelera '+z.n+' '+(z.loc||'')))}return}
+  if(d.cinmapa!=null){const z=S.cin&&S.cin.L&&S.cin.L[+d.cinmapa];abrirUrl(z?'https://www.google.com/maps/search/?api=1&query='+z.lat+'%2C'+z.lon:'https://www.google.com/maps/search/?api=1&query=cines');return}
   if(d.letra){D.letra=d.letra;save();zoomPref();render();return}
   if(d.dquitar!=null){dQuitar(d.dquitar);return}
   if(d.pvtipo){S.pvt=d.pvtipo;if(S.ptab==='plan'||S.route!=='paraver'){location.hash='paraver'}else{render();scrollTo(0,0)}return}
@@ -2462,6 +2482,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     case 'pritmovisto':{const rv=ritmoVisto();if(rv){PL().ritmo=Math.round(rv*100)/100;save();render();toast('Tu ritmo ahora es '+fmtR(rv))}break}
     case 'infretry':if(S.info){delete INF[S.info.k+S.info.id];render()}break;
     case 'dretry':S.derr=false;S.terr=false;descLoad();render();break;
+    case 'cinbuscar':cinesBuscar();break;
     case 'pdretry':S.pderr=false;render();break;
     case 'pcerrar':S.pres=null;S.pq='';render();break;
     case 'pinfback':if(history.length>1)history.back();else location.hash='descubrir';break;

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Baja de OpenStreetMap los cines de Argentina y arma docs/cines.json para Mirá+.
 Lo corre GitHub Actions una vez por semana (.github/workflows/cines.yml). Sin pasos manuales."""
-import json, sys, urllib.request, urllib.parse, datetime
+import json, sys, time, urllib.request, urllib.parse, datetime
 
 Q = """[out:json][timeout:180];
 area["ISO3166-1"="AR"][admin_level=2]->.ar;
 (nwr["amenity"="cinema"](area.ar););
 out center tags;"""
-SERVERS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]
+SERVERS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]
 
 def cadena(t):
     s = " ".join(t.get(k, "") for k in ("brand", "operator", "name")).lower()
@@ -20,13 +20,15 @@ def cadena(t):
 
 def main():
     data = None
-    for u in SERVERS:
+    for u in [x for _ in range(3) for x in SERVERS]:
+        if data: break
         try:
             req = urllib.request.Request(u, data=urllib.parse.urlencode({"data": Q}).encode(), headers={"User-Agent": "MiraMas/1.0 (github.com/aleknot696/Seriefilos)"})
             data = json.load(urllib.request.urlopen(req, timeout=240))
             break
         except Exception as e:
             print("falló", u, e, file=sys.stderr)
+            time.sleep(20)
     if not data:
         sys.exit("No pude consultar OpenStreetMap")
     L, vistos = [], set()
