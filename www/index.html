@@ -916,14 +916,17 @@ async function topAdd(z,mias){toast('Agregando “'+z.n+'”…');let tvm=null,i
 const TRL={};
 async function tmdbIdFor(x){if(x.tmdb)return x.tmdb;if(!x.tvm)return null;const r=await fetchT(TVM+'/shows/'+x.tvm);if(!r.ok)return null;const ex=(await r.json()).externals||{};if(!(ex.imdb||ex.thetvdb))return null;
   const q=await fetchT(TMDB+'/find/'+(ex.imdb||ex.thetvdb)+'?api_key='+TMDB_KEY+'&external_source='+(ex.imdb?'imdb_id':'tvdb_id'));if(!q.ok)return null;const t=((await q.json()).tv_results||[])[0];return t?t.id:null}
+/* tráiler: primero en español latino, después en inglés, el de España al final */
+const LATAM=['AR','MX','419','US','CO','CL','PE','UY','VE','EC'];
+const trlSc=v=>(v.type==='Trailer'?0:4)+(v.iso_639_1==='es'?(LATAM.includes(v.iso_3166_1)?0:v.iso_3166_1==='ES'?6:1):v.iso_639_1==='en'?(v.official?2:3):9);
+const trlDe=v=>v&&trlSc(v)<9?{k:v.key,es:v.iso_639_1==='es',esp:v.iso_639_1==='es'&&v.iso_3166_1==='ES'}:null;
 async function trlLoad(tmdb){if(!TMDB_OK||!tmdb)return null;const r=await fetchT(TMDB+'/tv/'+tmdb+'/videos?api_key='+TMDB_KEY+'&language=es-AR&include_video_language=es,en');if(!r.ok)throw 0;
   const V=((await r.json()).results||[]).filter(v=>v.site==='YouTube'&&v.key&&(v.type==='Trailer'||v.type==='Teaser'));
-  const sc=v=>(v.type==='Trailer'?0:4)+(v.iso_639_1==='es'?(['AR','MX','419','US','CO','CL'].includes(v.iso_3166_1)?0:1):v.iso_639_1==='en'?(v.official?2:3):9);
-  const b=V.sort((a,c)=>sc(a)-sc(c))[0];return b&&sc(b)<9?{k:b.key,es:b.iso_639_1==='es'}:null}
+  return trlDe(V.sort((a,c)=>trlSc(a)-trlSc(c))[0])}
 function trlBtn(T,n,full){const st=full?' style="width:100%;margin-top:8px"':'';
   if(T===undefined||T==='load')return '<span class="btn ghost trl"'+st+' aria-disabled="true">'+ico('play',18)+'Buscando tráiler…</span>';
-  if(T)return '<a class="btn ghost trl"'+st+' href="https://www.youtube.com/watch?v='+encodeURIComponent(T.k)+'" target="_blank" rel="noopener">'+ico('play',18)+'Ver tráiler<small>· en '+(T.es?'español':'inglés')+'</small></a>';
-  return '<a class="btn ghost trl"'+st+' href="https://www.youtube.com/results?search_query='+encodeURIComponent(n+' tráiler')+'" target="_blank" rel="noopener">'+ico('play',18)+'Buscar tráiler en YouTube</a>'}
+  if(T)return '<a class="btn ghost trl"'+st+' href="https://www.youtube.com/watch?v='+encodeURIComponent(T.k)+'" target="_blank" rel="noopener">'+ico('play',18)+'Ver tráiler<small>· '+(T.esp?'en español (España)':T.es?'en español':'en inglés')+'</small></a>';
+  return '<a class="btn ghost trl"'+st+' href="https://www.youtube.com/results?search_query='+encodeURIComponent(n+' tráiler español latino')+'" target="_blank" rel="noopener">'+ico('play',18)+'Buscar tráiler en YouTube</a>'}
 async function trlFor(key,x){if(TRL[key]!==undefined)return;TRL[key]='load';try{TRL[key]=await trlLoad(await tmdbIdFor(x))}catch(e){TRL[key]=null}render()}
 /* Ficha con sinopsis (desde Descubrir): en español desde TMDB; si no hay, la de TVmaze en inglés */
 const INF={};const GEN={Drama:'Drama',Comedy:'Comedia',Action:'Acción',Crime:'Crimen','Science-Fiction':'Ciencia ficción',Fantasy:'Fantasía',Thriller:'Suspenso',Horror:'Terror',Mystery:'Misterio',Romance:'Romance',Adventure:'Aventura',Family:'Familia',Anime:'Anime',Supernatural:'Sobrenatural',War:'Bélica',History:'Historia',Medical:'Médica',Legal:'Judicial',Music:'Música',Sports:'Deportes',Western:'Western',Espionage:'Espionaje',Children:'Infantil'};
@@ -2030,13 +2033,13 @@ const AJ_ACERCA=()=>'<div class="card"><h2>Acerca de</h2><p class="hint" style="
 const PINF={};const ALQ_USD=()=>+(CAT&&CAT.alquilerUSD)||3.99;
 const pelTrue=()=>D.pelis||(D.pelis=[]);
 const pelSvc=id=>{for(const k of Object.keys(TPROV))if(TPROV[k]===id&&catS()[k])return k;return ''};
-async function pelFetch(id){const r=await fetchT(TMDB+'/movie/'+id+'?api_key='+TMDB_KEY+'&language=es-AR&append_to_response=release_dates,watch/providers,videos');if(!r.ok)throw 0;const j=await r.json();
+async function pelFetch(id){const r=await fetchT(TMDB+'/movie/'+id+'?api_key='+TMDB_KEY+'&language=es-AR&append_to_response=release_dates,watch/providers,videos&include_video_language=es,en');if(!r.ok)throw 0;const j=await r.json();
   const ar=((j.release_dates||{}).results||[]).find(x=>x.iso_3166_1==='AR'),cs=ar?(ar.release_dates||[]).filter(x=>x.type===3||x.type===2).map(x=>(x.release_date||'').slice(0,10)).filter(Boolean).sort():[];
   const P=(((j['watch/providers']||{}).results||{}).AR)||{},fl=(P.flatrate||[]).map(p=>pelSvc(p.provider_id)).filter(Boolean);
   const nom=L=>[...new Set((L||[]).map(p=>p.provider_name))].slice(0,3);
-  const V=((j.videos||{}).results||[]).filter(v=>v.site==='YouTube'&&v.key&&(v.type==='Trailer'||v.type==='Teaser')),sc=v=>(v.type==='Trailer'?0:4)+(v.iso_639_1==='es'?0:v.iso_639_1==='en'?2:9),tv=V.sort((a,b)=>sc(a)-sc(b))[0];
+  const V=((j.videos||{}).results||[]).filter(v=>v.site==='YouTube'&&v.key&&(v.type==='Trailer'||v.type==='Teaser')),tv=V.sort((a,b)=>trlSc(a)-trlSc(b))[0];
   const o={id:j.id,t:j.title||j.original_title,img:j.poster_path?TIMG+j.poster_path:'',fondo:j.backdrop_path?'https://image.tmdb.org/t/p/w780'+j.backdrop_path:'',y:(j.release_date||'').slice(0,4),dur:j.runtime||0,
-    gen:((j.genres||[])[0]||{}).name||'',v:j.vote_average||0,res:j.overview||'',cine:cs[0]||'',cineG:!cs.length&&j.release_date||'',svcs:fl,rent:nom((P.rent||[]).concat(P.buy||[])),gratis:nom((P.free||[]).concat(P.ads||[])),trl:tv&&sc(tv)<9?{k:tv.key,es:tv.iso_639_1==='es'}:null};
+    gen:((j.genres||[])[0]||{}).name||'',v:j.vote_average||0,res:j.overview||'',cine:cs[0]||'',cineG:!cs.length&&j.release_date||'',svcs:fl,rent:nom((P.rent||[]).concat(P.buy||[])),gratis:nom((P.free||[]).concat(P.ads||[])),trl:trlDe(tv)};
   PINF[id]=o;return o}
 const pelEn=id=>pelTrue().find(p=>p.tmdb===id);
 function pelDe(o,p){p=p||{};const mias=new Set(D.subs.filter(x=>x.svc).map(x=>x.svc));Object.assign(p,{tmdb:o.id,t:o.t,img:o.img,y:o.y,dur:o.dur,gen:o.gen,cine:o.cine||'',cineG:o.cineG||'',rent:o.rent,gratis:o.gratis,svcs:o.svcs,svc:o.svcs.find(k=>mias.has(k))||o.svcs[0]||'',chk:today()});return p}
@@ -2094,12 +2097,12 @@ function vPelInfo(id){if(S.cinFor!==id){S.cinFor=id;S.cin=null}const I=PINF[id],
   const hoy=today(),e=p?pelAsig(planCalc()).E[id]:null,cineF=I.cine||'',ya=cineF&&cineF<=hoy,plat=I.svcs.length?I.svcs.map(svcName).join(', '):'';
   const tl=(ok,t,s,last)=>'<div class="ptl'+(ok?' ok':'')+(last?' last':'')+'"><i></i><div><b>'+t+'</b><small class="mut">'+s+'</small></div></div>';
   let h='<button class="back" data-act="pinfback">‹ Volver</button>'+(I.fondo?'<div class="pelfondo"><img src="'+esc(I.fondo)+'" alt=""></div>':'')+'<h2 style="margin:12px 0 4px;font-size:24px">'+esc(I.t)+'</h2><p class="mut" style="margin:0 0 12px">'+esc([I.gen,I.y,durTxt(I.dur),I.v?'★ '+String(I.v.toFixed(1)).replace('.',','):''].filter(Boolean).join(' · '))+'</p>';
+  if(I.res)h+='<p style="font-size:15px;line-height:1.5;margin:0 0 14px">'+esc(I.res)+'</p>';
   h+='<div class="card"><p class="ajlab" style="margin:0 0 10px">CUÁNDO Y DÓNDE</p>'+
     tl(!!ya,cineF?(ya?'Se estrenó en cines el ':'Estreno en cines · ')+fSem(cineF)+(ya?'':''):'Estreno en cines',cineF?'Fecha oficial para Argentina':I.cineG?'En Argentina no hay fecha de cine (en el mundo: '+fDM(I.cineG)+')':'Sin fecha anunciada para Argentina')+
     tl(!!plat,plat?'Está en '+esc(plat):'Llega a una plataforma',plat?'Incluida en la suscripción':I.rent.length?'Por ahora solo se alquila o compra ('+esc(I.rent.join(', '))+'). Te aviso si llega a una plataforma':'Todavía sin anunciar. Te aviso apenas aparezca')+
     tl(!!(e&&(e.k==='ya'||e.k==='plan')),'Entra en tu plan',e&&e.k==='ya'?'Ya pagás '+esc(svcName(e.svc))+': vela cuando quieras':e&&e.k==='plan'?'Entre el '+fDM(e.p.start)+' y el '+fDM(pelPasoFin(e.p))+', sin pagar de más':e&&e.k==='fuera'?'Su plataforma no tiene días libres en tu plan: alquilala o esperá':'Si llega a una plataforma que vas a pagar, la sumo a ese mes',true)+'</div>';
   if(enCines(I))h+=cinesHTML(I);
-  if(I.res)h+='<p style="font-size:15px;line-height:1.5">'+esc(I.res)+'</p>';
   h+=trlBtn(I.trl||null,I.t,true);
   h+=p?'<div class="acts" style="margin-top:10px"><button class="btn ghost" data-pvista="'+id+'">'+(p.vista?'No la vi todavía':'Ya la vi')+'</button><button class="btn ghost" data-pquitar="'+id+'">Sacar de mi lista</button></div>':'<button class="btn" style="width:100%;margin-top:10px" data-padd="'+id+'">Agregar a mis películas</button>';
   return h+'<p class="foot">Datos: <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a> · Dónde ver: <a href="https://www.justwatch.com/ar" target="_blank" rel="noopener">JustWatch</a></p>'}
