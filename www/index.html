@@ -2752,7 +2752,8 @@ function guiaPintar(){if(!S.tip)return;const st=TIPS[S.tip];let g=$('#guia');if(
   const gt=g.querySelector('.gt'),gh=g.querySelector('.gh'),th=gt.offsetHeight,dAb=H-nav-(top+h),dAr=top-8;let pos;
   if(dAb>=th+16)pos='abajo';else if(dAr>=th+16)pos='arriba';else{pos=dAb>=dAr?'abajo':'arriba';if(pos==='abajo')h=Math.max(60,H-nav-th-16-top);gt.classList.add('chico')}
   gh.style.cssText='top:'+top+'px;height:'+h+'px;left:'+Math.max(6,r.left-6)+'px;width:'+Math.min(VW()-12,r.width+12)+'px';
-  if(pos==='abajo'){gt.style.top=Math.min(top+h+14,H-nav-th)+'px';gt.querySelector('i').className='ar'}else{gt.style.top=Math.max(6,top-th-14)+'px';gt.querySelector('i').className='ab'}}
+  if(pos==='abajo'){gt.style.top=Math.min(top+h+14,H-nav-th)+'px';gt.querySelector('i').className='ar'}else{gt.style.top=Math.max(6,top-th-14)+'px';gt.querySelector('i').className='ab'}
+  /* la flechita apunta al centro de lo que se señala (no siempre está a la izquierda) */{const gb=rz(gt),cx=r.left+r.width/2;gt.querySelector('i').style.left=Math.max(14,Math.min(gb.width-42,cx-gb.left-14))+'px'}}
 document.addEventListener('click',e=>{if(e.target.closest('[data-tipok]')){tipFin();return}});
 addEventListener('scroll',()=>{if(S.tip){clearTimeout(guiaPintar.t);guiaPintar.t=setTimeout(guiaPintar,120)}},{passive:true});
 function intro(forzar,guia){if(!forzar&&D.introVisto)return false;D.introVisto=1;save();const red=matchMedia('(prefers-reduced-motion: reduce)').matches;
