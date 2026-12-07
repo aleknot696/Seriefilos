@@ -1650,8 +1650,8 @@ function ritmoLbl(){return fmtR(rEff())}
 const hdots='<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
 /* lo que el usuario movió a mano queda fijo (📌); el resto lo acomoda la app */
 const pinsDe=()=>D.watch.filter(w=>!w.visto&&w.pin);const ordPropio=()=>pinsDe().length>0;
-const UNDO=()=>D.watch.map(w=>[w.id,w.ord,w.sep,w.pin,w.juntaEst,w.tras]);
-function undoAplicar(L){L.forEach(([id,o,sp,pn,je,tr])=>{const w=D.watch.find(z=>z.id===id);if(!w)return;if(o!=null)w.ord=o;else delete w.ord;if(sp)w.sep=sp;else delete w.sep;if(pn)w.pin=1;else delete w.pin;if(je)w.juntaEst=je;else delete w.juntaEst;if(tr!=null)w.tras=tr;else delete w.tras})}
+const UNDO=()=>D.watch.map(w=>[w.id,w.ord,w.sep,w.pin,w.juntaEst,w.tras,w.ahora]);
+function undoAplicar(L){L.forEach(([id,o,sp,pn,je,tr,ah])=>{const w=D.watch.find(z=>z.id===id);if(!w)return;if(o!=null)w.ord=o;else delete w.ord;if(sp)w.sep=sp;else delete w.sep;if(pn)w.pin=1;else delete w.pin;if(je)w.juntaEst=je;else delete w.juntaEst;if(tr!=null)w.tras=tr;else delete w.tras;if(ah)w.ahora=ah;else if(ah===undefined||ah===false)delete w.ahora})}
 function pinMigrar(){if(D.pinV)return;D.pinV=1;const S2=new Set(D.watch.filter(w=>w.sep).map(w=>w.svc));D.watch.forEach(w=>{if(S2.has(w.svc)&&!w.visto)w.pin=1;else delete w.ord})}
 /* días pagos sin ver de un plan y su costo: con eso se elige la mejor combinación */
 function planNota(pc){let pagos=0,ocio=0,sunk=0;pc.pasos.forEach(p=>{pagos+=p.meses||1;if(p.ok||p.dos||p.alc){const fin=addD(p.fin,(p.meses||1)-1);ocio+=Math.max(0,entreD(p.finish,fin))}});
@@ -1745,8 +1745,8 @@ function vLinea(pc,L,FF,auto){let h=vAprov();const PP=pelAsig(pc).M;const hoyIds
   const fijos=[...new Set(D.subs.filter(x=>!x.rot&&!x.pausa&&x.svc).map(x=>svcName(x.svc)+' (fija)'))],act=pc.pasos.filter(p=>p.actual).map(p=>svcName(p.svc)+' hasta el '+fDM(p.fin));
   let hoy='<div class="tnodo thoy'+(fut.length?'':' tult')+'"><span class="tdot hoy"></span><div class="tcont"><div class="thd"><b class="tti" style="color:var(--amb)">Hoy</b></div>';
   const nPar=pc.pasos.filter(p=>p.actual&&!esFijo(p.svc)).length;if(nPar>1)hoy+='<p class="tpar">Estás pagando '+nPar+' plataformas a la vez: se reparten tu ritmo.</p>';
-  const fila=(x,ix,solo)=>{const e=restEps(x),fin=FF[ix];return '<div class="trow">'+'<a href="#ver/'+esc(x.id)+'" class="tpst" aria-label="'+esc(x.t)+'">'+poster(x.img,x.t)+'</a><div class="ttx"><b>'+esc(x.t)+'</b><small class="mut">'+esc(progTxt(x))+(e.n&&fin&&!solo?' · terminás ~'+fDM(fin):'')+'</small>'+progBar(x)+'</div>'+
-      (S.tmenu===x.id?'<span class="tmenu">'+(auto?'<button class="btn ghost sm" data-pahora="'+esc(x.id)+'">Fijar</button>':'<button class="btn ghost sm" data-dejo="'+esc(x.id)+'">La dejé</button><button class="btn ghost sm" data-pquitar="'+esc(x.id)+'">Más tarde</button>')+'</span>':'<button class="tmas" data-act="tmenu" data-id="'+esc(x.id)+'" aria-label="Opciones de '+esc(x.t)+'">⋯</button>')+'</div>'};
+  const fila=(x,ix,solo)=>{const e=restEps(x),fin=FF[ix],mov=!(x.vistos&&x.vistos.length)&&!(x.prog&&x.prog.v>0)&&!x.enpausa;return '<div class="trow"'+(mov?' data-wid="'+esc(x.id)+'" data-hoy="1"':'')+'>'+'<a href="#ver/'+esc(x.id)+'" class="tpst" aria-label="'+esc(x.t)+'">'+poster(x.img,x.t)+'</a><div class="ttx"><b>'+esc(x.t)+'</b><small class="mut">'+esc(progTxt(x))+(e.n&&fin&&!solo?' · terminás ~'+fDM(fin):'')+'</small>'+progBar(x)+'</div>'+
+      (S.tmenu===x.id?'<span class="tmenu">'+(auto?'<button class="btn ghost sm" data-pahora="'+esc(x.id)+'">Fijar</button>':'<button class="btn ghost sm" data-dejo="'+esc(x.id)+'">La dejé</button><button class="btn ghost sm" data-pquitar="'+esc(x.id)+'">Más tarde</button>')+'</span>':'<button class="tmas" data-act="tmenu" data-id="'+esc(x.id)+'" aria-label="Opciones de '+esc(x.t)+'">⋯</button>')+(mov?'<span class="tdh" role="button" tabindex="0" aria-label="Mover '+esc(x.t)+'">'+hdots+'</span>':'')+'</div>'};
   const EP=pelAsig(pc).E,FS=new Set(fut.map(o=>o.p)),sinPaso=e=>!e.p||!FS.has(e.p),pelYa=svc=>pelTrue().filter(x=>!x.vista&&EP[x.tmdb]&&EP[x.tmdb].k==='ya'&&sinPaso(EP[x.tmdb])&&EP[x.tmdb].svc===svc),G=[];
   L.forEach((x,ix)=>{let g=G.find(z=>z.svc===x.svc);if(!g)G.push(g={svc:x.svc,it:[]});g.it.push([x,ix])});
   [...new Set(Object.values(EP).filter(e=>e.k==='ya'&&sinPaso(e)).map(e=>e.svc))].forEach(sv=>{if(!G.some(g=>g.svc===sv))G.push({svc:sv,it:[]})});
@@ -1811,7 +1811,7 @@ addEventListener('hashchange',gMenuCerrar);
 /* arrastre en la línea de tiempo */
 let tArr=null;
 let tEspera=null;
-document.addEventListener('pointerdown',e=>{const hnd=e.target.closest&&e.target.closest('#view .tdh');if(!hnd||e.button>0)return;const row=hnd.closest('.trow'),paso=row.closest('.tpaso');if(!row||!paso)return;
+document.addEventListener('pointerdown',e=>{const hnd=e.target.closest&&e.target.closest('#view .tdh');if(!hnd||e.button>0)return;const row=hnd.closest('.trow'),paso=row&&(row.closest('.tpaso')||row.closest('.thoy'));if(!row||!paso)return;
   clearTimeout(tEspera&&tEspera.t);row.classList.add('tpre');tEspera={x:(e.clientX/ZZ()),y:(e.clientY/ZZ()),pid:e.pointerId,row,t:setTimeout(()=>{if(!tEspera||tEspera.row!==row)return;row.classList.remove('tpre');tEspera=null;tEmpezar(e,hnd,row,paso)},380)}},{passive:true});
 function tCancelarEspera(){if(!tEspera)return;clearTimeout(tEspera.t);tEspera.row.classList.remove('tpre');tEspera=null}
 document.addEventListener('pointermove',e=>{if(tEspera&&e.pointerId===tEspera.pid&&Math.hypot((e.clientX/ZZ())-tEspera.x,(e.clientY/ZZ())-tEspera.y)>8)tCancelarEspera()},{passive:true});
@@ -1823,16 +1823,16 @@ function tEmpezar(e,hnd,row,paso){
   /* el hueco arranca donde estaba la serie: nada salta al levantarla */
   const hole=document.createElement('div');hole.className='thole';hole.style.height=r.height+'px';row.before(hole);row.classList.add('tfant');
   document.body.classList.add('tdrag');vib(12);requestAnimationFrame(()=>fl.classList.add('up'));
-  tArr={row,fl,h:r.height,hole,hk:'home',id:row.dataset.wid,svc:paso.dataset.svc,y0:(e.clientY/ZZ()),t0:r.top,pid:e.pointerId,tgt:null,auto:0};try{document.body.setPointerCapture(e.pointerId)}catch(x){}}
+  const wD=D.watch.find(z=>z.id===row.dataset.wid);tArr={row,fl,h:r.height,hole,hk:'home',id:row.dataset.wid,svc:paso.dataset.svc||(wD&&wD.svc),deHoy:!!row.dataset.hoy,y0:(e.clientY/ZZ()),t0:r.top,pid:e.pointerId,tgt:null,auto:0};try{document.body.setPointerCapture(e.pointerId)}catch(x){}}
 /* mueve el hueco: el viejo se cierra y el nuevo se abre, así las demás se corren con animación */
 function tHueco(key,put,lbl){const g=tArr;if(g.hk===key)return;g.hk=key;const old=g.hole;old.classList.remove('lbl');old.style.height='0px';old.style.marginTop=old.style.marginBottom='0px';setTimeout(()=>old.remove(),190);
   const n=document.createElement('div');n.className='thole'+(lbl?' lbl':'');n.style.height='0px';if(lbl)n.dataset.l=lbl;put(n);g.hole=n;n.offsetHeight;n.style.height=g.h+'px'}
 function tCasa(){const g=tArr;tHueco('home',n=>g.row.before(n))}
 function tBlanco(x,y){const g=tArr;g.fl.style.display='none';const el=document.elementFromPoint(x,y);g.fl.style.display='';const prev=g.tgt,quedo=()=>{g.tgt=prev};/* fuera de la línea de tiempo (barra de abajo, encabezado, márgenes): se queda donde estaba el hueco */if(!el||!el.closest('.tlinea')){quedo();return}document.querySelectorAll('#view .ton').forEach(z=>z.classList.remove('ton'));g.tgt=null;
-  const hoy=el.closest('.thoy');if(hoy){hoy.classList.add('ton');g.tgt={hoy:1};tHueco('hoy',n=>{const c=hoy.querySelector('.tcont'),rs=c.querySelectorAll('.trow');if(rs.length)rs[rs.length-1].after(n);else c.append(n)},'Verla ya');return}
+  const hoy=el.closest('.thoy');if(hoy&&g.deHoy){tCasa();return}if(hoy){hoy.classList.add('ton');g.tgt={hoy:1};tHueco('hoy',n=>{const c=hoy.querySelector('.tcont'),rs=c.querySelectorAll('.trow');if(rs.length)rs[rs.length-1].after(n);else c.append(n)},'Verla ya');return}
   const ps=[...document.querySelectorAll('#view .tpaso')];let gap=el.closest('.tgap'),p=el.closest('.tpaso');
   if(!gap&&p&&p.dataset.svc!==g.svc){const k=ps.indexOf(p),b=rz(p);gap=document.querySelector('#view .tgap[data-g="'+(y<b.top+b.height/2?k:k+1)+'"]')}
-  if(gap){const gg=+gap.dataset.g,mio=ps.indexOf(g.row.closest('.tpaso')),solo=g.row.closest('.tpaso').querySelectorAll('.trow[data-wid]').length===1;
+  if(gap){const gg=+gap.dataset.g,mp=g.row.closest('.tpaso'),mio=mp?ps.indexOf(mp):-9,solo=!!mp&&mp.querySelectorAll('.trow[data-wid]').length===1;
     if(solo&&(gg===mio||gg===mio+1)){tCasa();return}
     gap.classList.add('ton');g.tgt={g:gg};tHueco('g'+gg,n=>gap.append(n),'+ Nuevo paso de '+svcName(g.svc));return}
   if(!p){quedo();return}const k=ps.indexOf(p);
@@ -1850,7 +1850,7 @@ function tSoltar(e){const g=tArr;if(!g||(e&&e.pointerId!==g.pid))return;tArr=nul
   if(t.hoy){const w=D.watch.find(z=>z.id===g.id),A=D.watch.filter(z=>z.ahora&&!z.visto);if(!w)return;if(false){toast('Ya estás viendo '+pl(A.length,'serie')+': pausá una o cambiá cuántas ves a la vez');return}w.ahora=true;delete w.diferir;pregAbrir(w);save();render();okFx();return}
   if(t.est){const w=D.watch.find(z=>z.id===g.id),x=D.series.find(z=>z.id===t.est);if(!w||!x)return;D.planUndo={ords:UNDO(),svc:null,promoAntes:null,mov:1,nota:'Juntaste '+w.t+' con el estreno de '+x.t+'.'};w.juntaEst=t.est;w.pin=1;delete w.sep;delete w.ahora;vib(10);save();render();return}
   const o=lineaOrden();o.forEach(x=>x.ids=x.ids.filter(id=>id!==g.id));if(t.k!=null)o[t.k].ids.splice(t.pos!=null?Math.min(t.pos,o[t.k].ids.length):o[t.k].ids.length,0,g.id);else o.splice(t.g,0,{svc:g.svc,ids:[g.id]});vib(10);const quiero=o.filter(x=>x.ids.length).findIndex(x=>x.ids.includes(g.id));
-  const antes=UNDO(),wt=D.watch.find(z=>z.id===g.id);D.planUndo={ords:antes,svc:null,promoAntes:null,mov:1,nota:'Moviste '+(wt?wt.t:'una serie')+'.'};lineaAplicar(o,g.id);
+  const antes=UNDO(),wt=D.watch.find(z=>z.id===g.id);if(wt&&g.deHoy)delete wt.ahora;D.planUndo={ords:antes,svc:null,promoAntes:null,mov:1,nota:'Moviste '+(wt?wt.t:'una serie')+'.'};lineaAplicar(o,g.id);
   const fl0=o.flatMap(x=>x.ids),pr0=fl0[fl0.indexOf(g.id)-1]||'',fl1=lineaOrden().flatMap(x=>x.ids),pr1=fl1[fl1.indexOf(g.id)-1]||'';
   /* si no quedó justo donde la soltaste, explicar por qué (fechas fijas de estrenos, lo ya pagado primero) */
   if(pr0!==pr1){const pc2=planCalc(),pp=pc2.pasos.find(q=>q.it.some(w=>w.id===g.id)),w=D.watch.find(z=>z.id===g.id),eb=pp&&pc2.pasos.find(q=>q.estr&&q.svc!==pp.svc&&q.start<pp.start&&fl0.indexOf(g.id)<fl0.length&&q.start>=today());
