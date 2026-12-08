@@ -642,7 +642,7 @@ function pfVerdict(x){const P=S.pf,n=pn(P.n);if(!String(P.v||'').trim()||!n)retu
   else{const rc=pc*nor;if(T<rc){ok=1;t='Aunque solo tenés '+tt(pc)+' para ver, los '+ms(n)+' de promo ('+fmt(T)+') salen menos que rotar y pagar '+ms(pc)+' a precio normal ('+fmt(rc)+').'}
     else{ok=0;t='Mejor rotar: con '+tt(pc)+' para ver te alcanza con '+ms(pc)+' a precio normal ('+fmt(rc)+'). La promo te deja pagando '+ms(n)+' por '+fmt(T)+'.'}}
   return '<div class="verd"><p style="margin:0"><b class="'+(ok?'ok':'bad')+'">'+(ok?'Conviene.':'No conviene.')+'</b> '+t+'</p>'+(isV&&pc?'<p class="mut" style="margin:6px 0 0;font-size:13px">Cuento títulos de tu lista “Para ver”: una serie larga puede llevar más de un mes.</p>':'')+'</div>'}
-function vPlataformas(){subVencidas();const cs=catS(),ids=Object.keys(cs).sort((a,b)=>cs[a].n.localeCompare(cs[b].n));
+function vPlataformas(){subVencidas();const cs=catS(),ids=Object.keys(cs).filter(id=>!D.subs.some(x=>x.svc===id)).sort((a,b)=>cs[a].n.localeCompare(cs[b].n));/* las que ya tenés no se ofrecen: no se puede tener dos veces la misma */
   $('#hero').innerHTML='';
   if(!S.ns||(S.ns!=='otra'&&!cs[S.ns]))S.ns=ids[0]||'otra';const sv=cs[S.ns],pls=sv?Object.keys(sv.planes||{}):[];if(sv&&!sv.planes[S.np])S.np=pls[0]||'';
   let h=D.subs.map((x,i)=>{const inf=subInfo(x),sv2=x.svc&&cs[x.svc],pr=subFinK(x),pa=subPaga(x),R_=subResumen(x,i),ab=S.subOpen===i||(S.bj&&S.bj.i===i)||(S.act&&S.act.i===i)||(S.pf&&S.pf.i===i);
@@ -2447,7 +2447,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     case 'introx':D.intro=false;save();render();break;
     case 'notifs':askNotifs();break;
     case 'addsub':{if(S.ns==='otra'){if(!S.nc.n.trim()){toast('Poné el nombre');break}const v=S.nc.mon==='USD'?(parseFloat(String(S.nc.m).replace(',','.'))||0):pn(S.nc.m);C.subs.push({n:S.nc.n.trim(),m:v,mon:S.nc.mon});S.nc={n:'',m:'',mon:'ARS'}}
-      else{if(C.subs.some(x=>x.svc===S.ns)&&!await ask('Ya tenés '+catS()[S.ns].n+'. ¿Agregarla igual?','Agregar'))break;C.subs.push({svc:S.ns,plan:S.np})}D.intro=false;S.addPlat=false;save();render();toast('Plataforma agregada');break}
+      else{if(C.subs.some(x=>x.svc===S.ns)){toast('Ya tenés '+catS()[S.ns].n);break}C.subs.push({svc:S.ns,plan:S.np})}D.intro=false;S.addPlat=false;save();render();toast('Plataforma agregada');break}
     case 'subact':S.act={i:+d.i,f:'',b:true};render();break;
     case 'actcancel':S.act=null;render();break;
     case 'actok':{const x=C.subs[+d.i],f=S.act&&S.act.f;if(!f)break;delete x.pausa;x.hasta=f;x.alta=addD(f,-1);if(S.act.b)x.baja=true;else delete x.baja;delete x.bajaSF;S.act=null;save();render();scheduleNotifs();toast('La tenés hasta el '+fDM(f)+'. Te aviso antes.');break}
