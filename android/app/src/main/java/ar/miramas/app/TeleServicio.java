@@ -68,8 +68,10 @@ public class TeleServicio extends Service {
     private boolean enVentana(long now) {
         long[][] v = ventanas();
         if (v.length == 0) return true;
-        for (long[] x : v) if (now >= x[0] && now <= x[1]) return true;
-        return false;
+        long ult = 0;
+        for (long[] x : v) { if (now >= x[0] && now <= x[1]) return true; if (x[1] > ult) ult = x[1]; }
+        // si las ventanas ya vencieron (la app no se abrió en días), escucho siempre en vez de quedarme dormido
+        return ult < now;
     }
 
     private long proxVentana(long now) {

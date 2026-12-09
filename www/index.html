@@ -1218,7 +1218,7 @@ function vRegistro(){const R=S.reg;if(!TL()||!TL().regLeer)return '';const lg=Ob
   let h=batAviso()+'<div class="card"><h2>Marcado automático <span class="tag">'+(R.activo?'Activo':'En pausa')+'</span></h2>'+
     '<p class="mut" style="margin:4px 0 0;font-size:13px">Mientras está activo, el celular queda atento a la tele y anota qué plataforma estuvo abierta y cuánto tiempo; con eso marco solo los episodios que viste. Usá la tele normal. Gasta un poco de batería; lo pausás cuando quieras.</p>'+
     '<div class="acts">'+(R.activo?'<button class="btn ghost sm" data-act="regparar">Pausar el marcado</button>':ip?'<button class="btn sm" data-regini="'+esc(ip)+'">Activar el marcado</button>':'')+'</div>'+
-    '<p style="margin:12px 0 0;font-size:13px">'+(habHoras()?'Tu horario de series: <b>'+esc(habTxt())+'</b>. Estoy atento en ese horario y en los de los deportes que seguís; el resto del día descanso.':'Todavía estoy aprendiendo tu horario de series (necesito unos 4 días con algo visto). Mientras tanto estoy atento todo el día.')+'</p>'+
+    '<p style="margin:12px 0 0;font-size:13px">'+(habHoras()?'Tu horario de series: <b>'+esc(habTxt())+'</b>. Estoy atento todas las noches de 20 a 3 h, desde 2 horas antes de tu horario y en los partidos de los deportes que seguís; el resto del día descanso.':'Todavía estoy aprendiendo tu horario de series (necesito unos 4 días con algo visto). Mientras tanto estoy atento todo el día.')+'</p>'+
     (habHoras()?'<p class="mut" style="margin:6px 0 0;font-size:12px">El aviso antes de tu horario lo prendés o apagás en Ajustes › Notificaciones.</p>':'')+
     (R.error?'<p class="bad" style="margin:6px 0 0;font-size:14px">Se perdió la conexión con la tele. Tocá Probar para volver a conectarla y después Activar.</p>':'')+
     '</div>'+((R.activo||R.samIp||R.gIp||R.rIp)?vNotifTip(true):'');
@@ -1441,7 +1441,8 @@ const habEs=t=>{const h=habHoras();return !!h&&h[new Date(t).getHours()]};
 function habTxt(){const h=habHoras();if(!h)return '';const B=[];for(let i=0;i<24;i++)if(h[i]&&!h[(i+23)%24]){let j=i;while(h[(j+1)%24]&&j-i<23)j++;B.push(String(i).padStart(2,'0')+' a '+String((j+1)%24).padStart(2,'0')+' h')}return B.join(' y ')}
 /* ventanas para el registro: horario habitual (+margen) y eventos de los deportes que seguís, los próximos 8 días */
 function regVentanas(){const h=habHoras();if(!h)return [];const V=[],d0=new Date();d0.setHours(0,0,0,0);
-  for(let d=-1;d<8;d++)for(let i=0;i<24;i++)if(h[i]){const a=new Date(d0);a.setDate(a.getDate()+d);a.setHours(i,0,0,0);V.push([a.getTime()-30*6e4,a.getTime()+60*6e4+60*6e4])}
+  /* todas las noches de 20 a 3 h, y desde 2 horas antes de cada hora de tu horario: así no se pierde cuando empezás más temprano */
+  for(let d=-1;d<8;d++){const n=new Date(d0);n.setDate(n.getDate()+d);n.setHours(20,0,0,0);V.push([n.getTime(),n.getTime()+7*36e5]);for(let i=0;i<24;i++)if(h[i]){const a=new Date(d0);a.setDate(a.getDate()+d);a.setHours(i,0,0,0);V.push([a.getTime()-120*6e4,a.getTime()+120*6e4])}}
   eventos().forEach(e=>{if(!(D.dep||[]).includes(e.dep))return;const a=Date.parse(e.ini),b=Date.parse(e.fin);if(b>Date.now()-864e5&&a<Date.now()+8*864e5)V.push([a-20*6e4,b+40*6e4])});
   V.sort((x,y)=>x[0]-y[0]);const M=[];V.forEach(v=>{const l=M[M.length-1];if(l&&v[0]<=l[1])l[1]=Math.max(l[1],v[1]);else M.push(v.slice())});return M.filter(v=>v[1]>Date.now())}
 function regVentEnviar(){if(TL()&&TL().regVentanas)TL().regVentanas({v:JSON.stringify(regVentanas())}).catch(()=>{})}
