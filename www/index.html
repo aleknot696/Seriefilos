@@ -365,9 +365,11 @@ const subBase=x=>{const i=subInfo(x);return toARS(i.m,i.mon)};
 const subFin=x=>{if(x.anual&&+x.anual.precio)return +x.anual.precio;if(x.via&&!x.anual){const m=viaM(x);return m!=null?m:viaEst(x,subBase(x))}return subBase(x)*(x.anual?12:1)};
 /* plan anual: se renueva solo cada año en la misma fecha */
 function anualAl(){const h=today();D.subs.forEach(x=>{if(x.anual&&x.anual.vence)while(x.anual.vence<h)x.anual.vence=addD(x.anual.vence,12,0)})}
-const subHasta=x=>x.alta?addD(x.alta,1):'';
+/* plan de 12 meses en cuotas: aunque te des de baja se paga y se ve hasta que termina */
+const subComp=x=>x&&x.rot&&x.comp&&x.alta&&x.comp>addD(x.alta,1)?x.comp:'';
+const subHasta=x=>x.alta?(subComp(x)||addD(x.alta,1)):'';
 const subCorte=x=>x.rot&&x.alta?(x.hasta||subHasta(x)):'';
-function subPaga(x,k){k=k||nowK();if(x.pausa)return false;if(x.anual)return !!x.anual.vence&&x.anual.vence.slice(5,7)===k.slice(5,7);if(x.rot&&x.baja&&x.alta)return x.alta.slice(0,7)===k;return true}
+function subPaga(x,k){k=k||nowK();if(x.pausa)return false;if(subComp(x))return k>=x.alta.slice(0,7)&&k<x.comp.slice(0,7);if(x.anual)return !!x.anual.vence&&x.anual.vence.slice(5,7)===k.slice(5,7);if(x.rot&&x.baja&&x.alta)return x.alta.slice(0,7)===k;return true}
 /* una promo de una plataforma que se activó hace poco casi siempre vino con esa activación: arranca en el mes del cobro, no en el mes de hoy */
 const promoDesde0=x=>x&&x.rot&&x.alta&&subCorte(x)>=today()?x.alta.slice(0,7):nowK();
 const promoFin=x=>x.promo&&x.promo.desde?addM(x.promo.desde,Math.max(1,+x.promo.meses||1)-1):'';
@@ -541,7 +543,7 @@ function alerts(){const al=regAlerts().concat(planAlerts(),depAlerts()),k=nowK()
   al.unshift(...bajaAlerts());
   D.subs.forEach(x=>{if(!x.baja)return;const f=subCorte(x);if(!f||(x.bajaSF&&!x.hasta))return;const d=dias(f);if(d<0||d>(+D.aviso||7))return;const pw=pend(x.svc);if(!pw.length)return;
     const tl=pw.slice(0,3).map(w=>esc(w.t)+(w.prog&&w.prog.t>w.prog.v?' ('+pl(w.prog.t-w.prog.v,'episodio')+')':'')).join(', ')+(pw.length>3?' y '+(pw.length-3)+' más':'');const pc=pw.find(w=>w.img)||pw[0];
-    al.push('<div class="alert alp">'+poster(pc.img,pc.t)+'<div><p><b>'+esc(subInfo(x).n)+' se corta '+(d===0?'hoy':d===1?'mañana':'el '+fDM(f)+' (en '+d+' días)')+'</b>. Te falta'+(pw.length>1?'n':'')+': '+tl+'.'+(d<=2?' ¿Llegás a terminar? Si no, reactivala antes de que se corte.':'')+'</p></div></div>')});
+    al.push('<div class="alert alp">'+poster(pc.img,pc.t)+'<div><p><b>'+esc(subInfo(x).n)+' se corta '+(d===0?'hoy':d===1?'mañana':'el '+fDM(f)+' (en '+d+' días)')+'</b>. Te falta'+(pw.length>1?'n':'')+': '+tl+'.'+' Si no llegás, <b>reactivala desde tu cuenta antes del '+fDM(f)+'</b>: no se cobra nada hasta esa fecha y no perdés días.</p><div class="acts"><button class="btn ghost sm" data-act="reactivada" data-svc="'+esc(x.svc)+'">Ya la reactivé</button></div></div></div>')});
   D.subs.forEach(x=>{if(!x.promo)return;const fin=promoFin(x);if(fin!==k&&fin!==addM(k,1))return;try{const b=bajaInfo(x);if(b&&b.corte&&b.corte.slice(0,7)<=addM(fin,1))return}catch(e){}al.push('<div class="alert"><p><b>Tu promo de '+esc(subInfo(x).n)+' termina '+(fin===k?'este mes':'el mes que viene')+'</b>. Desde '+esc(lab(addM(fin,1)))+' vuelve a '+fmt(subFin(x))+' por mes.</p></div>')});
   const upV=vGrupos(D.series).fecha[0];
   D.series.forEach((x,i)=>{const P=x.prox;if(!P||!P.f)return;const d=dias(P.f);
@@ -1455,6 +1457,8 @@ const VIAS=[['directo','En la plataforma'],['tienda','Google Play o App Store'],
 const MELI_SUBS='https://www.mercadolibre.com.ar/suscripciones/melimas/planes';
 function bajaInfo(x){if(!x.rot||x.pausa||x.baja)return null;const hoy=today(),sa=subActual(x.svc)?x:null;
   if(x.prueba&&x.prueba>=hoy)return{f:addD(x.prueba,0,-2),k:'prueba',corte:x.prueba};
+  /* plan de 12 meses: la baja sirve recién después de la última cuota */
+  if(subComp(x)&&x.comp>hoy){const c=addD(x.comp,-1,0);return{f:addD(c,0,1),k:'comp',m:1,corte:x.comp,cobro:c}}
   if(!x.alta&&!x.renueva)return null;
   /* solo cuenta el paso que usa lo que ya pagaste (si lo pasaste para más adelante, no hay que renovar ahora) */
   const p=(planCalc().pasos||[]).find(q=>q.svc===x.svc&&q.start<=addD(hoy,0,1)),m=p?Math.max(1,p.ok?1:p.meses):1;
@@ -1467,22 +1471,27 @@ function bajaInfo(x){if(!x.rot||x.pausa||x.baja)return null;const hoy=today(),sa
 const BAJA_R={hbo:{margen:1},appletv:{margen:1,pruebaCorta:1},crunchyroll:{margen:1,pruebaCorta:1},paramount:{margen:1}};
 const bajaReg=svc=>Object.assign({},BAJA_R[svc]||{},(((catS()[svc]||{}).baja||{}).reglas)||{});
 /* último día para darse de baja sin que te cobren el período siguiente */
-const bajaLim=(x,b)=>addD(b.corte,0,-1-(+bajaReg(x.svc).margen||0));
+const bajaLim=(x,b)=>addD(b.corte,0,-1-Math.max(+bajaReg(x.svc).margen||0,x.via==='tienda'||x.via==='meli'?1:0));
 const GPLAY_SUBS='https://play.google.com/store/account/subscriptions';
 function bajaUrl(x){const r=viaReg(x);if(r&&r.url)return r.url;if(x.via==='tercero')return '';if(x.via==='tienda')return x.svc==='appletv'?'https://apps.apple.com/account/subscriptions':GPLAY_SUBS;if(x.via==='meli')return MELI_SUBS;const bj=(catS()[x.svc]||{}).baja||{};return bj.url||''}
 function abrirUrl(u){try{const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}catch(e){location.href=u}}
 /* el botón para ir a darse de baja aparece recién el día en que hay que hacerlo */
 const bajaYa=x=>{const b=bajaInfo(x);return !b||b.f<=today()};
-const bajaBtn=x=>{const u=bajaUrl(x);if(!bajaYa(x))return '';return u?'<a class="btn ghost sm" href="'+esc(u)+'" target="_blank" rel="noopener">Ir a darme de baja</a>':''};
+const bajaBtn=x=>{const u=bajaUrl(x);if(!bajaYa(x))return '';return u?'<a class="btn ghost sm" href="'+esc(u)+'" target="_blank" rel="noopener">'+bajaBtnTxt(x)+'</a>':''};
+const bajaBtnTxt=x=>x.via==='meli'?'Darme de baja en Mercado Libre':x.via==='tienda'?(x.svc==='appletv'?'Darme de baja en Apple':'Darme de baja en Google Play'):'Ir a darme de baja';
 function bajaComo(x,b){const sv=catS()[x.svc]||{},bj=sv.baja||{},o=[];
   if(x.via==='tercero')o.push('La pagás con tu compañía de celular o cable: la baja se hace con ellos (app o atención al cliente), no en la plataforma.');
   else if(x.via==='meli')o.push(viaReg(x)&&viaReg(x).incl?'Viene con tu Meli+: no se da de baja aparte, se corta si cambiás o cancelás el plan de Meli+ en Mercado Libre.':'La pagás por Mercado Libre: se cancela en Mercado Libre, en Mis suscripciones.');
   else if(x.via==='tienda')o.push('La pagás por Google Play o App Store: se cancela desde las suscripciones de tu cuenta de Google o de Apple.');
   if(b&&b.k==='prueba')o.push('Es una prueba gratis: en algunas plataformas, si la cancelás antes de tiempo, se corta en el momento. Por eso te aviso 2 días antes de que termine, y no el mismo día que la activás.');
   else if(bj.nota&&!x.via)o.push(bj.nota);
+  if(b&&b.k==='comp')o.push('Es un plan de 12 meses: las cuotas se cobran hasta el '+fDM(b.cobro)+' aunque te des de baja antes, así que no sirve cortarla hasta después de la última.');
+  const tq=BAJA_TRANQ[x.svc]||'tu cuenta y tus perfiles quedan: cuando vuelvas, entrás con el mismo usuario.';o.push('No perdés nada: '+tq);
   return o.join(' ')}
+/* lo que guarda cada plataforma cuando te das de baja */
+const BAJA_TRANQ={netflix:'Netflix guarda tus perfiles, tu lista y tu historial 24 meses.',disney:'Disney+ guarda tu cuenta y tus perfiles; si cambiás de idea antes del corte, la reactivás sin cortes.',crunchyroll:'tu cuenta sigue como gratuita, con tu lista e historial.'};
 /* "Dejala renovar el X y date de baja desde el X+1" o "Date de baja el X" */
-const bajaFr=b=>b.cobro?'Dejala renovar el '+fDM(b.cobro)+' y date de baja desde el <b>'+fDM(b.f)+'</b>':'Date de baja el <b>'+fDM(b.f)+'</b>';
+const bajaFr=b=>b.k==='comp'?'Plan de 12 meses: la última cuota es el '+fDMY(b.cobro)+', date de baja desde el <b>'+fDMY(b.f)+'</b>':b.cobro?'Dejala renovar el '+fDM(b.cobro)+' y date de baja desde el <b>'+fDM(b.f)+'</b>':'Date de baja el <b>'+fDM(b.f)+'</b>';
 function bajaTxt(x,b){const N=esc(subInfo(x).n),hoy=today(),d=entreD(hoy,b.f);
   if(b.k==='prueba'){const pc=bajaReg(x.svc).pruebaCorta&&d>0?' Al cancelar la prueba se corta en el momento: no lo hagas antes de ese día.':'';return (d>0?'<b>Tu prueba gratis de '+N+' termina el '+fDM(b.corte)+'.</b> Date de baja el '+fDM(b.f)+(d===1?' (mañana)':'')+', así no te cobran.':'<b>Hoy date de baja de '+N+'</b>: tu prueba gratis termina el '+fDM(b.corte)+' y después te cobran.')+pc}
   if(d>0)return b.cobro?'<b>Dejá que '+N+' se renueve el '+fDM(b.cobro)+' y date de baja desde el '+fDM(b.f)+'</b>: la seguís viendo hasta el '+fDM(addD(b.corte,0,-1))+' y te alcanza para lo que te falta ver.':'<b>En '+pl(d,'día')+' date de baja de '+N+'</b> (el '+fDM(b.f)+'): con eso te alcanza para lo que te falta ver.';
@@ -1504,7 +1513,9 @@ function bajaNotifs(now,at){const out=[],ok=d=>d.getTime()>now+6e4,av=+D.aviso||
 function viaPrecioHTML(x,i){if(!x.via||x.anual)return '';const est=viaEst(x,subBase(x)),r=viaReg(x),m=viaM(x);
   const ay=x.via==='tercero'?'Poné lo que te cobran en la factura por esta plataforma (0 si viene incluida).':r&&r.incl?'Viene incluida en Meli+, así que la cuento en $0.':r&&+r.pct?'Con Meli+ tiene '+(+r.pct)+'% de descuento: '+fmt(est)+'.':x.via==='tienda'?'Por la tienda suele costar lo mismo; si ves otro monto, corregilo.':'';
   return '<label>Pagás por mes<input type="number" inputmode="numeric" min="0" step="1" data-submvia="'+i+'" placeholder="'+Math.round(est)+'" value="'+(m!=null?m:'')+'"></label>'+(ay?'<p class="mut" style="margin:0;font-size:12px">'+esc(ay)+'</p>':'')}
-function bajaDatosHTML(x,i){return '<div class="form" style="margin-top:8px"><label>La pago por<select data-subvia="'+i+'">'+VIAS.map(v=>'<option value="'+v[0]+'"'+((x.via||'directo')===v[0]?' selected':'')+'>'+esc(v[1])+'</option>').join('')+'</select></label>'+viaPrecioHTML(x,i)+'<label>Prueba gratis hasta<input type="date" data-subprueba="'+i+'" value="'+esc(x.prueba||'')+'"></label></div>'}
+/* lo que se suma al pagar en dólares con tarjeta argentina */
+function usdNota(x){const sv=catS()[x.svc]||{};if(sv.mon!=='USD'||x.via==='meli'||x.via==='tercero')return '';return '<p class="hint" style="margin:8px 0 0">Cobra en dólares: el precio en pesos incluye 21% de IVA y 30% de percepción de Ganancias. Esa percepción la podés pedir de vuelta en ARCA, o no pagarla si cancelás el resumen con dólares propios.</p>'}
+function bajaDatosHTML(x,i){return '<div class="form" style="margin-top:8px"><label>La pago por<select data-subvia="'+i+'">'+VIAS.map(v=>'<option value="'+v[0]+'"'+((x.via||'directo')===v[0]?' selected':'')+'>'+esc(v[1])+'</option>').join('')+'</select></label>'+viaPrecioHTML(x,i)+'<label>Prueba gratis hasta<input type="date" data-subprueba="'+i+'" value="'+esc(x.prueba||'')+'"></label><label style="grid-column:1/-1">Plan de 12 meses hasta <small class="mut" style="font-weight:400">si la pagás en 12 cuotas; vacío si es mes a mes</small><input type="date" data-subcomp="'+i+'" value="'+esc(x.comp||'')+'"></label></div>'+usdNota(x)}
 /* ===== Gasto por mes: pasado (lo que se registró), este mes y estimado de los próximos ===== */
 const MESN=k=>{const m=MESES[+k.slice(5,7)-1];return m[0].toUpperCase()+m.slice(1)+' '+k.slice(0,4)};
 function gastoGuardar(){const k=nowK(),L=D.subs.filter(x=>subPaga(x,k)),t=Math.round(subTot(k)),n=L.map(x=>subInfo(x).n);D.gastoHist=D.gastoHist||{};const o=D.gastoHist[k];
@@ -2328,6 +2339,7 @@ V.addEventListener('input',e=>{const t=e.target,d=t.dataset;
 
 
 
+  if(d.subcomp!=null){const x=D.subs[+d.subcomp];if(/^\d{4}-\d{2}-\d{2}$/.test(t.value))x.comp=t.value;else delete x.comp;save();render();return}
   if(d.subanf!=null){const x=D.subs[+d.subanf];if(/^\d{4}-\d{2}-\d{2}$/.test(t.value)){x.anual.vence=t.value;anualAl()}save();render();return}
   if(d.subanp!=null){const x=D.subs[+d.subanp],v=parseInt(t.value.replace(/\D/g,''),10);if(v>0)x.anual.precio=v;else delete x.anual.precio;save();render();return}
   if(d.subanual!=null){const x=D.subs[+d.subanual];if(t.checked)x.anual={vence:addD(today(),12,0)};else delete x.anual;save();render();return}
@@ -2504,6 +2516,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     case 'sobpel':if(S.sob&&S.sob.L){const z=S.sob.L.P.find(q=>q.id===+d.id);if(z){pelAgregar(z.id,z);sobPintar()}}break;
     case 'extraplan':{const w=D.watch.find(z=>z.id===d.id);if(w){delete w.extra;S.tmenu=null;save();render();toast('“'+w.t+'” ahora cuenta en tu plan')}break}
     case 'extraq':{const w=D.watch.find(z=>z.id===d.id);if(w&&await ask('¿Quitar '+w.t+' de tu lista?','Quitar')){D.watch.splice(D.watch.indexOf(w),1);S.tmenu=null;save();render();toast('Quitada')}break}
+    case 'reactivada':{const x=D.subs.find(z=>z.svc===d.svc&&z.baja);if(x){delete x.baja;delete x.bajaSF;save();render();toast(subInfo(x).n+' sigue activa: te aviso cuándo darte de baja')}break}
     case 'tmenu':S.tmenu=S.tmenu===d.id?null:d.id;render();break;
     case 'noopt':D.noOpt=D.noOpt||{};D.noOpt[d.svc]=1;save();render();break;
     case 'juntar':{const W=D.watch.filter(w=>!w.visto&&w.svc===d.svc),m=Math.min(...W.map(w=>w.ord!=null?w.ord:1e9));W.forEach(w=>{delete w.sep;if(m<1e9)w.ord=m});save();render();toast('Listo: '+svcName(d.svc)+' en un solo paso');break}
