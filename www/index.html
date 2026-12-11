@@ -1248,15 +1248,20 @@ function vRegistro(){const R=S.reg;if(!TL()||!TL().regLeer)return '';const lg=Ob
 
 const tvEnUso=ip=>{const R=S.reg||{},m=(D.teles||{})[ip]||{};return m.marca==='LG'?!!(R.activo&&D.teleReg===ip):m.marca==='Samsung'?R.samIp===ip:m.marca==='Google TV'?R.gIp===ip:m.marca==='Roku'?R.rIp===ip:false};
 const tvOk=ip=>{const m=(D.teles||{})[ip];return !!(m&&(m.marca==='LG'?m.reg:m.marca==='Google TV'?m.par:m.marca==='Roku'?m.ok:(m.ids||[]).length))};
-function tvLista(ob){const T=S.tv=S.tv||{tvs:[],log:[],res:{}};Object.entries(D.teles||{}).forEach(([ip,m])=>{if(!T.tvs.some(t=>t.ip===ip))T.tvs.push({ip,marca:m.marca,nombre:m.nombre||m.marca})});
+/* ¿responde ahora la tele? se prueba al abrir la pantalla (una vez por minuto como mucho) */
+const TVPUERTO={LG:3001,Samsung:8002,'Google TV':6466,Roku:8060};S.tvVivo=S.tvVivo||{};
+function tvVivoProbar(){if(!TL()||!TL().puerto)return;Object.entries(D.teles||{}).forEach(([ip,m])=>{const v=S.tvVivo[ip],pt=TVPUERTO[m.marca];if(!pt||!tvOk(ip)||(v&&(v.p||Date.now()-v.t<6e4)))return;
+  S.tvVivo[ip]={p:1,t:Date.now(),ok:v&&v.ok};TL().puerto({ip,puerto:pt,timeout:2500}).then(r=>{S.tvVivo[ip]={t:Date.now(),ok:!!r.abierto}},()=>{S.tvVivo[ip]={t:Date.now(),ok:false}}).then(()=>{if(S.route==='ajustes'||S.route==='ob')render()})})}
+function tvLista(ob){const T=S.tv=S.tv||{tvs:[],log:[],res:{}};setTimeout(tvVivoProbar,0);Object.entries(D.teles||{}).forEach(([ip,m])=>{if(!T.tvs.some(t=>t.ip===ip))T.tvs.push({ip,marca:m.marca,nombre:m.nombre||m.marca})});
   return '<div class="acts"><button class="btn'+(T.tvs.length?' ghost':'')+'" data-act="tvbuscar"'+(T.busy?' disabled':'')+'>'+(T.busy==='buscar'?'Buscando…':T.tvs.length?'Buscar de nuevo':'Buscar mi tele')+'</button></div>'+
-    T.tvs.map(t=>{const ok=tvOk(t.ip),sam=t.marca==='Samsung',gtv=t.marca==='Google TV',rok=t.marca==='Roku',uso=tvEnUso(t.ip);
+    T.tvs.map(t=>{const viv=S.tvVivo[t.ip],ok=tvOk(t.ip),sam=t.marca==='Samsung',gtv=t.marca==='Google TV',rok=t.marca==='Roku',uso=tvEnUso(t.ip);
       const bts=(T.pin===t.ip?'':'<button class="btn '+(ok?'ghost ':'')+'sm" data-tvver="'+esc(t.ip)+'"'+(T.busy?' disabled':'')+'>'+(T.busy===t.ip?'Conectando…':ok?'Probar conexión':'Conectar')+'</button>')+
       (!ob&&ok&&sam&&TL().regSamsung?'<button class="btn ghost sm" data-samreg="'+esc(t.ip)+'">'+(S.reg&&S.reg.samIp===t.ip?'Dejar de usarla':'Usarla para marcar')+'</button>':'')+
       (!ob&&ok&&rok&&TL().regRoku?'<button class="btn ghost sm" data-rokureg="'+esc(t.ip)+'">'+(S.reg&&S.reg.rIp===t.ip?'Dejar de usarla':'Usarla para marcar')+'</button>':'')+
       (!ob&&ok&&gtv&&TL().regGoogle?'<button class="btn ghost sm" data-gtvreg="'+esc(t.ip)+'">'+(S.reg&&S.reg.gIp===t.ip?'Dejar de usarla':'Usarla para marcar')+'</button>':'')+
       (!ob&&T.pin!==t.ip?'<button class="btn ghost sm" style="color:var(--bad)" data-tvdel="'+esc(t.ip)+'"'+(T.busy?' disabled':'')+'>Eliminar</button>':'');
-      return '<div class="tvbox"><p style="margin:0"><b>'+esc(t.nombre)+'</b>'+(ok?' <span class="tag">Conectada</span>':'')+(uso?' <span class="tag" style="color:var(--ok,#4ade80)">Marcando</span>':'')+'</p>'+
+      return '<div class="tvbox"><p style="margin:0"><b>'+esc(t.nombre)+'</b>'+(ok?(viv&&viv.ok===false&&!viv.p?' <span class="tag" style="color:var(--bad)">No responde</span>':' <span class="tag">Conectada</span>'):'')+(uso?' <span class="tag" style="color:var(--ok,#4ade80)">Marcando</span>':'')+'</p>'+
+      (ok&&viv&&viv.ok===false&&!viv.p?'<p class="mut tvnota" style="font-size:14px">No la encuentro en la red. ¿Está prendida? Si lo está, revisá que siga en el mismo Wi-Fi'+(t.marca==='LG'?' y que tenga activado LG Connect Apps (Configuración › Red)':'')+', y tocá Probar conexión.</p>':'')+
       (T.busy===t.ip?'<p class="mut tvnota" style="font-size:14px">Mirá la tele: si aparece un cartel pidiendo permiso, aceptalo con el control.</p>':T.res[t.ip]?'<p class="tvnota" style="font-size:14px">'+T.res[t.ip]+'</p>':'')+
       (ok&&(sam||gtv||rok)&&!ob?'<p class="mut tvnota">Las '+(gtv?'Google TV':rok?'Roku':'Samsung')+' no avisan si algo se está reproduciendo: cuento solo los ratos de más de 15 minutos con una plataforma en pantalla.</p>':'')+
       (T.pin===t.ip?'<div class="form" style="margin-top:8px"><label>Código que muestra la tele<input data-gtvpin value="'+esc(T.pinV||'')+'" maxlength="6" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Ej: 4F2A9C" style="text-transform:uppercase;letter-spacing:.2em"></label></div><div class="acts"><button class="btn sm" data-act="gtvcod"'+(T.busy?' disabled':'')+'>Listo</button><button class="btn ghost sm" data-act="gtvcancel">Cancelar</button></div>':'')+
@@ -1431,6 +1436,9 @@ function batPedir(solo){if(!TL()||!TL().bateriaPedir)return;if(solo&&BAT!==false
 addEventListener('focus',()=>setTimeout(batLeer,600));document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(batLeer,600)});
 function batAviso(){return BAT===false&&(S.reg&&(S.reg.activo||S.reg.samIp||S.reg.gIp||S.reg.rIp))?'<div class="alert urg"><p><b>Tu celular puede dormir el seguimiento de noche.</b> La batería de Mirá+ está en "Optimizada": dejala "Sin restricciones" para que no se pierda lo que ves.</p><div class="acts"><button class="btn sm" data-act="batpedir">Dejar sin restricciones</button></div></div>':''}
 function regAlerts(){const out=[];
+  /* hace más de dos noches que el celular no habla con ninguna tele: puede haberse desconectado */
+  {const R=S.reg||{},c=R.contacto,on=(D.teleReg||D.teleSam||D.teleGtv||D.teleRoku)&&R.activo!==false,dd=c?Math.floor((Date.now()-c)/864e5):0;
+    if(on&&c&&dd>=2&&D.sinTvOk!==c)out.push('<div class="alert"><p><b>Hace '+dd+' días que no me conecto con tu tele.</b> Si la usaste, puede haberse desconectado: revisá que esté en el mismo Wi-Fi y tocá Probar conexión.</p><div class="acts"><button class="btn sm" data-act="extra" data-x="tele">Revisar</button><button class="btn ghost sm" data-act="sintvok">No la usé</button></div></div>')}
   (D.regPel||[]).forEach(h=>{const x=pelEn(h.pid);if(!x)return;out.push('<div class="alert"><p><b>Marqué '+esc(x.t)+' como vista</b> por lo que '+(h.sam?'estuvo en pantalla en la Samsung ':'se reprodujo en la tele ')+fHora(h.t)+' ('+h.min+' min).</p><div class="acts"><button class="btn sm" data-regpok="'+h.id+'">Bien</button><button class="btn ghost sm" data-regpdes="'+h.id+'">Deshacer</button></div></div>')});
   (D.regHechos||[]).forEach(h=>{const w=D.watch.find(z=>z.id===h.wid);if(!w)return;
     out.push('<div class="alert"><p>'+(h.eps.length?'<b>Marqué '+pl(h.eps.length,'episodio')+' de '+esc(w.t)+'</b> por lo que '+(h.sam?'estuvo en pantalla en la Samsung ':'se reprodujo en la tele ')+fHora(h.t)+' ('+h.min+' min). Vas por '+esc(h.ult)+'.':'<b>Vi '+h.min+' min de '+esc(w.t)+'</b> '+fHora(h.t)+': no alcanza para un episodio entero, lo sumo a la próxima.')+'</p><div class="acts"><button class="btn sm" data-regok="'+h.id+'">Bien</button>'+(h.eps.length?'<button class="btn ghost sm" data-regdes="'+h.id+'">Deshacer</button>':'')+'</div></div>')});
@@ -2529,6 +2537,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     case 'sobpel':if(S.sob&&S.sob.L){const z=S.sob.L.P.find(q=>q.id===+d.id);if(z){pelAgregar(z.id,z);sobPintar()}}break;
     case 'extraplan':{const w=D.watch.find(z=>z.id===d.id);if(w){delete w.extra;S.tmenu=null;save();render();toast('“'+w.t+'” ahora cuenta en tu plan')}break}
     case 'extraq':{const w=D.watch.find(z=>z.id===d.id);if(w&&await ask('¿Quitar '+w.t+' de tu lista?','Quitar')){D.watch.splice(D.watch.indexOf(w),1);S.tmenu=null;save();render();toast('Quitada')}break}
+    case 'sintvok':D.sinTvOk=(S.reg||{}).contacto;save();render();break;
     case 'reactivada':{const x=D.subs.find(z=>z.svc===d.svc&&z.baja);if(x){delete x.baja;delete x.bajaSF;save();render();toast(subInfo(x).n+' sigue activa: te aviso cuándo darte de baja')}break}
     case 'tmenu':S.tmenu=S.tmenu===d.id?null:d.id;render();break;
     case 'noopt':D.noOpt=D.noOpt||{};D.noOpt[d.svc]=1;save();render();break;
