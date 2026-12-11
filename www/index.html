@@ -1209,6 +1209,17 @@ async function regParar(){try{await TL().regParar()}catch(e){}D.teleReg=null;D.t
 async function samReg(ip,auto){const M=(D.teles||{})[ip];if(!M||!M.ids||!M.ids.length)return;const on=S.reg&&S.reg.samIp===ip&&!auto;
   try{if(on){await TL().regSamsung({ip:''});D.teleSam=null;toast('Listo, no uso la Samsung')}else{await TL().regSamsung({ip,ids:JSON.stringify(M.ids)});D.teleSam=ip;if(!auto)toast('Listo: uso también la Samsung')}save()}catch(e){toast('No pude: '+(e.message||e))}
   setTimeout(regLeer,800)}
+/* sacar una tele de la lista: deja de usarla para marcar y se olvida de ella */
+async function tvEliminar(ip){const m=(D.teles||{})[ip]||{},n=m.nombre||m.marca||'esta tele';
+  if(!await ask('¿Eliminar '+n+'? Deja de usarse para marcar. Si la querés de nuevo, la buscás y la conectás otra vez.','Eliminar'))return;
+  const R=S.reg||{};
+  try{if(m.marca==='Samsung'&&(R.samIp===ip||D.teleSam===ip))await TL().regSamsung({ip:''});
+    else if(m.marca==='Google TV'&&(R.gIp===ip||D.teleGtv===ip))await TL().regGoogle({ip:''});
+    else if(m.marca==='Roku'&&(R.rIp===ip||D.teleRoku===ip))await TL().regRoku({ip:''});
+    else if(m.marca==='LG'&&D.teleReg===ip){if(R.samIp||R.gIp||R.rIp)await TL().regIniciar({ip:'',reg:''});else await TL().regParar();D.teleReg=null}}catch(e){}
+  if(D.teleSam===ip)D.teleSam=null;if(D.teleGtv===ip)D.teleGtv=null;if(D.teleRoku===ip)D.teleRoku=null;if(D.teleReg===ip)D.teleReg=null;
+  delete D.teles[ip];if(S.tv){S.tv.tvs=S.tv.tvs.filter(t=>t.ip!==ip);delete S.tv.res[ip]}
+  save();scheduleNotifs();render();toast(n+' eliminada');setTimeout(regLeer,500)}
 /* la notificación fija del seguimiento: cómo ocultarla sin apagarlo */
 function vNotifTip(chico){if(!TL()||!TL().notifAjustes)return '';const t='<b>¿Te molesta la notificación de seguimiento? Podemos ocultarla.</b><br><span class="mut">En la pantalla que se abre, apagá “Seguimiento automático”. El marcado sigue funcionando igual.</span>';
   return chico?'<div class="card"><h2>Notificación fija</h2><p style="margin:0;font-size:13px">'+t+'</p><div class="acts"><button class="btn ghost sm" data-act="notifaj">Ocultar la notificación</button></div></div>'
@@ -1243,7 +1254,8 @@ function tvLista(ob){const T=S.tv=S.tv||{tvs:[],log:[],res:{}};Object.entries(D.
       const bts=(T.pin===t.ip?'':'<button class="btn '+(ok?'ghost ':'')+'sm" data-tvver="'+esc(t.ip)+'"'+(T.busy?' disabled':'')+'>'+(T.busy===t.ip?'Conectando…':ok?'Probar conexión':'Conectar')+'</button>')+
       (!ob&&ok&&sam&&TL().regSamsung?'<button class="btn ghost sm" data-samreg="'+esc(t.ip)+'">'+(S.reg&&S.reg.samIp===t.ip?'Dejar de usarla':'Usarla para marcar')+'</button>':'')+
       (!ob&&ok&&rok&&TL().regRoku?'<button class="btn ghost sm" data-rokureg="'+esc(t.ip)+'">'+(S.reg&&S.reg.rIp===t.ip?'Dejar de usarla':'Usarla para marcar')+'</button>':'')+
-      (!ob&&ok&&gtv&&TL().regGoogle?'<button class="btn ghost sm" data-gtvreg="'+esc(t.ip)+'">'+(S.reg&&S.reg.gIp===t.ip?'Dejar de usarla':'Usarla para marcar')+'</button>':'');
+      (!ob&&ok&&gtv&&TL().regGoogle?'<button class="btn ghost sm" data-gtvreg="'+esc(t.ip)+'">'+(S.reg&&S.reg.gIp===t.ip?'Dejar de usarla':'Usarla para marcar')+'</button>':'')+
+      (!ob&&T.pin!==t.ip?'<button class="btn ghost sm" style="color:var(--bad)" data-tvdel="'+esc(t.ip)+'"'+(T.busy?' disabled':'')+'>Eliminar</button>':'');
       return '<div class="tvbox"><p style="margin:0"><b>'+esc(t.nombre)+'</b>'+(ok?' <span class="tag">Conectada</span>':'')+(uso?' <span class="tag" style="color:var(--ok,#4ade80)">Marcando</span>':'')+'</p>'+
       (T.busy===t.ip?'<p class="mut tvnota" style="font-size:14px">Mirá la tele: si aparece un cartel pidiendo permiso, aceptalo con el control.</p>':T.res[t.ip]?'<p class="tvnota" style="font-size:14px">'+T.res[t.ip]+'</p>':'')+
       (ok&&(sam||gtv||rok)&&!ob?'<p class="mut tvnota">Las '+(gtv?'Google TV':rok?'Roku':'Samsung')+' no avisan si algo se está reproduciendo: cuento solo los ratos de más de 15 minutos con una plataforma en pantalla.</p>':'')+
@@ -2401,6 +2413,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(d.regpdes!=null){const h=(D.regPel||[]).find(z=>z.id===d.regpdes);if(h){const x=pelEn(h.pid);if(x)delete x.vista;D.regPel=D.regPel.filter(z=>z!==h);save();render();regDatosEnviar()}return}
   if(d.peliHoy!=null){S.hoyP=S.hoyP||{};S.hoyP[d.peliHoy]=!S.hoyP[d.peliHoy];render();return}
   if(d.samreg!=null){samReg(d.samreg);return}
+  if(d.tvdel!=null){tvEliminar(d.tvdel);return}
    if(d.gtvreg!=null){gtvReg(d.gtvreg);return}
    if(d.aj!=null){S.aj=d.aj;render();scrollTo(0,0);return}
    if(d.depeq!=null){S.depEq=d.depeq;render();return}
