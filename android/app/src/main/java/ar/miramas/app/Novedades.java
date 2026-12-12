@@ -46,7 +46,7 @@ public class Novedades extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent i) {
         String a = i != null ? i.getAction() : null;
-        if (!ACCION.equals(a)) { programar(c); Pregunta.programar(c); return; }
+        if (!ACCION.equals(a)) { programar(c); Pregunta.programar(c); TeleServicio.arrancar(c); TeleServicio.guardia(c); return; }
         final PendingResult pr = goAsync();
         final Context ctx = c.getApplicationContext();
         new Thread(() -> {

@@ -47,6 +47,113 @@ public class TeleServicio extends Service {
     private final Object mon = new Object();
     static volatile TeleServicio inst;
 
+    private static final String[] ROLES = { "ip", "sam_ip", "g_ip", "r_ip" };
+
+    /** Si el seguimiento quedó activo pero el servicio no corre (Android lo cerró, se actualizó la app o se reinició el celular), lo vuelve a arrancar. */
+    static void arrancar(Context c) {
+        try {
+            SharedPreferences p = prefs(c);
+            if (inst != null || !p.getBoolean("activo", false)) return;
+            boolean alguna = false;
+            for (String r : ROLES) if (!p.getString(r, "").isEmpty()) alguna = true;
+            if (!alguna) return;
+            androidx.core.content.ContextCompat.startForegroundService(c, new Intent(c, TeleServicio.class));
+        } catch (Exception e) { /* Android no deja arrancarlo ahora: se reintenta con la próxima alarma o al abrir la app */ }
+    }
+
+    /** Alarma diaria a las 19:50 que revisa que el servicio esté corriendo antes de la noche. */
+    static void guardia(Context c) {
+        try {
+            android.app.AlarmManager am = (android.app.AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+            java.util.Calendar k = java.util.Calendar.getInstance();
+            k.set(java.util.Calendar.HOUR_OF_DAY, 19); k.set(java.util.Calendar.MINUTE, 50); k.set(java.util.Calendar.SECOND, 0);
+            if (k.getTimeInMillis() <= System.currentTimeMillis()) k.add(java.util.Calendar.DAY_OF_YEAR, 1);
+            int fl = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
+            PendingIntent pi = PendingIntent.getBroadcast(c, 3, new Intent(c, TeleDespertar.class).setAction("ar.miramas.app.TELE_GUARDIA"), fl);
+            if (Build.VERSION.SDK_INT >= 23) am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, k.getTimeInMillis(), pi);
+            else am.set(android.app.AlarmManager.RTC_WAKEUP, k.getTimeInMillis(), pi);
+        } catch (Exception e) { }
+    }
+
+    /* ===== Si la tele cambia de dirección en el Wi-Fi (el router le da otra), la busco por su identificador UPnP ===== */
+    static String uuidDe(String usn) {
+        if (usn == null) return "";
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("uuid:([^:]+(?::[^:]+)*?)(?:::|$)", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(usn.trim());
+        return m.find() ? m.group(1).toLowerCase() : "";
+    }
+
+    /** Busca equipos en la red (SSDP) unos segundos: lista de [ip, uuid]. */
+    static java.util.List<String[]> ssdp(Context c, int ms) {
+        java.util.List<String[]> out = new java.util.ArrayList<>();
+        WifiManager.MulticastLock lock = null;
+        java.net.MulticastSocket s = null;
+        try {
+            WifiManager wm = (WifiManager) c.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            if (wm != null) { lock = wm.createMulticastLock("miramas:ssdp"); lock.acquire(); }
+            s = new java.net.MulticastSocket();
+            s.setSoTimeout(400);
+            java.net.InetAddress grp = java.net.InetAddress.getByName("239.255.255.250");
+            for (String st : new String[] { "ssdp:all", "upnp:rootdevice", "roku:ecp" }) {
+                byte[] b = ("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: " + st + "\r\n\r\n").getBytes("UTF-8");
+                s.send(new java.net.DatagramPacket(b, b.length, grp, 1900));
+            }
+            long fin = System.currentTimeMillis() + ms;
+            byte[] buf = new byte[4096];
+            java.util.Set<String> vistos = new java.util.HashSet<>();
+            while (System.currentTimeMillis() < fin) {
+                java.net.DatagramPacket p = new java.net.DatagramPacket(buf, buf.length);
+                try { s.receive(p); } catch (java.net.SocketTimeoutException e) { continue; }
+                String txt = new String(p.getData(), 0, p.getLength(), "UTF-8"), usn = "";
+                for (String l : txt.split("\r?\n")) if (l.toUpperCase().startsWith("USN:")) usn = l.substring(4).trim();
+                String ip = p.getAddress().getHostAddress(), u = uuidDe(usn);
+                if (u.isEmpty() || !vistos.add(ip + "|" + u)) continue;
+                out.add(new String[] { ip, u });
+            }
+        } catch (Exception e) { } finally {
+            if (s != null) s.close();
+            if (lock != null && lock.isHeld()) lock.release();
+        }
+        return out;
+    }
+
+    /** La tele respondió: anoto la hora y, si todavía no lo sé, aprendo sus identificadores. */
+    private void okRol(String r) {
+        SharedPreferences p = prefs(this);
+        long now = System.currentTimeMillis();
+        if (now - p.getLong(r + "_ok", 0) < 60000) return;
+        p.edit().putLong(r + "_ok", now).apply();
+        if (!p.getString(r + "_uu", "").isEmpty() || now - p.getLong(r + "_apr", 0) < 6 * 3600000L) return;
+        p.edit().putLong(r + "_apr", now).apply();
+        final String ip = p.getString(r, "");
+        new Thread(() -> {
+            JSONArray a = new JSONArray();
+            for (String[] x : ssdp(this, 3000)) if (x[0].equals(ip)) a.put(x[1]);
+            if (a.length() > 0 && ip.equals(prefs(this).getString(r, ""))) prefs(this).edit().putString(r + "_uu", a.toString()).apply();
+        }, "aprender").start();
+    }
+
+    /** La tele no respondió: si hace rato que no la encuentro, la busco por la red por si cambió de dirección. */
+    private void revisarIp(String r) {
+        SharedPreferences p = prefs(this);
+        long now = System.currentTimeMillis();
+        String ip = p.getString(r, ""), uu = p.getString(r + "_uu", "");
+        if (ip.isEmpty() || uu.isEmpty() || !enVentana(now)) return;
+        if (now - p.getLong(r + "_ok", 0) < 10 * 60000L || now - p.getLong(r + "_scan", 0) < 15 * 60000L) return;
+        p.edit().putLong(r + "_scan", now).apply();
+        try {
+            JSONArray mios = new JSONArray(uu);
+            java.util.Set<String> set = new java.util.HashSet<>();
+            for (int i = 0; i < mios.length(); i++) set.add(mios.getString(i));
+            for (String[] x : ssdp(this, 3500)) {
+                if (x[0].equals(ip) || !set.contains(x[1])) continue;
+                JSONArray cam = new JSONArray(p.getString("cambios", "[]"));
+                cam.put(new JSONObject().put("viejo", ip).put("nuevo", x[0]));
+                p.edit().putString(r, x[0]).putString("cambios", cam.toString()).putLong(r + "_ok", 0).apply();
+                return;
+            }
+        } catch (Exception e) { }
+    }
+
     /** Lo llama la alarma al empezar una ventana horaria (o el plugin cuando cambian las ventanas). */
     void despertar() { synchronized (mon) { mon.notifyAll(); } }
 
@@ -128,6 +235,7 @@ public class TeleServicio extends Service {
         notificar("Anoto qué plataforma está abierta y cuánto tiempo");
         prefs(this).edit().putBoolean("activo", true).remove("error").apply();
         inst = this;
+        guardia(this);
         if (hilo == null) {
             vivo = true;
             hilo = new Thread(this::bucle, "tele");
@@ -210,6 +318,7 @@ public class TeleServicio extends Service {
             notificar("Anoto qué plataforma está abierta y cuánto tiempo");
             boolean conecto = false;
             try { conecto = sesionTv(); } catch (InterruptedException e) { return; } catch (Exception e) { /* reintenta */ }
+            if (conecto) okRol("ip"); else revisarIp("ip");
             SharedPreferences p = prefs(this);
             cerrarSesion(p.getLong("act_visto", System.currentTimeMillis()));
             try { esperar(conecto ? 5000 : 60000); } catch (InterruptedException e) { return; }
@@ -387,6 +496,7 @@ public class TeleServicio extends Service {
                             if (r.code() == 200 && r.body() != null && new JSONObject(r.body().string()).optBoolean("visible", false)) { vis = x.getString(0); break; }
                         } catch (Exception e) { /* tele apagada o sin red */ }
                     }
+                    if (alguna) okRol("sam_ip"); else revisarIp("sam_ip");
                     if (!alguna) cerrarS(p.getLong("s_visto", now));
                     else if (vis == null) cerrarS(now);
                     else registrarS(vis);
@@ -444,7 +554,7 @@ public class TeleServicio extends Service {
                             if (GoogleTv.esSistema(pk)) cerrarG(System.currentTimeMillis()); else registrarG(pk);
                         }
                         public void encendida(boolean si) { if (!si) cerrarG(System.currentTimeMillis()); }
-                        public void vivo() { tocarG(); }
+                        public void vivo() { tocarG(); okRol("g_ip"); }
                         public boolean seguir() { return vivo && (enVentana(System.currentTimeMillis()) || !prefs(TeleServicio.this).getString("g_app", "").isEmpty()); }
                         public void equipo(String marca, String modelo) { p.edit().putString("g_equipo", (marca + " " + modelo).trim()).apply(); }
                     });
@@ -452,7 +562,7 @@ public class TeleServicio extends Service {
                     /* la tele se reseteó o borró el permiso: hay que volver a emparejar desde la app */
                     p.edit().putString("g_error", "emparejar").apply();
                     espera = 10 * 60000L;
-                } catch (Exception e) { /* tele apagada o fuera del Wi-Fi */ }
+                } catch (Exception e) { /* tele apagada o fuera del Wi-Fi */ revisarIp("g_ip"); }
                 cerrarG(prefs(this).getLong("g_visto", System.currentTimeMillis()));
                 Procesador.procesar(this);
                 Thread.sleep(espera);
@@ -504,6 +614,7 @@ public class TeleServicio extends Service {
                 long now = System.currentTimeMillis();
                 if (!ip.isEmpty() && enVentana(now)) {
                     String[] st = rokuEstado(cliente(), ip);
+                    if (st != null) okRol("r_ip"); else revisarIp("r_ip");
                     if (st == null) cerrarR(p.getLong("r_visto", now));
                     else if (st[0].isEmpty()) cerrarR(now);
                     else registrarR(st[0]);

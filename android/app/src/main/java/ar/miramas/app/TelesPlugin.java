@@ -155,6 +155,7 @@ public class TelesPlugin extends Plugin {
                     o.put("server", server);
                     o.put("st", st);
                     o.put("location", cab(txt, "LOCATION"));
+                    o.put("uu", TeleServicio.uuidDe(cab(txt, "USN")));
                     out.put(o);
                 }
                 s.close();
@@ -273,8 +274,19 @@ public class TelesPlugin extends Plugin {
         call.resolve();
     }
 
+    /** Al cambiar la tele de un rol, olvido sus identificadores viejos; si la app los sabe, los guardo para encontrarla si cambia de dirección. */
+    private void rolIp(String r, String ip, PluginCall call) {
+        android.content.SharedPreferences p = TeleServicio.prefs(getContext());
+        android.content.SharedPreferences.Editor e = p.edit();
+        if (!ip.equals(p.getString(r, ""))) e.remove(r + "_uu").remove(r + "_ok").remove(r + "_apr").remove(r + "_scan");
+        String uu = call.getString("uu", "");
+        if (uu != null && uu.length() > 2 && !ip.isEmpty()) e.putString(r + "_uu", uu);
+        e.apply();
+    }
+
     @PluginMethod
     public void regIniciar(PluginCall call) {
+        rolIp("ip", call.getString("ip", ""), call);
         TeleServicio.prefs(getContext()).edit().putString("ip", call.getString("ip", "")).putString("reg", call.getString("reg", "")).apply();
         android.content.Intent i = new android.content.Intent(getContext(), TeleServicio.class);
         try {
@@ -319,6 +331,11 @@ public class TelesPlugin extends Plugin {
         r.put("rIp", p.getString("r_ip", ""));
         r.put("rApp", p.getString("r_app", ""));
         r.put("rDesde", p.getLong("r_desde", 0));
+        /* teles que cambiaron de dirección (se leen una vez) */
+        r.put("cambios", p.getString("cambios", "[]"));
+        p.edit().remove("cambios").apply();
+        r.put("corre", TeleServicio.inst != null);
+        TeleServicio.arrancar(getContext());
         call.resolve(r);
     }
 
@@ -332,8 +349,9 @@ public class TelesPlugin extends Plugin {
 
     @PluginMethod
     public void regSamsung(PluginCall call) {
-        android.content.SharedPreferences.Editor e = TeleServicio.prefs(getContext()).edit();
         String ip = call.getString("ip", "");
+        rolIp("sam_ip", ip, call);
+        android.content.SharedPreferences.Editor e = TeleServicio.prefs(getContext()).edit();
         if (ip.isEmpty()) e.remove("sam_ip").remove("sam_ids"); else e.putString("sam_ip", ip).putString("sam_ids", call.getString("ids", "[]"));
         e.apply();
         if (!ip.isEmpty()) {
@@ -442,8 +460,9 @@ public class TelesPlugin extends Plugin {
     /** Usa (o deja de usar) la Google TV para el seguimiento automático. */
     @PluginMethod
     public void regGoogle(PluginCall call) {
-        android.content.SharedPreferences.Editor e = TeleServicio.prefs(getContext()).edit();
         String ip = call.getString("ip", "");
+        rolIp("g_ip", ip, call);
+        android.content.SharedPreferences.Editor e = TeleServicio.prefs(getContext()).edit();
         if (ip.isEmpty()) e.remove("g_ip").remove("g_error"); else e.putString("g_ip", ip).remove("g_error");
         e.apply();
         if (!ip.isEmpty()) {
@@ -456,8 +475,9 @@ public class TelesPlugin extends Plugin {
     /** Usa (o deja de usar) la Roku para el seguimiento automático. */
     @PluginMethod
     public void regRoku(PluginCall call) {
-        android.content.SharedPreferences.Editor e = TeleServicio.prefs(getContext()).edit();
         String ip = call.getString("ip", "");
+        rolIp("r_ip", ip, call);
+        android.content.SharedPreferences.Editor e = TeleServicio.prefs(getContext()).edit();
         if (ip.isEmpty()) e.remove("r_ip"); else e.putString("r_ip", ip);
         e.apply();
         if (!ip.isEmpty()) {

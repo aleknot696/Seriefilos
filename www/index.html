@@ -1116,7 +1116,7 @@ async function redLocalOk(){if(!TL().redLocal)return true;try{let r=await TL().r
 async function tvBuscar(){S.tv={busy:'buscar',tvs:[],log:[],res:{}};render();
   if(!await redLocalOk()){S.tv.busy='';S.tv.log.push('Para encontrar la tele necesito el permiso de “Dispositivos cercanos” (red local). Tocá Buscar de nuevo y aceptalo.');render();return}
   try{const r=await TL().buscar({ms:4000}),g={};
-    (r.tvs||[]).forEach(t=>{const x=g[t.ip]=g[t.ip]||{ip:t.ip,txt:''};x.txt+=' '+t.server+' '+t.st+' '+t.location});
+    (r.tvs||[]).forEach(t=>{const x=g[t.ip]=g[t.ip]||{ip:t.ip,txt:'',uu:[]};x.txt+=' '+t.server+' '+t.st+' '+t.location;if(t.uu&&!x.uu.includes(t.uu))x.uu.push(t.uu)});
     /* Google TV / Android TV (TCL, Philips, RCA, BGH, Noblex, Chromecast): se reconocen porque atienden el control remoto en el 6466 */
     if(TL().gtvProbar)await Promise.all(Object.values(g).filter(x=>!/webos|lge|samsung|tizen|roku/i.test(x.txt)).map(async x=>{try{const r=await TL().puerto({ip:x.ip,puerto:6466,timeout:1500});if(r.abierto)x.gtv=true}catch(e){}}));
     for(const x of Object.values(g)){x.marca=/webos|lge/i.test(x.txt)?'LG':/samsung|tizen/i.test(x.txt)?'Samsung':/roku/i.test(x.txt)&&TL().regRoku?'Roku':x.gtv?'Google TV':'';if(!x.marca)continue;x.nombre=x.marca;
@@ -1124,6 +1124,7 @@ async function tvBuscar(){S.tv={busy:'buscar',tvs:[],log:[],res:{}};render();
       else if(x.gtv){const loc=(x.txt.match(/https?:\/\/\S+/)||[])[0];if(loc)try{const h=await TL().http({url:loc,timeout:3000}),fn=(h.body||'').match(/<friendlyName>([^<]+)</i);if(fn)x.nombre=fn[1].trim()}catch(e){}}
       if(x.marca==='Samsung'){try{const h=await TL().http({url:'http://'+x.ip+':8001/api/v2/'}),j=JSON.parse(h.body||'{}');if(j.device)x.nombre=(j.device.name||'Samsung')+(j.device.modelName?' ('+j.device.modelName+')':'')}catch(e){}}
       S.tv.tvs.push(x)}
+    tvReubicar();
     if(!S.tv.tvs.length){S.tv.log.push('No encontré teles compatibles (LG, Samsung, Google TV o Roku). ¿El celular está en el mismo Wi-Fi y las teles prendidas?');const n=Object.keys(g).length;if(n)S.tv.log.push('Respondieron '+pl(n,'aparato')+' que no son teles.')}}
   catch(e){S.tvRaw=String(e.message||e);S.tv.log.push('No pude buscar teles. Fijate que el celular esté en el Wi-Fi de casa y probá de nuevo.')}
   S.tv.busy='';render()}
@@ -1175,7 +1176,7 @@ async function gtvCodigo(){const T=S.tv,ip=T&&T.pin;if(!ip)return;const c=(T.pin
   const M=(D.teles||{})[ip];if(M)M.par=1;save();T.res[ip]='<b class="ok">Emparejada.</b>';render();tvVer(ip)}
 async function gtvCancelar(){const T=S.tv;if(!T)return;try{await TL().gtvCancelar()}catch(e){}if(T.pin)T.res[T.pin]='';T.pin=null;T.pinV='';render()}
 async function gtvReg(ip,auto){const M=(D.teles||{})[ip];if(!M||!M.par)return;const on=S.reg&&S.reg.gIp===ip&&!auto;
-  try{if(on){await TL().regGoogle({ip:''});D.teleGtv=null;toast('Listo, no uso la Google TV')}else{await TL().regGoogle({ip});D.teleGtv=ip;if(!auto)toast('Listo: uso también la Google TV')}save()}catch(e){toast('No pude: '+(e.message||e))}
+  try{if(on){await TL().regGoogle({ip:''});D.teleGtv=null;toast('Listo, no uso la Google TV')}else{await TL().regGoogle({ip,uu:tvUU(ip)});D.teleGtv=ip;if(!auto)toast('Listo: uso también la Google TV')}save()}catch(e){toast('No pude: '+(e.message||e))}
   setTimeout(regLeer,800)}
 /* Roku: no pide emparejar, pero de fábrica viene con el control desde apps en “Limitado” */
 async function rokuVer(tv,M){const h=await TL().http({url:'http://'+tv.ip+':8060/query/active-app',timeout:5000});
@@ -1184,10 +1185,28 @@ async function rokuVer(tv,M){const h=await TL().http({url:'http://'+tv.ip+':8060
   M.ok=1;const a=((h.body||'').match(/<app[^>]*>([^<]*)<\/app>/)||[])[1]||'',v=a&&svcFromNet(a);
   return '<b class="ok">Conectada.</b> '+(v?'Ahora tiene abierto <b>'+esc(svcName(v))+'</b>.':'Abrí una plataforma en la tele y tocá Probar para ver que la reconozco.')}
 async function rokuReg(ip,auto){const M=(D.teles||{})[ip];if(!M||!M.ok)return;const on=S.reg&&S.reg.rIp===ip&&!auto;
-  try{if(on){await TL().regRoku({ip:''});D.teleRoku=null;toast('Listo, no uso la Roku')}else{await TL().regRoku({ip});D.teleRoku=ip;if(!auto)toast('Listo: uso también la Roku')}save()}catch(e){toast('No pude: '+(e.message||e))}
+  try{if(on){await TL().regRoku({ip:''});D.teleRoku=null;toast('Listo, no uso la Roku')}else{await TL().regRoku({ip,uu:tvUU(ip)});D.teleRoku=ip;if(!auto)toast('Listo: uso también la Roku')}save()}catch(e){toast('No pude: '+(e.message||e))}
   setTimeout(regLeer,800)}
 const SAMIDS0=[['Netflix','3201907018807'],['Netflix','11101200001'],['Prime Video','3201910019365'],['Prime Video','3201512006785'],['Disney+','3201901017640'],['Apple TV','3201807016597'],['HBO Max','3201601007230'],['HBO Max','3202301029760'],['Paramount+','3201710014981'],['Crunchyroll','3201703012079'],['YouTube','111299001912']];
-async function tvVer(ip){const tv=S.tv.tvs.find(t=>t.ip===ip);if(!tv)return;D.teles=D.teles||{};const M=D.teles[ip]=D.teles[ip]||{marca:tv.marca};
+/* la tele cambió de dirección en el Wi-Fi (el router le dio otra): la reconozco por su identificador y paso todo a la dirección nueva */
+const tvUU=ip=>JSON.stringify(((D.teles||{})[ip]||{}).uu||[]);
+function tvMover(a,b,nat){D.teles=D.teles||{};const M=D.teles[a];if(!M||a===b)return;D.teles[b]=Object.assign({},D.teles[b]||{},M);delete D.teles[a];if(S.tvVivo)delete S.tvVivo[a];
+  if(S.tv&&S.tv.res){delete S.tv.res[a]}
+  const N=D.teles[b];
+  if(D.teleReg===a){D.teleReg=b;if(!nat)TL().regIniciar({ip:b,reg:N.reg||'',uu:tvUU(b)}).catch(()=>{})}
+  if(D.teleSam===a){D.teleSam=b;if(!nat)TL().regSamsung({ip:b,ids:JSON.stringify(N.ids||[]),uu:tvUU(b)}).catch(()=>{})}
+  if(D.teleGtv===a){D.teleGtv=b;if(!nat)TL().regGoogle({ip:b,uu:tvUU(b)}).catch(()=>{})}
+  if(D.teleRoku===a){D.teleRoku=b;if(!nat)TL().regRoku({ip:b,uu:tvUU(b)}).catch(()=>{})}
+  save();toast((N.nombre||N.marca||'La tele')+' cambió de dirección en el Wi-Fi: ya la actualicé');if(!nat)setTimeout(regLeer,800)}
+function tvReubicar(){const sav=D.teles=D.teles||{},L=S.tv.tvs;
+  L.forEach(x=>{if(sav[x.ip]&&x.uu&&x.uu.length)sav[x.ip].uu=x.uu});
+  L.forEach(x=>{if(sav[x.ip])return;const uu=x.uu||[];
+    let old=Object.keys(sav).find(ip=>sav[ip].marca===x.marca&&(sav[ip].uu||[]).some(u=>uu.includes(u)));
+    /* teles guardadas antes de que anotara el identificador: si hay una sola de esa marca que no apareció y una sola nueva, es la misma */
+    if(!old){const c=Object.keys(sav).filter(ip=>sav[ip].marca===x.marca&&!(sav[ip].uu||[]).length&&!L.some(t=>t.ip===ip)),n=L.filter(t=>t.marca===x.marca&&!sav[t.ip]);if(c.length===1&&n.length===1)old=c[0]}
+    if(old){if(uu.length)sav[old].uu=uu;tvMover(old,x.ip,false);if(sav[x.ip].nombre)x.nombre=sav[x.ip].nombre}});
+  save()}
+async function tvVer(ip){const tv=S.tv.tvs.find(t=>t.ip===ip);if(!tv)return;D.teles=D.teles||{};const M=D.teles[ip]=D.teles[ip]||{marca:tv.marca};if(tv.uu&&tv.uu.length)M.uu=tv.uu;
   S.tv.busy=ip;S.tv.res[ip]='';render();
   if(tv.nombre)M.nombre=tv.nombre;
   try{S.tv.res[ip]=await(tv.marca==='LG'?lgVer(tv,M):tv.marca==='Google TV'?gtvVer(tv,M):tv.marca==='Roku'?rokuVer(tv,M):samVer(tv,M));save();
@@ -1200,14 +1219,14 @@ async function tvVer(ip){const tv=S.tv.tvs.find(t=>t.ip===ip);if(!tv)return;D.te
 const hhmm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 const tvNoPlat=a=>/^com\.webos\.app\.(home|homeconnect|launcher|livetv|hdmi|inputcommon|discovery|tvhotkey|channelsetting|softwareupdate)|^com\.webos\.app\.|^$/.test(a);
 const tvNom=a=>{const v=svcFromNet(a);return v?svcName(v):/launcher/.test(a)?'Inicio de la tele':tvNoPlat(a)?(/home|launcher/.test(a)?'Inicio de la tele':/livetv/.test(a)?'TV en vivo':/hdmi/.test(a)?'Entrada HDMI':'Otra app'):(/^[\w-]+(\.[\w-]+)+$/.test(a)?'Otra app':a)};
-async function regLeer(){if(!TL()||!TL().regLeer)return;try{const r=await TL().regLeer();let L=[];try{L=JSON.parse(r.sesiones||'[]')}catch(e){}S.reg={activo:r.activo,contacto:r.contacto,L,app:r.app,desde:r.desde,visto:r.visto,error:r.error,rep:+r.rep||0,repDesde:+r.repDesde||0,md:r.md||'',mdOk:!!r.mdOk,samIp:r.samIp||'',sApp:r.sApp||'',sDesde:+r.sDesde||0,gIp:r.gIp||'',gApp:r.gApp||'',gDesde:+r.gDesde||0,gError:r.gError||'',rIp:r.rIp||'',rApp:r.rApp||'',rDesde:+r.rDesde||0};if(S.route==='ajustes')render();await regProcesar();regVentEnviar()}catch(e){}}
+async function regLeer(){if(!TL()||!TL().regLeer)return;try{const r=await TL().regLeer();let L=[];try{L=JSON.parse(r.sesiones||'[]')}catch(e){}S.reg={activo:r.activo,contacto:r.contacto,L,app:r.app,desde:r.desde,visto:r.visto,error:r.error,rep:+r.rep||0,repDesde:+r.repDesde||0,md:r.md||'',mdOk:!!r.mdOk,samIp:r.samIp||'',sApp:r.sApp||'',sDesde:+r.sDesde||0,gIp:r.gIp||'',gApp:r.gApp||'',gDesde:+r.gDesde||0,gError:r.gError||'',rIp:r.rIp||'',rApp:r.rApp||'',rDesde:+r.rDesde||0};try{JSON.parse(r.cambios||'[]').forEach(c=>tvMover(c.viejo,c.nuevo,true))}catch(e){}if(S.route==='ajustes')render();await regProcesar();regVentEnviar()}catch(e){}}
 async function regIniciar(ip,auto){const M=(D.teles||{})[ip];if(!M)return;
   if(!M.reg){if(auto)return;const tv={ip,marca:'LG'};S.tv=S.tv||{tvs:[],log:[],res:{}};S.tv.busy=ip;render();try{S.tv.res[ip]=await lgVer(tv,M);save()}catch(e){S.tv.res[ip]='<span class="bad">'+esc(tvErr(e,tv))+'</span>';S.tv.busy='';render();return}S.tv.busy=''}
-  try{await TL().regIniciar({ip,reg:M.reg});D.teleReg=ip;save();scheduleNotifs();if(!auto)toast('Listo: marcado automático activo')}catch(e){S.tvRaw=String(e.message||e);toast('No pude activar el marcado automático')}
+  try{await TL().regIniciar({ip,reg:M.reg,uu:tvUU(ip)});D.teleReg=ip;save();scheduleNotifs();if(!auto)toast('Listo: marcado automático activo')}catch(e){S.tvRaw=String(e.message||e);toast('No pude activar el marcado automático')}
   setTimeout(regLeer,800)}
 async function regParar(){try{await TL().regParar()}catch(e){}D.teleReg=null;D.teleSam=null;D.teleGtv=null;D.teleRoku=null;save();scheduleNotifs();setTimeout(regLeer,300)}
 async function samReg(ip,auto){const M=(D.teles||{})[ip];if(!M||!M.ids||!M.ids.length)return;const on=S.reg&&S.reg.samIp===ip&&!auto;
-  try{if(on){await TL().regSamsung({ip:''});D.teleSam=null;toast('Listo, no uso la Samsung')}else{await TL().regSamsung({ip,ids:JSON.stringify(M.ids)});D.teleSam=ip;if(!auto)toast('Listo: uso también la Samsung')}save()}catch(e){toast('No pude: '+(e.message||e))}
+  try{if(on){await TL().regSamsung({ip:''});D.teleSam=null;toast('Listo, no uso la Samsung')}else{await TL().regSamsung({ip,ids:JSON.stringify(M.ids),uu:tvUU(ip)});D.teleSam=ip;if(!auto)toast('Listo: uso también la Samsung')}save()}catch(e){toast('No pude: '+(e.message||e))}
   setTimeout(regLeer,800)}
 /* sacar una tele de la lista: deja de usarla para marcar y se olvida de ella */
 async function tvEliminar(ip){const m=(D.teles||{})[ip]||{},n=m.nombre||m.marca||'esta tele';
