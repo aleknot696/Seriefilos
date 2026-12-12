@@ -172,6 +172,8 @@ public class TeleServicio extends Service {
         } catch (Exception e) { return new long[0][2]; }
     }
 
+    boolean ventanaAhora() { return enVentana(System.currentTimeMillis()); }
+
     private boolean enVentana(long now) {
         long[][] v = ventanas();
         if (v.length == 0) return true;
