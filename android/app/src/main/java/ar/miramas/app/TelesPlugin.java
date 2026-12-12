@@ -316,6 +316,7 @@ public class TelesPlugin extends Plugin {
         r.put("visto", p.getLong("act_visto", 0));
         r.put("error", p.getString("error", ""));
         r.put("samIp", p.getString("sam_ip", ""));
+        r.put("lgIp", p.getString("ip", ""));
         r.put("sApp", p.getString("s_app", ""));
         r.put("sDesde", p.getLong("s_desde", 0));
         r.put("rep", p.getLong("act_rep", 0));
