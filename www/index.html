@@ -54,6 +54,7 @@ input,select{font-size:16px;border:1px solid var(--line);border-radius:10px;padd
 .row input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--btn)}
 .alert{background:#1f1a08;border:1px solid #4d3f0c;border-radius:12px;padding:12px 14px;margin-bottom:10px}
 .alert p{margin:0}
+.alert.urg{display:block}
 .verd{border-radius:12px;padding:10px 12px;margin-top:10px;background:var(--soft)}
 body:before{content:'';position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--bg);z-index:40}nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:9;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
 nav.tabs a{flex:1;text-decoration:none;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px 10px;font-size:11.5px;min-height:56px}
@@ -1219,7 +1220,7 @@ async function tvVer(ip){const tv=S.tv.tvs.find(t=>t.ip===ip);if(!tv)return;D.te
 const hhmm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 const tvNoPlat=a=>/^com\.webos\.app\.(home|homeconnect|launcher|livetv|hdmi|inputcommon|discovery|tvhotkey|channelsetting|softwareupdate)|^com\.webos\.app\.|^$/.test(a);
 const tvNom=a=>{const v=svcFromNet(a);return v?svcName(v):/launcher/.test(a)?'Inicio de la tele':tvNoPlat(a)?(/home|launcher/.test(a)?'Inicio de la tele':/livetv/.test(a)?'TV en vivo':/hdmi/.test(a)?'Entrada HDMI':'Otra app'):(/^[\w-]+(\.[\w-]+)+$/.test(a)?'Otra app':a)};
-async function regLeer(){if(!TL()||!TL().regLeer)return;try{const r=await TL().regLeer();let L=[];try{L=JSON.parse(r.sesiones||'[]')}catch(e){}S.reg={activo:r.activo,contacto:r.contacto,L,app:r.app,desde:r.desde,visto:r.visto,error:r.error,rep:+r.rep||0,repDesde:+r.repDesde||0,md:r.md||'',mdOk:!!r.mdOk,samIp:r.samIp||'',sApp:r.sApp||'',sDesde:+r.sDesde||0,gIp:r.gIp||'',gApp:r.gApp||'',gDesde:+r.gDesde||0,gError:r.gError||'',rIp:r.rIp||'',rApp:r.rApp||'',rDesde:+r.rDesde||0};try{JSON.parse(r.cambios||'[]').forEach(c=>tvMover(c.viejo,c.nuevo,true))}catch(e){}if(S.route==='ajustes')render();await regProcesar();regVentEnviar()}catch(e){}}
+async function regLeer(){if(!TL()||!TL().regLeer)return;try{const r=await TL().regLeer();let L=[];try{L=JSON.parse(r.sesiones||'[]')}catch(e){}S.reg={activo:r.activo,contacto:r.contacto,L,app:r.app,desde:r.desde,visto:r.visto,error:r.error,rep:+r.rep||0,repDesde:+r.repDesde||0,md:r.md||'',mdOk:!!r.mdOk,samIp:r.samIp||'',sApp:r.sApp||'',sDesde:+r.sDesde||0,gIp:r.gIp||'',gApp:r.gApp||'',gDesde:+r.gDesde||0,gError:r.gError||'',rIp:r.rIp||'',rApp:r.rApp||'',rDesde:+r.rDesde||0,corre:r.corre!==false};if(S.reg.activo&&!S.reg.corre&&!S.regReint&&!S.regAuto){S.regReint=S.regAuto=1;setTimeout(()=>{regLeer().then(()=>{S.regReint=0;S.regAuto=0;if(S.route==='ajustes')render()})},2500)}try{JSON.parse(r.cambios||'[]').forEach(c=>tvMover(c.viejo,c.nuevo,true))}catch(e){}if(S.route==='ajustes')render();await regProcesar();regVentEnviar()}catch(e){}}
 async function regIniciar(ip,auto){const M=(D.teles||{})[ip];if(!M)return;
   if(!M.reg){if(auto)return;const tv={ip,marca:'LG'};S.tv=S.tv||{tvs:[],log:[],res:{}};S.tv.busy=ip;render();try{S.tv.res[ip]=await lgVer(tv,M);save()}catch(e){S.tv.res[ip]='<span class="bad">'+esc(tvErr(e,tv))+'</span>';S.tv.busy='';render();return}S.tv.busy=''}
   try{await TL().regIniciar({ip,reg:M.reg,uu:tvUU(ip)});D.teleReg=ip;save();scheduleNotifs();if(!auto)toast('Listo: marcado automático activo')}catch(e){S.tvRaw=String(e.message||e);toast('No pude activar el marcado automático')}
@@ -1247,7 +1248,8 @@ function vRegistro(){const R=S.reg;if(!TL()||!TL().regLeer)return '';const lg=Ob
   if(!R){setTimeout(regLeer,0);return ''}
   const ip=D.teleReg||(lg[0]||[])[0],hoy=new Date();hoy.setHours(0,0,0,0);const desde=hoy.getTime()-864e5*2;
   const L=R.L.filter(s=>s.hasta>=desde).slice().reverse();
-  let h=batAviso()+'<div class="card"><h2>Marcado automático <span class="tag">'+(R.activo?'Activo':'En pausa')+'</span></h2>'+
+  let h=batAviso()+'<div class="card"><h2>Marcado automático '+(!R.activo?'<span class="tag">En pausa</span>':R.corre?'<span class="tag" style="color:var(--ok,#4ade80)">Funcionando</span>':'<span class="tag" style="color:#fbbf24">Detenido</span>')+'</h2>'+
+    (R.activo&&!R.corre?'<div class="alert" style="margin:8px 0 0"><p><b>Está encendido, pero Android lo cerró.</b> '+(S.regReint?'Lo estoy volviendo a abrir…':'No pude volver a abrirlo solo. Tocá el botón; si se repite, revisá que la batería de Mirá+ esté en "Sin restricciones".')+'</p>'+(S.regReint?'':'<div class="acts"><button class="btn sm" data-act="regreabrir">Volver a encenderlo</button></div>')+'</div>':'')+
     '<p class="mut" style="margin:4px 0 0;font-size:13px">Mientras está activo, el celular queda atento a la tele y anota qué plataforma estuvo abierta y cuánto tiempo; con eso marco solo los episodios que viste. Usá la tele normal. Gasta un poco de batería; lo pausás cuando quieras.</p>'+
     '<div class="acts">'+(R.activo?'<button class="btn ghost sm" data-act="regparar">Pausar el marcado</button>':ip?'<button class="btn sm" data-regini="'+esc(ip)+'">Activar el marcado</button>':'')+'</div>'+
     '<p style="margin:12px 0 0;font-size:13px">'+(habHoras()?'Tu horario de series: <b>'+esc(habTxt())+'</b>. Estoy atento todas las noches de 20 a 3 h, desde 2 horas antes de tu horario y en los partidos de los deportes que seguís; el resto del día descanso.':'Todavía estoy aprendiendo tu horario de series (necesito unos 4 días con algo visto). Mientras tanto estoy atento todo el día.')+'</p>'+
@@ -2556,6 +2558,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     case 'sobpel':if(S.sob&&S.sob.L){const z=S.sob.L.P.find(q=>q.id===+d.id);if(z){pelAgregar(z.id,z);sobPintar()}}break;
     case 'extraplan':{const w=D.watch.find(z=>z.id===d.id);if(w){delete w.extra;S.tmenu=null;save();render();toast('“'+w.t+'” ahora cuenta en tu plan')}break}
     case 'extraq':{const w=D.watch.find(z=>z.id===d.id);if(w&&await ask('¿Quitar '+w.t+' de tu lista?','Quitar')){D.watch.splice(D.watch.indexOf(w),1);S.tmenu=null;save();render();toast('Quitada')}break}
+    case 'regreabrir':S.regReint=1;render();regLeer().then(()=>setTimeout(()=>{regLeer().then(()=>{S.regReint=0;render()})},2500));break;
     case 'sintvok':D.sinTvOk=(S.reg||{}).contacto;save();render();break;
     case 'reactivada':{const x=D.subs.find(z=>z.svc===d.svc&&z.baja);if(x){delete x.baja;delete x.bajaSF;save();render();toast(subInfo(x).n+' sigue activa: te aviso cuándo darte de baja')}break}
     case 'tmenu':S.tmenu=S.tmenu===d.id?null:d.id;render();break;
