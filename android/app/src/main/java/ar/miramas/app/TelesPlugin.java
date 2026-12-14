@@ -530,6 +530,16 @@ public class TelesPlugin extends Plugin {
         call.resolve();
     }
 
+    /** Series que se sumaron a Vuelven con el + del widget (se leen una vez). */
+    @PluginMethod
+    public void widPendientes(PluginCall call) {
+        android.content.SharedPreferences p = Estrenos.prefs(getContext());
+        JSObject r = new JSObject();
+        r.put("L", p.getString("agregar", "[]"));
+        p.edit().remove("agregar").apply();
+        call.resolve(r);
+    }
+
     /** Abre los ajustes de Android de la notificación fija del seguimiento, para poder ocultarla. */
     @PluginMethod
     public void notifAjustes(PluginCall call) {

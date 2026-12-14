@@ -22,11 +22,11 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Baja de TVmaze los estrenos de las próximas dos semanas (episodio 1 de cada temporada)
+ * Baja de TVmaze los estrenos de los próximos 45 días (episodio 1 de cada temporada)
  * y las carátulas, para los widgets. Corre dos veces por día con internet, aunque la app esté cerrada.
  */
 public class EstrenosJob extends JobService {
-    static final int PERIODICO = 71, YA = 72;
+    static final int PERIODICO = 71, YA = 72, DIAS = 45;
     private static final Pattern NODESC = Pattern.compile("talk show|news|sports|award show", Pattern.CASE_INSENSITIVE);
     private static final String[][] MAPA = {
         {"^netflix$", "netflix"}, {"^(hbo|hbo max|max)$", "hbo"}, {"^disney\\+$", "disney"}, {"prime video", "prime"},
@@ -87,16 +87,15 @@ public class EstrenosJob extends JobService {
         SharedPreferences p = Estrenos.prefs(c);
         String hoy = Estrenos.dia(0);
         OkHttpClient h = cli();
-        boolean fresco = hoy.equals(p.getString("dia", "")) && p.getInt("n", 0) >= 14;
+        boolean fresco = hoy.equals(p.getString("dia", "")) && p.getInt("n", 0) >= DIAS;
         if (!fresco) {
             JSONArray out = new JSONArray();
             Set<String> visto = new HashSet<>();
             int err = 0, n = 0;
-            for (int i = 0; i < 14; i++) {
+            for (int i = 0; i < DIAS; i++) {
                 String f = Estrenos.dia(i);
                 String[] us = {
-                    "https://api.tvmaze.com/schedule/web?country=&date=" + f,
-                    "https://api.tvmaze.com/schedule/web?country=US&date=" + f,
+                    "https://api.tvmaze.com/schedule/web?date=" + f,
                     "https://api.tvmaze.com/schedule?country=US&date=" + f};
                 for (String u : us) {
                     try {
@@ -124,7 +123,7 @@ public class EstrenosJob extends JobService {
                 if (err >= 3 && out.length() == 0) break;
                 n = i + 1;
             }
-            if (out.length() > 0 || n >= 14)
+            if (out.length() > 0 || n >= DIAS)
                 p.edit().putString("items", out.toString()).putString("dia", hoy).putInt("n", n).apply();
         }
         bajarCaratulas(c, h);
@@ -134,9 +133,15 @@ public class EstrenosJob extends JobService {
     static void bajarCaratulas(Context c, OkHttpClient h) {
         File dir = Estrenos.carpeta(c);
         Set<String> usar = new HashSet<>();
-        for (int off = 0; off < 2; off++) {
-            List<Estrenos.Item> L = Estrenos.semana(c, off);
-            for (int i = 0; i < Math.min(L.size(), 12); i++) {
+        {
+            List<Estrenos.Item> T = Estrenos.todos(c), L = new java.util.ArrayList<>(Estrenos.elegir(T, 4, 75));
+            for (Estrenos.Item x : Estrenos.elegir(T, 7, 200)) if (!L.contains(x)) L.add(x);
+            for (String sv : Estrenos.plataformas(T)) {
+                List<Estrenos.Item> F2 = new java.util.ArrayList<>();
+                for (Estrenos.Item x : T) if (sv.equals(x.svc)) F2.add(x);
+                for (Estrenos.Item x : Estrenos.elegir(F2, 7, 200)) if (!L.contains(x)) L.add(x);
+            }
+            for (int i = 0; i < Math.min(L.size(), 60); i++) {
                 Estrenos.Item x = L.get(i);
                 usar.add(x.sid + ".jpg");
                 File f = new File(dir, x.sid + ".jpg");
@@ -165,7 +170,8 @@ public class EstrenosJob extends JobService {
             JSONArray it = d.optJSONArray("it");
             d.remove("it");
             e.putString("app", d.toString());
-            if (it != null && it.length() > 0) e.putString("items", it.toString()).putString("dia", Estrenos.dia(0)).putInt("n", 14);
+            /* los estrenos de Descubrir (14 días) sirven solo mientras el widget no bajó los suyos (45 días) */
+            if (it != null && it.length() > 0 && !Estrenos.prefs(c).contains("items")) e.putString("items", it.toString()).putString("dia", Estrenos.dia(0)).putInt("n", 14);
             e.apply();
         } catch (Exception x) { }
         if (Estrenos.hayWidgets(c)) {

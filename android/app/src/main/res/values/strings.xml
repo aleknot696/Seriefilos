@@ -4,6 +4,12 @@
     <string name="title_activity_main">Mirá+</string>
     <string name="package_name">ar.miramas.app</string>
     <string name="custom_url_scheme">ar.miramas.app</string>
+    <string name="wid_titulo">Próximos estrenos</string>
+    <string name="wid_todas_plat">Todas las plataformas</string>
+    <string name="wid_todas">Todas ▾</string>
+    <string name="wid_pie">+ la sumás a Vuelven · tocala para ver de qué trata</string>
+    <string name="wid_mas">Más ›</string>
+    <string name="wid_sumar">Sumar a Vuelven</string>
     <string name="wid_buscar">Buscar una serie…</string>
     <string name="wid_voz">Buscar por voz</string>
     <string name="wid_tu_lista">Tu lista</string>
@@ -12,8 +18,7 @@
     <string name="wid_estrenos">Estrenos de la semana</string>
     <string name="wid_esta_semana">Esta semana</string>
     <string name="wid_proxima">Semana que viene ›</string>
-    <string name="wid_cargando">Estoy cargando los estrenos de la semana. Se actualizan solos una vez por día.</string>
-    <string name="wid_desc_grande">Buscá series y mirá los estrenos de la semana de todas las plataformas</string>
-    <string name="wid_desc_mediano">Barra para buscar series y los próximos estrenos</string>
-    <string name="wid_desc_chico">El próximo estreno, con atajo para buscar</string>
+    <string name="wid_cargando">Estoy cargando los próximos estrenos. Se actualizan solos dos veces por día.</string>
+    <string name="wid_desc_grande">Los próximos estrenos de todas las plataformas, agrupados por cuándo salen</string>
+    <string name="wid_desc_mediano">Los próximos estrenos de todas las plataformas, con carátulas</string>
 </resources>

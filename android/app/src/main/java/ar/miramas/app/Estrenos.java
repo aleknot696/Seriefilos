@@ -32,15 +32,16 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Widgets de la pantalla de inicio: barra para buscar series + estrenos de la semana
- * (series nuevas y temporadas nuevas de todas las plataformas). Primero lo que está en
- * tu lista, después lo de las plataformas que pagás y después lo más popular.
+ * Widgets de la pantalla de inicio: los próximos estrenos (series nuevas y temporadas nuevas)
+ * de todas las plataformas, para descubrir qué ver más adelante.
+ * Mediano: 4 carátulas. Grande: lista agrupada por cuándo sale, con filtro por plataforma.
+ * Con el + se suma la serie a Vuelven sin abrir la app (la app la procesa cuando se abre).
  * Solo se muestra el número de temporada: nunca títulos de capítulos (sin spoilers).
- * Los datos los baja EstrenosJob una vez por día; la app le pasa tu lista y tus plataformas.
+ * Los datos los baja EstrenosJob dos veces por día; la app le pasa tu lista, tus plataformas y tus estrenos.
  */
 public class Estrenos extends AppWidgetProvider {
-    static final String SEMANA = "ar.miramas.app.WID_SEMANA";
-    static final int GRANDE = 0, MEDIANO = 1, CHICO = 2;
+    static final String AGREGAR = "ar.miramas.app.WID_AGREGAR", FILTRO = "ar.miramas.app.WID_FILTRO";
+    static final int GRANDE = 0, MEDIANO = 1;
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("widget", Context.MODE_PRIVATE); }
 
@@ -48,7 +49,7 @@ public class Estrenos extends AppWidgetProvider {
 
     @Override
     public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
-        for (int id : ids) pintar(c, m, id, tipo(), true);
+        for (int id : ids) pintar(c, m, id, tipo());
         EstrenosJob.programar(c, false);
     }
 
@@ -58,40 +59,53 @@ public class Estrenos extends AppWidgetProvider {
     @Override
     public void onReceive(Context c, Intent i) {
         super.onReceive(c, i);
-        if (i != null && SEMANA.equals(i.getAction())) {
+        if (i == null || i.getAction() == null) return;
+        SharedPreferences p = prefs(c);
+        if (AGREGAR.equals(i.getAction())) {
+            int sid = i.getIntExtra("sid", 0);
+            if (sid == 0) return;
+            try {
+                JSONArray q = new JSONArray(p.getString("agregar", "[]"));
+                boolean ya = false;
+                for (int k = 0; k < q.length(); k++) if (q.getJSONObject(k).optInt("sid") == sid) ya = true;
+                if (!ya) q.put(new JSONObject().put("sid", sid).put("n", i.getStringExtra("n")).put("img", i.getStringExtra("img"))
+                    .put("svc", i.getStringExtra("svc")).put("s", i.getIntExtra("s", 1)).put("f", i.getStringExtra("f")));
+                JSONArray a = new JSONArray(p.getString("agregados", "[]"));
+                a.put(sid);
+                p.edit().putString("agregar", q.toString()).putString("agregados", a.toString()).apply();
+                android.widget.Toast.makeText(c, "Listo: " + i.getStringExtra("n") + " queda en Vuelven", android.widget.Toast.LENGTH_SHORT).show();
+            } catch (Exception e) { }
+            pintarTodos(c);
+        } else if (FILTRO.equals(i.getAction())) {
             int id = i.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0);
-            SharedPreferences p = prefs(c);
-            int off = p.getInt("off" + id, 0) == 0 ? 1 : 0;
-            p.edit().putInt("off" + id, off).apply();
-            pintar(c, AppWidgetManager.getInstance(c), id, GRANDE, false);
+            p.edit().putInt("flt" + id, p.getInt("flt" + id, 0) + 1).apply();
+            pintar(c, AppWidgetManager.getInstance(c), id, GRANDE);
         }
     }
 
     @Override
     public void onDeleted(Context c, int[] ids) {
         SharedPreferences.Editor e = prefs(c).edit();
-        for (int id : ids) e.remove("off" + id);
+        for (int id : ids) e.remove("flt" + id);
         e.apply();
     }
 
     /** Redibuja todos los widgets puestos (después de bajar datos o cuando la app cambia algo). */
     static void pintarTodos(Context c) {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
-        Class<?>[] k = {EstrenosGrande.class, EstrenosMediano.class, EstrenosChico.class};
-        for (int t = 0; t < k.length; t++)
-            for (int id : m.getAppWidgetIds(new ComponentName(c, k[t]))) pintar(c, m, id, t, false);
+        for (int id : m.getAppWidgetIds(new ComponentName(c, EstrenosGrande.class))) pintar(c, m, id, GRANDE);
+        for (int id : m.getAppWidgetIds(new ComponentName(c, EstrenosMediano.class))) pintar(c, m, id, MEDIANO);
     }
 
     static boolean hayWidgets(Context c) {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
-        Class<?>[] k = {EstrenosGrande.class, EstrenosMediano.class, EstrenosChico.class};
-        for (Class<?> x : k) if (m.getAppWidgetIds(new ComponentName(c, x)).length > 0) return true;
-        return false;
+        return m.getAppWidgetIds(new ComponentName(c, EstrenosGrande.class)).length > 0
+            || m.getAppWidgetIds(new ComponentName(c, EstrenosMediano.class)).length > 0;
     }
 
     // ---------- fechas ----------
     static final SimpleDateFormat F = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
-    static final String[] DIAS = {"Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"};
+    static final String[] DIAS = {"dom", "lun", "mar", "mié", "jue", "vie", "sáb"};
 
     static String dia(int mas) {
         Calendar k = Calendar.getInstance();
@@ -99,27 +113,41 @@ public class Estrenos extends AppWidgetProvider {
         return F.format(k.getTime());
     }
 
-    static String etiqueta(String f, boolean mayus) {
-        String s;
-        if (f.equals(dia(0))) s = "Hoy";
-        else if (f.equals(dia(1))) s = "Mañana";
-        else {
-            try {
-                Calendar k = Calendar.getInstance();
-                k.setTime(F.parse(f));
-                s = DIAS[k.get(Calendar.DAY_OF_WEEK) - 1] + " " + k.get(Calendar.DAY_OF_MONTH);
-            } catch (Exception e) { s = f; }
-        }
-        return mayus ? s.toUpperCase(new Locale("es")) : s;
+    static int faltan(String f) {
+        try {
+            Calendar a = Calendar.getInstance(), b = Calendar.getInstance();
+            b.setTime(F.parse(f));
+            a.set(Calendar.HOUR_OF_DAY, 0); a.set(Calendar.MINUTE, 0); a.set(Calendar.SECOND, 0); a.set(Calendar.MILLISECOND, 0);
+            return (int) Math.round((b.getTimeInMillis() - a.getTimeInMillis()) / 86400000.0);
+        } catch (Exception e) { return 0; }
+    }
+
+    /** "Hoy", "Mañana", "vie 18/12" (esta semana) o "14/1". */
+    static String fecha(String f) {
+        int d = faltan(f);
+        if (d <= 0) return "Hoy";
+        if (d == 1) return "Mañana";
+        try {
+            Calendar k = Calendar.getInstance();
+            k.setTime(F.parse(f));
+            String dm = k.get(Calendar.DAY_OF_MONTH) + "/" + (k.get(Calendar.MONTH) + 1);
+            return d <= 6 ? DIAS[k.get(Calendar.DAY_OF_WEEK) - 1] + " " + dm : dm;
+        } catch (Exception e) { return f; }
+    }
+
+    static String enDias(String f) {
+        int d = faltan(f);
+        return d <= 0 ? "hoy" : d == 1 ? "mañana" : "en " + d + " días";
     }
 
     // ---------- datos ----------
     static class Item {
         int sid, temp; String n, img, svc, f; double w; boolean mio, paga;
+        double puntos() { return w + (mio ? 40 : 0) + (paga ? 12 : 0); }
     }
 
-    /** Estrenos (episodio 1) de la semana pedida, uno por serie, ordenados por prioridad. */
-    static List<Item> semana(Context c, int off) {
+    /** Todos los estrenos que vienen (desde hoy), uno por serie: los que baja el widget más los de tu lista que tiene la app. */
+    static List<Item> todos(Context c) {
         SharedPreferences p = prefs(c);
         List<Item> L = new ArrayList<>();
         try {
@@ -127,32 +155,53 @@ public class Estrenos extends AppWidgetProvider {
             Set<Integer> mios = new HashSet<>();
             JSONArray a = d.optJSONArray("mios");
             if (a != null) for (int i = 0; i < a.length(); i++) mios.add(a.optInt(i));
+            a = new JSONArray(p.getString("agregados", "[]"));
+            for (int i = 0; i < a.length(); i++) mios.add(a.optInt(i));
             Set<String> pagas = new HashSet<>();
             a = d.optJSONArray("pagas");
             if (a != null) for (int i = 0; i < a.length(); i++) pagas.add(a.optString(i));
-            String desde = dia(7 * off), hasta = dia(7 * off + 6);
-            JSONArray it = new JSONArray(p.getString("items", "[]"));
+            String hoy = dia(0), tope = dia(200);
             Map<Integer, Item> por = new HashMap<>();
-            for (int i = 0; i < it.length(); i++) {
-                JSONObject z = it.getJSONObject(i);
-                String f = z.optString("f");
-                if (f.compareTo(desde) < 0 || f.compareTo(hasta) > 0) continue;
-                Item x = new Item();
-                x.sid = z.optInt("sid"); x.n = z.optString("n"); x.img = z.optString("img");
-                x.svc = z.optString("svc"); x.f = f; x.temp = z.optInt("s", 1); x.w = z.optDouble("w", 0);
-                x.mio = mios.contains(x.sid); x.paga = pagas.contains(x.svc);
-                Item y = por.get(x.sid);
-                if (y == null || x.f.compareTo(y.f) < 0) por.put(x.sid, x);
+            JSONArray[] fuentes = {new JSONArray(p.getString("items", "[]")), d.optJSONArray("prox")};
+            for (int s = 0; s < fuentes.length; s++) {
+                JSONArray it = fuentes[s];
+                if (it == null) continue;
+                for (int i = 0; i < it.length(); i++) {
+                    JSONObject z = it.getJSONObject(i);
+                    String f = z.optString("f");
+                    if (f.length() < 10 || f.compareTo(hoy) < 0 || f.compareTo(tope) > 0) continue;
+                    Item x = new Item();
+                    x.sid = z.optInt("sid"); x.n = z.optString("n"); x.img = z.optString("img");
+                    x.svc = z.optString("svc"); x.f = f; x.temp = z.optInt("s", 1); x.w = z.optDouble("w", 0);
+                    x.mio = s == 1 || mios.contains(x.sid); x.paga = pagas.contains(x.svc);
+                    if (x.sid == 0 || x.svc.isEmpty()) continue;
+                    Item y = por.get(x.sid);
+                    if (y == null || x.f.compareTo(y.f) < 0) { if (y != null) { x.mio |= y.mio; x.w = Math.max(x.w, y.w); } por.put(x.sid, x); }
+                    else { y.mio |= x.mio; y.w = Math.max(x.w, y.w); if ((y.img == null || y.img.isEmpty()) && x.img != null) y.img = x.img; }
+                }
             }
             L.addAll(por.values());
         } catch (Exception e) { }
-        Collections.sort(L, (x, y) -> {
-            int px = x.mio ? 0 : x.paga ? 1 : 2, py = y.mio ? 0 : y.paga ? 1 : 2;
-            if (px != py) return px - py;
-            if (x.w != y.w) return Double.compare(y.w, x.w);
-            return x.f.compareTo(y.f);
-        });
         return L;
+    }
+
+    /** Los n más interesantes (tu lista, tus plataformas, lo más popular) entre los próximos "dias", ordenados por fecha. */
+    static List<Item> elegir(List<Item> L, int n, int dias) {
+        String tope = dia(dias);
+        List<Item> c = new ArrayList<>();
+        for (Item x : L) if (x.f.compareTo(tope) <= 0) c.add(x);
+        Collections.sort(c, (x, y) -> Double.compare(y.puntos(), x.puntos()));
+        List<Item> r = new ArrayList<>(c.subList(0, Math.min(n, c.size())));
+        Collections.sort(r, (x, y) -> x.f.compareTo(y.f));
+        return r;
+    }
+
+    /** Las plataformas que tienen estrenos, para el filtro del widget grande. */
+    static List<String> plataformas(List<Item> L) {
+        List<String> r = new ArrayList<>();
+        for (String k : new String[]{"netflix", "disney", "hbo", "prime", "appletv", "paramount", "crunchyroll"})
+            for (Item x : L) if (k.equals(x.svc)) { r.add(k); break; }
+        return r;
     }
 
     static String nombre(Context c, String svc) {
@@ -199,106 +248,106 @@ public class Estrenos extends AppWidgetProvider {
     }
 
     // ---------- toques ----------
+    static int fl() { return PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0); }
+
     static PendingIntent abrir(Context c, String ir, int req) {
         Intent i = new Intent(c, MainActivity.class).putExtra("ir", ir)
             .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        int fl = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
-        return PendingIntent.getActivity(c, req, i, fl);
+        return PendingIntent.getActivity(c, req, i, fl());
+    }
+
+    static PendingIntent sumar(Context c, Item x, Class<?> k) {
+        Intent i = new Intent(c, k).setAction(AGREGAR).putExtra("sid", x.sid).putExtra("n", x.n).putExtra("img", x.img)
+            .putExtra("svc", x.svc).putExtra("s", x.temp).putExtra("f", x.f).setData(android.net.Uri.parse("miramas://sumar/" + x.sid));
+        return PendingIntent.getBroadcast(c, x.sid, i, fl());
+    }
+
+    static String sub(Context c, Item x, boolean corto) {
+        String t = x.temp > 1 ? (corto ? "T" + x.temp : "Temporada " + x.temp) : (corto ? "Nueva" : "Serie nueva");
+        return t + " · " + nombre(c, x.svc);
     }
 
     // ---------- dibujo ----------
-    static final int[] C = {R.id.c1, R.id.c2, R.id.c3, R.id.c4};
-    static final int[] C_IMG = {R.id.c1_img, R.id.c2_img, R.id.c3_img, R.id.c4_img};
-    static final int[] C_TU = {R.id.c1_tu, R.id.c2_tu, R.id.c3_tu, R.id.c4_tu};
-    static final int[] C_DIA = {R.id.c1_dia, R.id.c2_dia, R.id.c3_dia, R.id.c4_dia};
-    static final int[] C_PLAT = {R.id.c1_plat, R.id.c2_plat, R.id.c3_plat, R.id.c4_plat};
-
-    static void pintar(Context c, AppWidgetManager m, int id, int tipo, boolean rotar) {
+    static void pintar(Context c, AppWidgetManager m, int id, int tipo) {
         try {
-            int lay = tipo == GRANDE ? R.layout.widget_grande : tipo == MEDIANO ? R.layout.widget_mediano : R.layout.widget_chico;
-            RemoteViews v = new RemoteViews(c.getPackageName(), lay);
+            RemoteViews v = new RemoteViews(c.getPackageName(), tipo == GRANDE ? R.layout.widget_grande : R.layout.widget_mediano);
             SharedPreferences p = prefs(c);
             boolean trans = "trans".equals(optApp(c, "fondo"));
-            if (tipo != CHICO) v.setInt(R.id.raiz, "setBackgroundResource", trans ? R.drawable.wid_fondo_trans : R.drawable.wid_fondo_oscuro);
+            v.setInt(R.id.raiz, "setBackgroundResource", trans ? R.drawable.wid_fondo_trans : R.drawable.wid_fondo_oscuro);
             float dp = c.getResources().getDisplayMetrics().density;
-            int base = id * 20;
+            int base = id * 40;
             boolean cargado = p.contains("items");
+            Class<?> k = tipo == GRANDE ? EstrenosGrande.class : EstrenosMediano.class;
+            v.setOnClickPendingIntent(R.id.cab, abrir(c, "descubrir", base + 1));
+            List<Item> T = todos(c);
 
-            if (tipo == CHICO) {
-                List<Item> L = semana(c, 0);
-                v.setOnClickPendingIntent(R.id.ch_lupa, abrir(c, "buscar", base + 1));
-                if (L.isEmpty()) {
-                    v.setTextViewText(R.id.ch_dia, cargado ? "ESTRENOS" : "MIRÁ+");
-                    v.setTextViewText(R.id.ch_tit, cargado ? "Sin estrenos esta semana" : "Cargando estrenos…");
-                    v.setOnClickPendingIntent(R.id.raiz, abrir(c, "descubrir", base + 2));
-                } else {
-                    // el día más cercano con estrenos; rota entre ellos, empezando por los tuyos
-                    String f0 = null;
-                    for (Item x : L) if (f0 == null || x.f.compareTo(f0) < 0) f0 = x.f;
-                    List<Item> D = new ArrayList<>();
-                    for (Item x : L) if (x.f.equals(f0)) D.add(x);
-                    int k = p.getInt("rot" + id, 0);
-                    if (rotar) p.edit().putInt("rot" + id, k + 1).apply();
-                    Item x = D.get(k % D.size());
-                    Bitmap b = poster(c, x.sid, (int) (170 * dp), 0);
-                    if (b != null) v.setImageViewBitmap(R.id.ch_img, b);
-                    v.setTextViewText(R.id.ch_dia, etiqueta(x.f, true) + " · " + nombre(c, x.svc).toUpperCase(new Locale("es")));
-                    v.setTextViewText(R.id.ch_tit, x.n + (x.temp > 1 ? " · T" + x.temp : ""));
-                    v.setOnClickPendingIntent(R.id.raiz, abrir(c, "info/t" + x.sid, base + 3));
+            if (tipo == MEDIANO) {
+                v.setOnClickPendingIntent(R.id.mas, abrir(c, "descubrir", base + 2));
+                List<Item> L = elegir(T, 4, 75);
+                v.removeAllViews(R.id.cols);
+                v.setViewVisibility(R.id.vacio, L.isEmpty() ? View.VISIBLE : View.GONE);
+                v.setViewVisibility(R.id.cols, L.isEmpty() ? View.GONE : View.VISIBLE);
+                if (L.isEmpty()) v.setTextViewText(R.id.vacio, cargado ? "No encontré estrenos próximos." : c.getString(R.string.wid_cargando));
+                for (int i = 0; i < L.size(); i++) {
+                    Item x = L.get(i);
+                    RemoteViews q = new RemoteViews(c.getPackageName(), R.layout.wid_col);
+                    Bitmap b = poster(c, x.sid, (int) (80 * dp), 8 * dp);
+                    if (b != null) q.setImageViewBitmap(R.id.col_img, b);
+                    q.setViewVisibility(R.id.col_tu, x.mio ? View.VISIBLE : View.GONE);
+                    q.setViewVisibility(R.id.col_mas, x.mio ? View.GONE : View.VISIBLE);
+                    q.setTextViewText(R.id.col_dia, fecha(x.f));
+                    q.setTextViewText(R.id.col_n, x.n);
+                    q.setTextViewText(R.id.col_s, sub(c, x, true));
+                    q.setTextColor(R.id.col_s, x.paga ? 0xFF4ADE80 : 0xFFA1A1AA);
+                    q.setOnClickPendingIntent(R.id.col, abrir(c, "info/t" + x.sid, base + 10 + i));
+                    if (!x.mio) q.setOnClickPendingIntent(R.id.col_mas, sumar(c, x, k));
+                    v.addView(R.id.cols, q);
                 }
                 m.updateAppWidget(id, v);
                 return;
             }
 
-            v.setOnClickPendingIntent(R.id.barra, abrir(c, "buscar", base + 1));
-            v.setOnClickPendingIntent(R.id.mic, abrir(c, "voz", base + 2));
-            int off = tipo == GRANDE ? p.getInt("off" + id, 0) : 0;
-            List<Item> L = semana(c, off);
-            boolean vacio = L.isEmpty();
-            v.setViewVisibility(R.id.vacio, vacio ? View.VISIBLE : View.GONE);
-            v.setViewVisibility(R.id.cols, vacio ? View.GONE : View.VISIBLE);
-            if (vacio) v.setTextViewText(R.id.vacio, cargado ? (off == 0 ? "No hay estrenos de series esta semana." : "Todavía no hay estrenos anunciados para la semana que viene.") : c.getString(R.string.wid_cargando));
-            v.setOnClickPendingIntent(R.id.vacio, abrir(c, "descubrir", base + 4));
-
-            List<Item> cols = new ArrayList<>(L);
-            if (tipo == GRANDE) {
-                v.setViewVisibility(R.id.h_box, vacio ? View.GONE : View.VISIBLE);
-                Item h = null;
-                for (Item x : L) if (h == null || x.f.compareTo(h.f) < 0) h = x; // el día más cercano...
-                if (h != null) {
-                    for (Item x : L) if (x.f.equals(h.f)) { h = x; break; } // ...y de ese día, el más importante
-                    cols.remove(h);
-                    Bitmap b = poster(c, h.sid, (int) (58 * dp), 8 * dp);
-                    if (b != null) v.setImageViewBitmap(R.id.h_img, b); else v.setImageViewResource(R.id.h_img, android.R.color.transparent);
-                    v.setTextViewText(R.id.h_dia, etiqueta(h.f, true) + (h.mio ? " · TU LISTA" : ""));
-                    v.setTextViewText(R.id.h_tit, h.n);
-                    v.setTextViewText(R.id.h_sub, (h.temp > 1 ? "Temporada " + h.temp : "Serie nueva") + " · " + nombre(c, h.svc));
-                    v.setViewVisibility(R.id.h_pag, h.paga ? View.VISIBLE : View.GONE);
-                    v.setOnClickPendingIntent(R.id.h_box, abrir(c, "info/t" + h.sid, base + 5));
+            // grande: filtro por plataforma (se toca y pasa a la siguiente)
+            List<String> P = plataformas(T);
+            int fi = p.getInt("flt" + id, 0) % (P.size() + 1);
+            String flt = fi == 0 ? null : P.get(fi - 1);
+            v.setTextViewText(R.id.flt, (flt == null ? "Todas" : nombre(c, flt)) + " ▾");
+            Intent t = new Intent(c, EstrenosGrande.class).setAction(FILTRO).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                .setData(android.net.Uri.parse("miramas://flt/" + id));
+            v.setOnClickPendingIntent(R.id.flt, PendingIntent.getBroadcast(c, base + 3, t, fl()));
+            List<Item> F2 = new ArrayList<>();
+            for (Item x : T) if (flt == null || flt.equals(x.svc)) F2.add(x);
+            List<Item> L = elegir(F2, 7, 200);
+            v.removeAllViews(R.id.lista);
+            v.setViewVisibility(R.id.vacio, L.isEmpty() ? View.VISIBLE : View.GONE);
+            v.setViewVisibility(R.id.lista, L.isEmpty() ? View.GONE : View.VISIBLE);
+            if (L.isEmpty()) v.setTextViewText(R.id.vacio, !cargado ? c.getString(R.string.wid_cargando) : flt == null ? "No encontré estrenos próximos." : "No hay estrenos próximos de " + nombre(c, flt) + ".");
+            Calendar fm = Calendar.getInstance();
+            fm.add(Calendar.MONTH, 2); fm.set(Calendar.DAY_OF_MONTH, 1); fm.add(Calendar.DAY_OF_YEAR, -1);
+            String finMesQueViene = F.format(fm.getTime()), semana = dia(6);
+            String grupo = "";
+            for (int i = 0; i < L.size(); i++) {
+                Item x = L.get(i);
+                String g = x.f.compareTo(semana) <= 0 ? "ESTA SEMANA" : x.f.compareTo(finMesQueViene) <= 0 ? "ESTE MES Y EL QUE VIENE" : "MÁS ADELANTE";
+                if (!g.equals(grupo)) {
+                    grupo = g;
+                    RemoteViews s = new RemoteViews(c.getPackageName(), R.layout.wid_sec);
+                    s.setTextViewText(R.id.sec, g);
+                    v.addView(R.id.lista, s);
                 }
-                int resto = Math.max(0, cols.size() - 4);
-                v.setTextViewText(R.id.sem_tit, (off == 0 ? "Esta semana" : "Semana que viene") + (resto > 0 ? " · +" + resto : ""));
-                v.setOnClickPendingIntent(R.id.sem_tit, abrir(c, "descubrir", base + 6));
-                v.setTextViewText(R.id.sem_btn, off == 0 ? "Semana que viene ›" : "‹ Esta semana");
-                Intent t = new Intent(c, EstrenosGrande.class).setAction(SEMANA).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-                    .setData(android.net.Uri.parse("miramas://sem/" + id));
-                int fl = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
-                v.setOnClickPendingIntent(R.id.sem_btn, PendingIntent.getBroadcast(c, base + 7, t, fl));
-            }
-            // columnas: las más importantes, mostradas por fecha
-            List<Item> top = new ArrayList<>(cols.subList(0, Math.min(4, cols.size())));
-            Collections.sort(top, (x, y) -> x.f.compareTo(y.f));
-            for (int i = 0; i < 4; i++) {
-                if (i >= top.size()) { v.setViewVisibility(C[i], View.INVISIBLE); continue; }
-                Item x = top.get(i);
-                v.setViewVisibility(C[i], View.VISIBLE);
-                Bitmap b = poster(c, x.sid, (int) (80 * dp), 8 * dp);
-                if (b != null) v.setImageViewBitmap(C_IMG[i], b); else v.setImageViewResource(C_IMG[i], android.R.color.transparent);
-                v.setViewVisibility(C_TU[i], x.mio ? View.VISIBLE : View.GONE);
-                v.setTextViewText(C_DIA[i], etiqueta(x.f, false) + (x.temp > 1 ? " · T" + x.temp : ""));
-                v.setTextViewText(C_PLAT[i], (x.paga ? "● " : "") + nombre(c, x.svc));
-                v.setTextColor(C_PLAT[i], x.paga ? 0xFF4ADE80 : 0xFFA1A1AA);
-                v.setOnClickPendingIntent(C[i], abrir(c, "info/t" + x.sid, base + 10 + i));
+                RemoteViews q = new RemoteViews(c.getPackageName(), R.layout.wid_fila);
+                Bitmap b = poster(c, x.sid, (int) (32 * dp), 6 * dp);
+                if (b != null) q.setImageViewBitmap(R.id.f_img, b);
+                q.setTextViewText(R.id.f_n, x.n);
+                q.setTextViewText(R.id.f_s, sub(c, x, false));
+                q.setTextColor(R.id.f_s, x.paga ? 0xFF4ADE80 : 0xFFA1A1AA);
+                q.setTextViewText(R.id.f_f, fecha(x.f));
+                q.setTextViewText(R.id.f_d, enDias(x.f));
+                q.setViewVisibility(R.id.f_tu, x.mio ? View.VISIBLE : View.GONE);
+                q.setViewVisibility(R.id.f_mas, x.mio ? View.GONE : View.VISIBLE);
+                q.setOnClickPendingIntent(R.id.fila, abrir(c, "info/t" + x.sid, base + 10 + i));
+                if (!x.mio) q.setOnClickPendingIntent(R.id.f_mas, sumar(c, x, k));
+                v.addView(R.id.lista, q);
             }
             m.updateAppWidget(id, v);
         } catch (Throwable e) { }
