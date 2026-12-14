@@ -90,7 +90,7 @@ public class Pregunta extends BroadcastReceiver {
         PendingIntent abrir = PendingIntent.getActivity(c, 52, new Intent(c, MainActivity.class), fl());
         /* ¿la tele estuvo conectada anoche? (si no, lo decimos en vez de preguntar como si no hubieras visto nada) */
         boolean sinTv = p.getLong("contacto", 0) < desde;
-        String pre = sinTv ? "Anoche no vi el TV conectado. " : "";
+        String pre = ""; /* que la tele no se conectó lo avisa Inicio (con Revisar / No la usé), no acá */
         JSONArray P = D.optJSONArray("pelis");
         for (int i = 0; P != null && i < P.length(); i++) {
             JSONObject m = P.getJSONObject(i);
