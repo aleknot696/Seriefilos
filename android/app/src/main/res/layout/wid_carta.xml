@@ -9,10 +9,10 @@
         <TextView android:id="@+id/k_n" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:textColor="#F4F4F5" android:textSize="15sp" android:textStyle="bold" android:maxLines="2" android:ellipsize="end" />
         <TextView android:id="@+id/k_s" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="1dp" android:textColor="#A1A1AA" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" />
         <TextView android:id="@+id/k_f" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textColor="#F4F4F5" android:textSize="12.5sp" android:maxLines="1" />
-        <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+        <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
             <TextView android:id="@+id/k_mas" android:layout_width="wrap_content" android:layout_height="28dp" android:background="@drawable/wid_boton" android:gravity="center" android:paddingStart="10dp" android:paddingEnd="10dp" android:text="@string/wid_sumar_corto" android:textColor="#0B0B0C" android:textSize="12sp" android:textStyle="bold" android:maxLines="1" />
-            <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+            <FrameLayout android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
             <TextView android:id="@+id/k_pos" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#71717A" android:textSize="11sp" android:maxLines="1" />
         </LinearLayout>
     </LinearLayout>
