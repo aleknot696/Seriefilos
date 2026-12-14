@@ -51,8 +51,7 @@ public class EstrenosJob extends JobService {
         final Context c = getApplicationContext();
         final boolean forzar = params.getJobId() == YA;
         new Thread(() -> {
-            try { actualizar(c, forzar); } catch (Throwable e) { }
-            try { Estrenos.pintarTodos(c); } catch (Throwable e) { }
+            correr(c, forzar);
             jobFinished(params, false);
         }).start();
         return true;
@@ -60,6 +59,18 @@ public class EstrenosJob extends JobService {
 
     @Override
     public boolean onStopJob(JobParameters params) { return true; }
+
+    private static final java.util.concurrent.atomic.AtomicBoolean CORRE = new java.util.concurrent.atomic.AtomicBoolean(false);
+
+    /** Una sola actualización a la vez, venga del job o de la app abierta. */
+    static void correr(Context c, boolean forzar) {
+        if (!CORRE.compareAndSet(false, true)) return;
+        try { actualizar(c, forzar); } catch (Throwable e) { }
+        finally {
+            CORRE.set(false);
+            try { Estrenos.pintarTodos(c); } catch (Throwable e) { }
+        }
+    }
 
     private static OkHttpClient cli() {
         return new OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).build();
@@ -179,7 +190,9 @@ public class EstrenosJob extends JobService {
         } catch (Exception x) { }
         if (Estrenos.hayWidgets(c)) {
             Estrenos.pintarTodos(c);
-            programar(c, true);
+            /* con la app abierta hay internet: lo bajo ya en un hilo (reprogramar el job a cada rato lo cortaba a la mitad) */
+            programar(c, false);
+            new Thread(() -> correr(c, false)).start();
         }
     }
 }
