@@ -87,6 +87,9 @@ public class EstrenosJob extends JobService {
         SharedPreferences p = Estrenos.prefs(c);
         String hoy = Estrenos.dia(0);
         OkHttpClient h = cli();
+        /* primero las carátulas de lo que ya se muestra, así el widget no queda con cuadros vacíos mientras baja el resto */
+        bajarCaratulas(c, h);
+        try { Estrenos.pintarTodos(c); } catch (Throwable e) { }
         boolean fresco = hoy.equals(p.getString("dia", "")) && p.getInt("n", 0) >= DIAS;
         if (!fresco) {
             JSONArray out = new JSONArray();
