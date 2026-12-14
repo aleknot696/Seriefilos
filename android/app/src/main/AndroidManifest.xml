@@ -50,6 +50,8 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/estrenos_mediano" />
         </receiver>
+        <service android:name=".EstrenosMazo" android:exported="false" android:permission="android.permission.BIND_REMOTEVIEWS" />
+        <activity android:name=".WidToque" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:noHistory="true" android:taskAffinity="" android:launchMode="singleInstance" />
         <service android:name=".EstrenosJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 

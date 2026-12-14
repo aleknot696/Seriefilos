@@ -62,25 +62,31 @@ public class Estrenos extends AppWidgetProvider {
         if (i == null || i.getAction() == null) return;
         SharedPreferences p = prefs(c);
         if (AGREGAR.equals(i.getAction())) {
-            int sid = i.getIntExtra("sid", 0);
-            if (sid == 0) return;
-            try {
-                JSONArray q = new JSONArray(p.getString("agregar", "[]"));
-                boolean ya = false;
-                for (int k = 0; k < q.length(); k++) if (q.getJSONObject(k).optInt("sid") == sid) ya = true;
-                if (!ya) q.put(new JSONObject().put("sid", sid).put("n", i.getStringExtra("n")).put("img", i.getStringExtra("img"))
-                    .put("svc", i.getStringExtra("svc")).put("s", i.getIntExtra("s", 1)).put("f", i.getStringExtra("f")));
-                JSONArray a = new JSONArray(p.getString("agregados", "[]"));
-                a.put(sid);
-                p.edit().putString("agregar", q.toString()).putString("agregados", a.toString()).apply();
-                android.widget.Toast.makeText(c, "Listo: " + i.getStringExtra("n") + " queda en Vuelven", android.widget.Toast.LENGTH_SHORT).show();
-            } catch (Exception e) { }
-            pintarTodos(c);
+            agregar(c, i);
         } else if (FILTRO.equals(i.getAction())) {
             int id = i.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0);
             p.edit().putInt("flt" + id, p.getInt("flt" + id, 0) + 1).apply();
             pintar(c, AppWidgetManager.getInstance(c), id, GRANDE);
         }
+    }
+
+    /** El + : deja la serie anotada para que la app la sume a Vuelven y la marca como "Tu lista" ya mismo. */
+    static void agregar(Context c, Intent i) {
+        int sid = i.getIntExtra("sid", 0);
+        if (sid == 0) return;
+        SharedPreferences p = prefs(c);
+        try {
+            JSONArray q = new JSONArray(p.getString("agregar", "[]"));
+            boolean ya = false;
+            for (int k = 0; k < q.length(); k++) if (q.getJSONObject(k).optInt("sid") == sid) ya = true;
+            if (!ya) q.put(new JSONObject().put("sid", sid).put("n", i.getStringExtra("n")).put("img", i.getStringExtra("img"))
+                .put("svc", i.getStringExtra("svc")).put("s", i.getIntExtra("s", 1)).put("f", i.getStringExtra("f")));
+            JSONArray a = new JSONArray(p.getString("agregados", "[]"));
+            a.put(sid);
+            p.edit().putString("agregar", q.toString()).putString("agregados", a.toString()).apply();
+            android.widget.Toast.makeText(c, "Listo: " + i.getStringExtra("n") + " queda en Vuelven", android.widget.Toast.LENGTH_SHORT).show();
+        } catch (Exception e) { }
+        pintarTodos(c);
     }
 
     @Override
@@ -94,7 +100,9 @@ public class Estrenos extends AppWidgetProvider {
     static void pintarTodos(Context c) {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
         for (int id : m.getAppWidgetIds(new ComponentName(c, EstrenosGrande.class))) pintar(c, m, id, GRANDE);
-        for (int id : m.getAppWidgetIds(new ComponentName(c, EstrenosMediano.class))) pintar(c, m, id, MEDIANO);
+        int[] med = m.getAppWidgetIds(new ComponentName(c, EstrenosMediano.class));
+        for (int id : med) pintar(c, m, id, MEDIANO);
+        if (med.length > 0) m.notifyAppWidgetViewDataChanged(med, R.id.mazo);
     }
 
     static boolean hayWidgets(Context c) {
@@ -262,6 +270,9 @@ public class Estrenos extends AppWidgetProvider {
         return PendingIntent.getBroadcast(c, x.sid, i, fl());
     }
 
+    /** Las cartas del mazo: las más interesantes de los próximos 4 meses, por fecha. */
+    static List<Item> mazo(Context c) { return elegir(todos(c), 16, 120); }
+
     static String sub(Context c, Item x, boolean corto) {
         String t = x.temp > 1 ? (corto ? "T" + x.temp : "Temporada " + x.temp) : (corto ? "Nueva" : "Serie nueva");
         return t + " · " + nombre(c, x.svc);
@@ -282,27 +293,15 @@ public class Estrenos extends AppWidgetProvider {
             List<Item> T = todos(c);
 
             if (tipo == MEDIANO) {
+                /* mazo de carátulas: se desliza de a una (StackView con EstrenosMazo) */
                 v.setOnClickPendingIntent(R.id.mas, abrir(c, "descubrir", base + 2));
-                List<Item> L = elegir(T, 4, 75);
-                v.removeAllViews(R.id.cols);
-                v.setViewVisibility(R.id.vacio, L.isEmpty() ? View.VISIBLE : View.GONE);
-                v.setViewVisibility(R.id.cols, L.isEmpty() ? View.GONE : View.VISIBLE);
-                if (L.isEmpty()) v.setTextViewText(R.id.vacio, cargado ? "No encontré estrenos próximos." : c.getString(R.string.wid_cargando));
-                for (int i = 0; i < L.size(); i++) {
-                    Item x = L.get(i);
-                    RemoteViews q = new RemoteViews(c.getPackageName(), R.layout.wid_col);
-                    Bitmap b = poster(c, x.sid, (int) (80 * dp), 8 * dp);
-                    if (b != null) q.setImageViewBitmap(R.id.col_img, b);
-                    q.setViewVisibility(R.id.col_tu, x.mio ? View.VISIBLE : View.GONE);
-                    q.setViewVisibility(R.id.col_mas, x.mio ? View.GONE : View.VISIBLE);
-                    q.setTextViewText(R.id.col_dia, fecha(x.f));
-                    q.setTextViewText(R.id.col_n, x.n);
-                    q.setTextViewText(R.id.col_s, sub(c, x, true));
-                    q.setTextColor(R.id.col_s, x.paga ? 0xFF4ADE80 : 0xFFA1A1AA);
-                    q.setOnClickPendingIntent(R.id.col, abrir(c, "info/t" + x.sid, base + 10 + i));
-                    if (!x.mio) q.setOnClickPendingIntent(R.id.col_mas, sumar(c, x, k));
-                    v.addView(R.id.cols, q);
-                }
+                Intent sv = new Intent(c, EstrenosMazo.class).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id);
+                sv.setData(android.net.Uri.parse(sv.toUri(Intent.URI_INTENT_SCHEME)));
+                v.setRemoteAdapter(R.id.mazo, sv);
+                v.setEmptyView(R.id.mazo, R.id.vacio);
+                v.setTextViewText(R.id.vacio, cargado ? "No encontré estrenos próximos." : c.getString(R.string.wid_cargando));
+                int flm = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
+                v.setPendingIntentTemplate(R.id.mazo, PendingIntent.getActivity(c, base + 5, new Intent(c, WidToque.class), flm));
                 m.updateAppWidget(id, v);
                 return;
             }

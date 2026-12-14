@@ -148,7 +148,7 @@ public class EstrenosJob extends JobService {
         File dir = Estrenos.carpeta(c);
         Set<String> usar = new HashSet<>();
         {
-            List<Estrenos.Item> T = Estrenos.todos(c), L = new java.util.ArrayList<>(Estrenos.elegir(T, 4, 75));
+            List<Estrenos.Item> T = Estrenos.todos(c), L = new java.util.ArrayList<>(Estrenos.elegir(T, 16, 120));
             for (Estrenos.Item x : Estrenos.elegir(T, 7, 200)) if (!L.contains(x)) L.add(x);
             for (String sv : Estrenos.plataformas(T)) {
                 List<Estrenos.Item> F2 = new java.util.ArrayList<>();
