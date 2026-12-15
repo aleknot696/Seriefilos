@@ -485,7 +485,7 @@ function serPlan(x){const P=x.prox;if(!P||!P.f)return '';if(P.peli)return dias(P
   if(sub&&!sub.rot&&!sub.pausa)return '<span class="ok">Ya pagás '+esc(nm)+'</span>.'+(porCap?' Termina de salir el '+fDM(P.fin)+'.':'');
   const p=cheapest(x.svc);
   /* si hay plan, la fecha de activar sale del plan (puede convenir esperar a que salga completa) */
-  if(PL().cfg&&sub){try{const pp=planCalc().pasos.find(q=>q.estr&&q.estr.id===x.id);if(pp){const tarde=pp.start>P.f;return 'Rotás '+esc(nm)+': <b>activala el '+fDM(pp.start)+'</b>'+(tarde?' (sale el '+fDM(P.f)+'; esperando a que salga completa la ves de corrido pagando menos)':'')+'.'}}catch(e){}}
+  if(PL().cfg&&sub){try{const pp=planCalc().pasos.find(q=>q.estr&&q.estr.id===x.id);if(pp&&(pp.actual||pp.ren)&&pp.usa)return 'Rotás '+esc(nm)+': <b>ya la tenés activa</b>, la ves desde el '+fDM(pp.start>P.f?pp.start:P.f)+(pp.ok?' dentro de lo que ya pagaste':'')+'.';if(pp){const tarde=pp.start>P.f;return 'Rotás '+esc(nm)+': <b>activala el '+fDM(pp.start)+'</b>'+(tarde?' (sale el '+fDM(P.f)+'; esperando a que salga completa la ves de corrido pagando menos)':'')+'.'}}catch(e){}}
   return(sub?'Rotás '+esc(nm)+': <b>activala en ':'No tenés '+esc(nm)+': <b>suscribite en ')+esc(ml)+'</b>'+(cuando===P.f?' (el '+fDM(P.f)+')':' (desde el '+fDM(cuando)+')')+(!sub&&p?', desde '+fmt(p)+' por mes':'')+'.'+sem}
 function serEst(x){const P=x.prox,n=+x.ult+1,ch=x.chk?' <small class="mut">· revisado el '+fDM(x.chk)+'</small>':'';
   if(!P)return '<span class="mut">'+(n===1?'Sin fecha de estreno todavía.':'Sin novedades de la temporada '+n+' todavía.')+'</span>'+ch;
@@ -1724,7 +1724,7 @@ function costoMeses(sv,desde,n){const x=D.subs.find(z=>z.svc===sv);let t=0;for(l
 function planCalc0(ov){ov=ov||{};const P=PL(),r=rEff(),hoy=today();
   const EST=D.series.filter(x=>x.prox&&x.prox.f&&!x.prox.peli&&x.prox.estado!=='terminada'&&x.svc&&!esFijo(x.svc)&&!D.watch.some(w=>w.tvm&&w.tvm===x.tvm&&!w.visto)).map(x=>{const c=estCal(x),a=c.fe[c.fe.length-1];return{x,a:a<hoy?hoy:a,f0:c.fe[0]<hoy?hoy:c.fe[0],fe:c.fe,sem:c.sem,estim:c.estim,n:x.prox.temp||+x.ult+1,eps:c.fe.length,modo:(ov.modo&&ov.modo[x.id])||x.plan||''}}).filter(e=>entreD(hoy,e.a)<=400).sort((a,b)=>a.a<b.a?-1:1);
   const estIds=new Set(EST.map(e=>e.x.id)),jEst={};
-  const jeOf=w=>(ov.jest&&ov.jest[w.id])||w.juntaEst;const pend2=D.watch.filter(w=>!w.visto&&w.svc&&!w.diferir&&!w.extra&&!(jeOf(w)&&estIds.has(jeOf(w))&&!w.ahora&&(jEst[jeOf(w)]=(jEst[jeOf(w)]||[]).concat(w)))),g={};
+  const jeOf=w=>(ov.jest&&ov.jest[w.id])||w.juntaEst;const pend2=D.watch.filter(w=>!w.visto&&w.svc&&!w.diferir&&!w.extra&&!(ov.libres&&ov.libres[w.id])&&!(jeOf(w)&&estIds.has(jeOf(w))&&!w.ahora&&(jEst[jeOf(w)]=(jEst[jeOf(w)]||[]).concat(w)))),g={};
   const sepOf=w=>ov.sep&&ov.sep[w.id]!=null?ov.sep[w.id]:w.sep,ordOf=w=>ov.ord&&ov.ord[w.id]!=null?ov.ord[w.id]:w.ord;
   pend2.forEach(w=>{const e=restEps(w);if(!e.n)return;const sp=sepOf(w),k=w.svc+(sp?'#'+sp:'');(g[k]=g[k]||{svc:w.svc,key:k,opt:!!(ov.sep&&ov.sep[w.id]),it:[],eps:0,est:false,ord:1e9,ahora:false});g[k].it.push(w);g[k].eps+=e.n*pesoW(w);g[k].est=g[k].est||e.est;g[k].ord=Math.min(g[k].ord,ordOf(w)!=null?ordOf(w):1e9);g[k].ahora=g[k].ahora||!!w.ahora});
   Object.values(g).forEach(G=>G.it.sort((a,b)=>(ordOf(a)!=null?ordOf(a):1e9)-(ordOf(b)!=null?ordOf(b):1e9)));
@@ -1740,50 +1740,54 @@ function planCalc0(ov){ov=ov||{};const P=PL(),r=rEff(),hoy=today();
     parNeed=new Map(conc.map((G,i)=>[G,(fin[i]!=null?fin[i]:d)+1]))}
   let cur=ini;const price=s=>{const x=D.subs.find(z=>z.svc===s);return x?subFinK(x):cheapest(s)};
   if(D.espera)Object.keys(D.espera).forEach(k=>{if(D.espera[k]<hoy)delete D.espera[k]});
-  const paso=(G,i)=>{{const es=(ov.esp&&ov.esp[G.key])||(D.espera||{})[G.key];if(es&&es>cur&&!subActual(G.svc))cur=es}const lejos0=G.estr&&G.estr.a>hoy,sa1=subActual(G.svc),xr1=D.subs.find(x=>x.svc===G.svc&&x.rot&&!x.pausa&&!x.alta&&x.renueva),
+  const paso=(G,i)=>{{const es=(ov.esp&&ov.esp[G.key])||(D.espera||{})[G.key];if(es&&es>cur&&!subActual(G.svc))cur=es}const jun=!!(G.estr&&G.estr.jun),/* lejos = lo empezás a ver después de hoy (a la par de los capítulos: cuando sale el primero; esperando que salga entera: cuando sale el último) */lejos0=G.estr&&(jun?G.estr.f:G.estr.a)>hoy,sa1=subActual(G.svc),xr1=D.subs.find(x=>x.svc===G.svc&&x.rot&&!x.pausa&&!x.alta&&x.renueva),
       /* otra vuelta que el usuario puso más adelante: si cae después de lo ya pagado, es una activación nueva */fuera=sepK(G)&&cur>(sa1&&subCorte(sa1)?subCorte(sa1):xr1?addD(proxRenov(xr1,hoy),0,-1):cur),lejos=lejos0||fuera,
-      sa0=fuera?null:sa1,sa=sa0&&!(lejos0&&subCorte(sa0)&&subCorte(sa0)<G.estr.a)&&!(lejos&&sa0.baja&&cur>subCorte(sa0))?sa0:null,xr=!sa&&!lejos&&xr1,R=xr?proxRenov(xr,hoy):'',start=sa?(lejos?cur:sa.alta):R?hoy:cur,base=(sa&&!lejos)||R?(i===0&&uno?ini:sim===1&&i>0&&cur>hoy?cur:hoy):cur,/* viendo de a una, lo que ya pagás pero no es lo primero se ve después de lo anterior */fin1=sa?(start>subCorte(sa)&&sa.renueva?addD(proxRenov(sa,start),0,-1):subCorte(sa)):R?addD(R,0,-1):addD(start,1,-1);/* si lo ves en un mes que se renueva más adelante, el corte es el de ese mes */
+      sa0=fuera?null:sa1,sa=sa0&&!(lejos&&cur>subCorte(sa0))?sa0:null,/* si lo empezás a ver después de lo que ya pagaste, es una activación nueva (te das de baja al corte y volvés a activar) */xr=!sa&&xr1&&(!lejos||cur<=addD(proxRenov(xr1,hoy),0,-1))?xr1:null,/* si empieza dentro del mes que ya está pago (se renueva más adelante), usa ese mes */R=xr?proxRenov(xr,hoy):'',start=sa?(lejos?cur:sa.alta):R?(lejos?cur:hoy):cur,base=((sa||R)&&!lejos)&&!jun?(i===0&&uno?ini:sim===1&&i>0&&cur>hoy?cur:hoy):cur,/* viendo de a una, lo que ya pagás pero no es lo primero se ve después de lo anterior */fin1=sa?subCorte(sa):R?addD(R,0,-1):addD(start,1,-1),an0=sa?sa.alta:R?addD(R,-1,0):start;/* si lo ves en un mes que se renueva más adelante, el corte es el de ese mes */
     let need=parNeed&&parNeed.has(G)?parNeed.get(G):G.estr?diasCon(base,G.estr.fe,G.eps-G.estr.pe,rR):Math.max(1,Math.ceil((G.eps+(i===0&&!uno?Math.min(Fa,G.eps):0))/rR))/* lo de las fijas se ve a la par: comparte el ritmo solo mientras dura esto */;
     /* viendo una serie por vez, un estreno que ves el día que sale pausa esta plataforma: esos días se suman */const pausa=[];if(sim===1&&!G.estr&&BUSY.length){let ch=true;while(ch){ch=false;const f=addD(base,0,need-1);BUSY.forEach(b=>{if(!pausa.includes(b)&&b.a<=f&&b.b>=base){pausa.push(b);need+=b.d;ch=true}})}}
     const finish=addD(base,0,need-1),ok=finish<=fin1,dos=!!P.dos[G.svc];
-    /* meses reales de facturación (mismo día cada mes), no bloques de 30 días: en series largas los bloques de 30 sumaban un mes de más */let meses=1;if(!ok){const an=sa&&!lejos?sa.alta:R?addD(R,-1,0):start;meses=2;while(addD(an,meses,-1)<finish&&meses<99)meses++}cur=addD(finish,0,1);
+    /* meses reales de facturación (mismo día cada mes), no bloques de 30 días: en series largas los bloques de 30 sumaban un mes de más */let meses=1;if(!ok){meses=2;while(addD(fin1,meses-1)<finish&&meses<99)meses++}cur=addD(finish,0,1);
     const xp=D.subs.find(x=>x.svc===G.svc&&x.promo),pf=xp&&promoFin(xp),pm=pf&&pf>=nowK()&&!(lejos&&pf<(G.estr?G.estr.a:start).slice(0,7))?(+pf.slice(0,4)*12+ +pf.slice(5,7))-(+nowK().slice(0,4)*12+ +nowK().slice(5,7))+1:0;
     const act=!!sa||D.subs.some(x=>x.svc===G.svc&&x.rot&&!x.pausa&&!x.alta),uso=i===0&&uno&&act&&ini>hoy?{f:ini,dias:entreD(hoy,ini),t:FA.map(w=>w.t)}:null;
     /* un estreno pausa esta plataforma y eso obliga a pagar más meses: ¿alcanza con menos si la activás después del estreno? */
     let esperar=null;if(pausa.length&&!sa&&!R&&!lejos&&meses>1){const f2=pausa.reduce((m,b)=>b.b>m?b.b:m,'');const s2=addD(f2,0,1),n2=need-pausa.reduce((a,b)=>a+b.d,0),fi2=addD(s2,0,n2-1);let m2=1;while(addD(s2,m2,-1)<fi2&&m2<99)m2++;
       if(m2<meses){const c2=costoMeses(G.svc,s2,m2),c1=costoMeses(G.svc,start,meses);esperar={f:s2,meses:m2,finish:fi2,sobra:entreD(fi2,addD(s2,m2,-1)),ahorro:Math.max(0,c1-c2),key:G.key,est:pausa.map(b=>b.t)}}}
-    return{...G,esperar,espera:!!(D.espera||{})[G.key],pausa:pausa.length?pausa:null,par:parNeed&&parNeed.has(G)?conc.length:0,uso,pm,alc:ok||(pm>1&&meses<=pm),ren:R,actual:!!sa,activa:!sa&&D.subs.some(x=>x.svc===G.svc&&x.rot&&!x.pausa&&!x.alta),start,fin:fin1,need,finish,ok,dos,meses,sobra:entreD(finish,fin1),falta:entreD(fin1,finish),precio:price(G.svc),costo:costoMeses(G.svc,sa&&!lejos?sa.alta:R?addD(R,-1,0):start,meses),rAlc:Math.ceil(G.eps/Math.max(1,entreD(base,fin1)+1)*10)/10}};
+    return{...G,esperar,espera:!!(D.espera||{})[G.key],pausa:pausa.length?pausa:null,par:parNeed&&parNeed.has(G)?conc.length:0,uso,pm,alc:ok||(pm>1&&meses<=pm),ren:R,actual:!!sa,activa:!sa&&!fuera&&D.subs.some(x=>x.svc===G.svc&&x.rot&&!x.pausa&&!x.alta),usa:!!sa||!!R||(!sa&&!fuera&&D.subs.some(x=>x.svc===G.svc&&x.rot&&!x.pausa&&!x.alta)&&start<=addD(hoy,0,1)),start,fin:fin1,need,finish,ok,dos,meses,sobra:entreD(finish,fin1),falta:entreD(fin1,finish),precio:price(G.svc),an:an0,iv:[[base,finish]],costo:costoMeses(G.svc,an0,meses),rAlc:Math.ceil(G.eps/Math.max(1,entreD(base,fin1)+1)*10)/10}};
   /* Estrenos de Vuelven: tienen prioridad sobre lo que todavía no arrancaste. Si salen mientras seguís viendo lo de ahora,
      el usuario elige: verlas a la vez (arranca el día que sale) o terminar lo actual y después (default). */
-  const eG=e=>{const G={svc:e.x.svc,it:[{id:'est:'+e.x.id,t:e.x.t+' (T'+e.n+')',img:e.x.img,estr:1}],eps:e.eps,estr:{id:e.x.id,t:e.x.t,n:e.n,a:e.a,f:e.f0,fe:e.fe,sem:e.sem,estim:e.estim,pe:e.eps},est:!e.x.prox.eps||e.estim,ahora:false,ord:0};
-    /* series juntadas con este estreno (a mano o por el cálculo) */const J=jEst[e.x.id];if(J){G.it=G.it.concat(J);G.eps+=J.reduce((a,w)=>a+restEps(w).n*pesoW(w),0);G.junto=J.map(w=>w.t);G.aMano=J.some(w=>w.juntaEst===e.x.id)?1:0}return G};
+  const eG=(e,J0)=>{const G={svc:e.x.svc,it:[{id:'est:'+e.x.id,t:e.x.t+' (T'+e.n+')',img:e.x.img,estr:1}],eps:e.eps,estr:{id:e.x.id,t:e.x.t,n:e.n,a:e.a,f:e.f0,fe:e.fe,sem:e.sem,estim:e.estim,pe:e.eps,jun:e.modo==='juntas'},est:!e.x.prox.eps||e.estim,ahora:false,ord:0};
+    /* series juntadas con este estreno (a mano o por el cálculo) */const J=J0||jEst[e.x.id];if(J&&J.length){G.it=G.it.concat(J);G.eps+=J.reduce((a,w)=>a+restEps(w).n*pesoW(w),0);G.junto=J.map(w=>w.t);G.aMano=J.some(w=>w.juntaEst===e.x.id)?1:0}return G};
   const finSi=(G,c)=>addD(c,0,Math.max(1,Math.ceil(G.eps/rR))-1);
   /* estrenos que ves el día que salen: viendo una serie por vez, pausan lo que estés viendo (también lo de hoy) */
   const BUSY=sim===1?EST.filter(e=>e.modo==='juntas').map(e=>{const G=eG(e),d=Math.max(1,Math.ceil(G.eps/rR)),b0=addD(e.f0,0,d-1);return{a:e.f0,b:b0>e.a?b0:e.a,d,t:e.x.t+' (T'+e.n+')',sv:e.x.svc,id:e.x.id,user:e.x.plan==='juntas'}}):[];
   const pasos=[],Q=rot.slice(),E=EST.slice();let finAhora=null,held=null;
   if(ov.junta){const j=Q.findIndex(q=>q.svc===ov.junta&&!sepK(q)&&!q.ahora&&!yaPaga(q.svc));if(j>=0)held=Q.splice(j,1)[0]}
-  while(Q.length||E.length){const G=Q[0],e=E[0],i=pasos.length;
+  if(ov.ordE)E.sort((x,y)=>(ov.ordE[x.x.id]!=null?ov.ordE[x.x.id]:1e9)-(ov.ordE[y.x.id]!=null?ov.ordE[y.x.id]:1e9)||(x.a<y.a?-1:x.a>y.a?1:0));
+  const bucle=()=>{while(Q.length||E.length){const G=Q[0],e=E[0],i=pasos.length;
     const ka=pasos.some(p=>!p.ahora&&!p.actual)?-1:Q.findIndex(g=>g.ahora||!sepK(g)&&(subActual(g.svc)||D.subs.some(x=>x.svc===g.svc&&x.rot&&!x.pausa&&!x.alta)));
     if(ka>=0){const G=Q.splice(ka,1)[0],p=paso(G,i);pasos.push(p);finAhora=finAhora&&finAhora>p.finish?finAhora:p.finish;continue}
     if(e&&e.modo==='juntas'){E.shift();
       /* sale dentro de un mes que ya vas a tener pago de esa plataforma: va en ese mismo paso, sin activar de nuevo */
       const c0=cur;cur=e.f0;const p=paso(eG(e),i);p.juntas=true;p.modoOpt=!e.x.plan;pasos.push(p);cur=c0;continue}
-    if(e&&(!G||finSi(G,cur)>=e.a)){E.shift();if(e.a>cur)cur=e.a;const ge=eG(e);
+    if(e&&(!G||(ov.ordE&&ov.ordE[e.x.id]!=null?ov.ordE[e.x.id]<G.ord:finSi(G,cur)>=e.a))){E.shift();if(e.a>cur)cur=e.a;{const w=ov.espE&&ov.espE[e.x.id];if(w&&w>cur&&!subActual(e.x.svc))cur=w}const ge=eG(e);
       if(held&&held.svc===e.x.svc){ge.it=ge.it.concat(held.it);ge.eps+=held.eps;ge.junto=held.it.map(w=>w.t);held=null}
       pasos.push(paso(ge,i));continue}
-    Q.shift();pasos.push(paso(G,i))}
-  if(held)pasos.push(paso(held,pasos.length));
+    Q.shift();pasos.push(paso(G,i))}};
+  /* armar un grupo de series de una plataforma (para el optimizador, que decide cómo se reparten) */
+  const mkG=(svc,key,its)=>{const G={svc,key,opt:false,it:its.slice(),eps:0,est:false,ord:1e9,ahora:false};its.forEach(w=>{const e=restEps(w);G.eps+=e.n*pesoW(w);G.est=G.est||e.est;G.ord=Math.min(G.ord,ordOf(w)!=null?ordOf(w):1e9);G.ahora=G.ahora||!!w.ahora});G.it.sort((a,b)=>(ordOf(a)!=null?ordOf(a):1e9)-(ordOf(b)!=null?ordOf(b):1e9));return G};
   /* dos pasos de la misma plataforma cuyos meses pagos se pisan: es una sola suscripción, van juntos (no se paga dos veces) */
-  {const fP=q=>addD(q.fin,Math.max(0,(q.meses||1)-1));let ch=true;
+  const mezclar=(pasos,clonar)=>{if(clonar)pasos=pasos.map(p=>({...p}));{const fP=q=>addD(q.fin,Math.max(0,(q.meses||1)-1));let ch=true;
     while(ch){ch=false;for(let i=0;i<pasos.length&&!ch;i++)for(let j=0;j<pasos.length&&!ch;j++){if(i===j)continue;let a=pasos[i],b=pasos[j];
       if(a.svc!==b.svc||!a.start||!b.start||!a.fin||!b.fin)continue;if(!(a.start<b.start||a.start===b.start&&i<j))continue;
       /* lo que ya pagás manda: el otro se suma a ese */if(b.actual&&!a.actual){if(!(b.start<=fP(a)&&a.start<=fP(b)))continue;const t=a;a=b;b=t;a.start=b.start<a.start?b.start:a.start;j=pasos.indexOf(b)}
       if(!(b.start<=fP(a)&&a.start<=fP(b)))continue;
       if(b.estr)b.it.forEach(w=>{if(w.estr&&!w.estrI)w.estrI=b.estr});
-      a.it=a.it.concat(b.it);a.eps+=b.eps;a.need=(a.need||0)+(b.need||0);if(b.finish>a.finish)a.finish=b.finish;a.pausa=(a.pausa||b.pausa)?(a.pausa||[]).concat(b.pausa||[]):null;a.junto=(a.junto||[]).concat(b.junto||[]);if(!a.estr&&b.estr){a.estr=b.estr}
-      {let m=1;const p0=a.actual||a.ren?addD(a.fin,-1,1):a.start;while(addD(a.fin,m-1)<a.finish&&m<99)m++;if(m>a.meses){a.meses=m;a.costo=costoMeses(a.svc,p0,m)}}
+      a.usa=a.usa||b.usa;a.iv=(a.iv||[]).concat(b.iv||[]);a.it=a.it.concat(b.it);a.eps+=b.eps;a.need=(a.need||0)+(b.need||0);if(b.finish>a.finish)a.finish=b.finish;a.pausa=(a.pausa||b.pausa)?(a.pausa||[]).concat(b.pausa||[]):null;a.junto=(a.junto||[]).concat(b.junto||[]);if(!a.estr&&b.estr){a.estr=b.estr}
+      {let m=1;while(addD(a.fin,m-1)<a.finish&&m<99)m++;if(m>a.meses){a.meses=m;a.costo=costoMeses(a.svc,a.an,m)}}
       const e=fP(a);a.ok=a.finish<=e&&(a.actual||a.meses===1);a.dos=!a.ok&&a.meses===2;a.sobra=entreD(a.finish,e);a.falta=entreD(e,a.finish);a.alc=a.ok||(a.pm>1&&a.meses<=a.pm);
-      a.unido=1;pasos.splice(j,1);ch=true}}}
+      a.unido=1;pasos.splice(j,1);ch=true}}}return pasos};
+  /* todo lo que sale del plan una vez armados los pasos */
+  const cierre=pasos=>{
   /* estrenos que caen mientras seguís viendo lo de ahora: hay que preguntar */
   /* cuándo terminás lo que estás viendo de verdad (no lo pendiente de la misma plataforma) */
   {const exp=D.watch.filter(w=>w.ahora&&!w.visto),pr0=pasos.find(p=>!p.estr),AA=exp.length?exp:pr0?pr0.it.filter(w=>!w.estr).slice(0,sim):[],ids=new Set(AA.map(w=>w.id));finAhora=null;
@@ -1792,7 +1796,12 @@ function planCalc0(ov){ov=ov||{};const P=PL(),r=rEff(),hoy=today();
   const choques=EST.filter(e=>!e.modo&&finAhora&&e.a<=finAhora).map(e=>({id:e.x.id,t:e.x.t,n:e.n,f:e.x.prox.fin&&e.x.prox.fin>e.x.prox.f?e.x.prox.fin:e.x.prox.f,svc:e.x.svc,fin:finAhora}));
   const span=pasos.length?Math.max(1,Math.ceil(entreD(hoy,pasos[pasos.length-1].finish)/30)):0,juntas=[...new Set(pasos.map(p=>p.svc))].reduce((a,sv)=>a+(pasos.find(p=>p.svc===sv).precio||0),0)*span,rotando=pasos.reduce((a,p)=>a+p.costo,0);
   const chIds=new Set(choques.map(c=>c.id)),choqF=pasos.filter(p=>p.estr&&!p.juntas&&!chIds.has(p.estr.id)&&p.start>addD(p.estr.a,0,3)).map(p=>{const x=D.series.find(z=>z.id===p.estr.id);if(!x||x.plan)return null;const q=pasos.find(q=>!q.estr&&q.start<=p.estr.a&&q.finish>=p.estr.a);return{id:x.id,t:x.t,n:p.estr.n,a:p.estr.a,svc:p.svc,desde:p.start,durante:q?q.svc:''}}).filter(Boolean);
-  return{busy:BUSY,r,rR,sim,pasos,fijas,esperan,juntas,rotando,span,choques,choqF,finAhora,prxEst:finAhora?EST.find(e=>e.modo!=='juntas'&&e.a>finAhora)||null:null,antes:uno?{f:ini,t:FA.map(w=>w.t)}:null}}
+  return{busy:BUSY,r,rR,sim,pasos,fijas,esperan,juntas,rotando,span,choques,choqF,finAhora,prxEst:finAhora?EST.find(e=>e.modo!=='juntas'&&e.a>finAhora)||null:null,antes:uno?{f:ini,t:FA.map(w=>w.t)}:null}};
+  if(ov.cb)return ov.cb({pasos,Q,E,bucle,paso,eG,mkG,mezclar,cierre,EST,BUSY,rot,jEst,sim,rR,Fa,uno,ini,hoy,r,P,conc,parNeed,price,price0,cur:()=>cur,setCur:v=>{cur=v},finSi});
+  bucle();
+  if(held)pasos.push(paso(held,pasos.length));
+  mezclar(pasos);
+  return cierre(pasos)}
 /* fin de lo de hoy corrido por los estrenos que ves el día que salen */
 function finPausa(f,pc){if(!f||!pc||!pc.busy||!pc.busy.length)return f;const base=today(),us=[];let ch=true;while(ch){ch=false;pc.busy.forEach(b=>{if(!us.includes(b)&&b.a<=f&&b.b>=base){us.push(b);f=addD(f,0,b.d);ch=true}})}return f}
 function ahoraFin(L,r){const rest=L.map(x=>restEps(x).n*pesoW(x)),fin={};let d=0;
@@ -1820,8 +1829,10 @@ const UNDO=()=>D.watch.map(w=>[w.id,w.ord,w.sep,w.pin,w.juntaEst,w.tras,w.ahora]
 function undoAplicar(L){L.forEach(([id,o,sp,pn,je,tr,ah])=>{const w=D.watch.find(z=>z.id===id);if(!w)return;if(o!=null)w.ord=o;else delete w.ord;if(sp)w.sep=sp;else delete w.sep;if(pn)w.pin=1;else delete w.pin;if(je)w.juntaEst=je;else delete w.juntaEst;if(tr!=null)w.tras=tr;else delete w.tras;if(ah)w.ahora=ah;else if(ah===undefined||ah===false)delete w.ahora})}
 function pinMigrar(){if(D.pinV)return;D.pinV=1;const S2=new Set(D.watch.filter(w=>w.sep).map(w=>w.svc));D.watch.forEach(w=>{if(S2.has(w.svc)&&!w.visto)w.pin=1;else delete w.ord})}
 /* días pagos sin ver de un plan y su costo: con eso se elige la mejor combinación */
+/* ¿este paso usa lo que ya está pago de esa plataforma? (entonces ese mes ya está en su costo y no se suma aparte) */
+const pasoUsa=p=>p.usa!=null?!!p.usa:!!((p.actual||p.activa||p.ren)&&p.start<=addD(today(),0,1));
 function planNota(pc){let pagos=0,ocio=0,sunk=0;pc.pasos.forEach(p=>{pagos+=p.meses||1;if(p.ok||p.dos||p.alc){const fin=addD(p.fin,(p.meses||1)-1);ocio+=Math.max(0,entreD(p.finish,fin))}});
-  /* lo que ya pagaste este mes se paga igual aunque no lo uses */[...new Set(D.subs.filter(x=>x.rot&&yaPaga(x.svc)).map(x=>x.svc))].forEach(sv=>{if(!pc.pasos.some(p=>p.svc===sv&&(p.actual||p.activa||p.ren)&&p.start<=addD(today(),0,1))){const x=D.subs.find(z=>z.svc===sv&&z.rot),sa=subActual(sv),R=x&&x.renueva?proxRenov(x,today()):'',fin=sa?subCorte(sa):R?addD(R,0,-1):addD(today(),0,29),k0=(sa&&sa.alta?sa.alta:R?addD(R,-1,0):today()).slice(0,7);/* lo que se cobró en ese período (con o sin promo), igual que en costoMeses */sunk+=x?subFinK(x,k0):0;pagos++;/* días ya pagos que quedan sin usar: pesan doble */ocio+=2*Math.max(0,entreD(today(),fin)+1)}});
+  /* lo que ya pagaste este mes se paga igual aunque no lo uses */[...new Set(D.subs.filter(x=>x.rot&&yaPaga(x.svc)).map(x=>x.svc))].forEach(sv=>{if(!pc.pasos.some(p=>p.svc===sv&&pasoUsa(p))){const x=D.subs.find(z=>z.svc===sv&&z.rot),sa=subActual(sv),R=x&&x.renueva?proxRenov(x,today()):'',fin=sa?subCorte(sa):R?addD(R,0,-1):addD(today(),0,29),k0=(sa&&sa.alta?sa.alta:R?addD(R,-1,0):today()).slice(0,7);/* lo que se cobró en ese período (con o sin promo), igual que en costoMeses */sunk+=x?subFinK(x,k0):0;pagos++;/* días ya pagos que quedan sin usar: pesan doble */ocio+=2*Math.max(0,entreD(today(),fin)+1)}});
   return{costo:Math.round(pc.rotando+sunk),pagos,ocio}}
 let PCC={k:'',v:null},PHIPO=0;
 /* plan automático: el cálculo base y las mejoras (juntar con un estreno, separar una serie) */
@@ -2064,13 +2075,13 @@ const FLE='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="c
 /* "Te sobran": si son 3 días o más se puede tocar para ver qué entra en esos días */
 const tSob=(k,n,svc,a,b)=>n>=3&&svc&&!esFijo(svc)?'<button class="tdat ok tsob" data-act="sobran" data-svc="'+esc(svc)+'" data-a="'+a+'" data-b="'+b+'" data-n="'+n+'"><span><small>'+k+'</small><b>~'+pl(n,'día')+'</b></span><span class="tsobf">'+FLE+'</span></button>':tDato(k,'~'+pl(n,'día'),n>0?'ok':'');
 const tDatos=L=>'<div class="tdats">'+L.filter(Boolean).join('')+'</div>';
-function bajaDe(p){const vf=p.start>today()&&!p.actual;if(vf){const m=p.meses||1;return p.ok||m<=1?fDM(p.start):fDMY(addD(p.start,m-1))}if((p.activa||p.ren||p.actual)&&D.subs.some(x=>x.svc===p.svc&&x.rot&&x.baja&&subCorte(x)&&subCorte(x)>=today()))return '✓ ya la diste';const m=p.meses||1,ult=addD(p.start,m-1),xr=p.ren&&D.subs.find(x=>x.svc===p.svc&&x.renueva),ulr=()=>{const d0=dObj(p.ren);return ymd(diaMes(d0.getFullYear(),d0.getMonth()+m-2,+xr.renueva))};
+function bajaDe(p){const vf=p.start>today()&&!p.actual&&!p.ren;if(vf){const m=p.meses||1;return p.ok||m<=1?fDM(p.start):fDMY(addD(p.start,m-1))}if((p.activa||p.ren||p.actual)&&D.subs.some(x=>x.svc===p.svc&&x.rot&&x.baja&&subCorte(x)&&subCorte(x)>=today()))return '✓ ya la diste';const m=p.meses||1,ult=addD(p.start,m-1),xr=p.ren&&D.subs.find(x=>x.svc===p.svc&&x.renueva),ulr=()=>{const d0=dObj(p.ren);return ymd(diaMes(d0.getFullYear(),d0.getMonth()+m-2,+xr.renueva))};
   if(p.pm>1&&p.alc)return xr?(m<=1?'antes del '+fDM(p.ren):'desde el '+fDM(addD(m>2?ulr():p.ren,0,1))):'al terminar';
   if(p.pm>1)return 'último mes de promo';
   if(p.ren&&xr)return p.ok?'antes del '+fDM(p.ren):'después del '+fDM(m>2?ulr():p.ren);
   if(p.activa)return p.ok?'hoy':'—';
   return p.ok?(p.start<=today()?'hoy':fDM(p.start)):fDM(ult)}
-function pasoDatos(p){const sob=pelSlack(p),xF=(()=>{const finP=!p.ok&&p.meses>1?addD(p.fin,p.meses-1):p.fin,ini=p.actual?today():p.start,xd=finP&&ini&&p.finish?extraDias(p.svc,ini,finP):0;return xd?addD(p.finish<today()?today():p.finish,0,xd):''})(),ya=(p.activa||p.ren||p.actual)&&!(p.start>today()&&!p.actual);
+function pasoDatos(p){const sob=pelSlack(p),xF=(()=>{const finP=!p.ok&&p.meses>1?addD(p.fin,p.meses-1):p.fin,ini=p.actual?today():p.start,xd=finP&&ini&&p.finish?extraDias(p.svc,ini,finP):0;return xd?addD(p.finish<today()?today():p.finish,0,xd):''})(),ya=(p.activa||p.ren||p.actual)&&!(p.start>today()&&!p.actual&&!p.ren);
   return tDatos([tDato('ACTIVÁ',ya?'ya activa':p.start<=today()?'hoy':fDM(p.start)),(b=>tDato('DATE DE BAJA',b,b[0]==='✓'?'ok':'amb'))(bajaDe(p)),p.finish?tDato('TERMINÁS','~'+fDM(p.finish)+(xF?'<small class="txf">con extras ~'+fDM(xF)+'</small>':'')):'',(()=>{const finP=!p.ok&&p.meses>1?addD(p.fin,p.meses-1):p.fin,fi=p.finish&&p.finish>today()?p.finish:today();return tSob('TE SOBRAN',sob,p.svc,addD(fi,0,1),finP)})()])}
 function actTxt(p){const t=actTxt0(p);if(!p.uso)return t;const u=p.uso;return 'Vas a empezar a usar <b>'+esc(svcName(p.svc))+'</b> el '+fDM(u.f)+', cuando termines '+esc(nombres(u.t))+'. '+(p.pm>1?'Ojo: la promo corre igual mientras tanto. '+t:entreD(p.fin,u.f)>=10?'Hasta entonces la pagás sin usarla: <b>te conviene darla de baja ahora</b> (la seguís teniendo hasta el '+fDM(p.fin)+') y volver a activarla el '+fDM(addD(u.f,0,-1))+'. Desde ese día vas a necesitar unos '+pl(Math.max(1,Math.ceil(p.need/30)),'mes','meses')+'.':t)}
 function actTxt0(p){const N=esc(svcName(p.svc)),m=p.meses,ult=addD(p.start,m-1);
