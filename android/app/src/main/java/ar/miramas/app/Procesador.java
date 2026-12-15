@@ -124,7 +124,7 @@ public class Procesador {
                     String ev = evento(D, svc, t[0], t[1]);
                     if (ev != null) {
                         res.put(new JSONObject().put("tipo", "preg").put("svc", svc).put("min", Math.round((t[1] - t[0]) / 60000.0)).put("t", t[0])
-                            .put("T", new JSONArray().put(new JSONArray().put(t[0]).put(t[1]))).put("ev", ev).put("sam", sam));
+                            .put("T", new JSONArray().put(new JSONArray().put(t[0]).put(t[1]))).put("ev", ev).put("sam", sam).put("tv", tv));
                         nuevos++;
                     } else { if (serie == 0) i0 = t[0]; serie += t[1] - t[0]; TS.put(new JSONArray().put(t[0]).put(t[1])); }
                 }
@@ -138,13 +138,13 @@ public class Procesador {
                     double dur = peli.optDouble("dur", 110);
                     boolean hayS = tieneSerie(D, svc);
                     if (!hayS && min >= dur * (sam ? 0.7 : 0.6)) {
-                        res.put(new JSONObject().put("tipo", "peli").put("pid", peli.optLong("id")).put("t_", peli.optString("t")).put("svc", svc).put("min", min).put("t", i0).put("T", TS).put("sam", sam));
+                        res.put(new JSONObject().put("tipo", "peli").put("pid", peli.optLong("id")).put("t_", peli.optString("t")).put("svc", svc).put("min", min).put("t", i0).put("T", TS).put("sam", sam).put("tv", tv));
                         quitarPeli(D, peli.optLong("id"));
                         nuevos++;
                         continue;
                     }
                     if (!hayS || largo >= Math.max(70, dur * 0.6) * 60000L) {
-                        res.put(new JSONObject().put("tipo", "preg").put("svc", svc).put("min", min).put("t", i0).put("T", TS).put("sam", sam).put("peli", peli.optLong("id")).put("peliT", peli.optString("t")));
+                        res.put(new JSONObject().put("tipo", "preg").put("svc", svc).put("min", min).put("t", i0).put("T", TS).put("sam", sam).put("tv", tv).put("peli", peli.optLong("id")).put("peliT", peli.optString("t")));
                         nuevos++;
                         continue;
                     }
@@ -153,8 +153,8 @@ public class Procesador {
                 JSONArray eps = w != null ? w.optJSONArray("eps") : null;
                 long mm = 0;
                 if (w != null && eps != null && eps.length() > 0) mm = sam ? samMin(D, eps, min) : min;
-                if (mm > 0) res.put(asignar(D, w, mm, i0, sam, min).put("T", TS));
-                else res.put(new JSONObject().put("tipo", "preg").put("svc", svc).put("min", min).put("t", i0).put("T", TS).put("sam", sam));
+                if (mm > 0) res.put(asignar(D, w, mm, i0, sam, min).put("T", TS).put("tv", tv));
+                else res.put(new JSONObject().put("tipo", "preg").put("svc", svc).put("min", min).put("t", i0).put("T", TS).put("sam", sam).put("tv", tv));
                 nuevos++;
             }
             SharedPreferences.Editor e = p.edit().putLong("p_hasta", maxH).putString("datos", D.toString());
@@ -193,13 +193,17 @@ public class Procesador {
         D.put("pelis", q);
     }
 
-    /** La única serie en curso de esa plataforma; si hay varias (o ninguna) hay que preguntar. */
+    /** La única serie de esa plataforma con algo por ver; si hay varias (o ninguna) hay que preguntar. */
     private static JSONObject unica(JSONObject D, String svc) throws Exception {
         JSONArray S = D.optJSONArray("series");
         JSONObject r = null;
         for (int i = 0; S != null && i < S.length(); i++) {
             JSONObject w = S.getJSONObject(i);
             if (!svc.equals(w.optString("svc"))) continue;
+            /* a una serie sin nada por ver (al día, o terminada y esperando que la persona lo confirme) no se le puede atribuir lo que se miró,
+               salvo que no se hayan podido cargar sus capítulos: ahí no se sabe */
+            JSONArray pend = w.optJSONArray("eps");
+            if ((pend == null || pend.length() == 0) && !w.optBoolean("err", false)) continue;
             if (r != null) return null;
             r = w;
         }
@@ -254,7 +258,7 @@ public class Procesador {
         if (resto.length() == 0 && !mas) c = 0;
         else if (hechos.length() > 0) c = Math.min(c, D.optDouble("restoMax", 15));
         w.put("eps", resto).put("resto", c);
-        boolean fin = resto.length() == 0 && !mas && hechos.length() > 0;
+        boolean fin = resto.length() == 0 && !mas && !w.optBoolean("sigue", false) && hechos.length() > 0;
         return new JSONObject().put("tipo", "hecho").put("wid", w.optString("id")).put("t_", w.optString("t")).put("eps", hechos)
             .put("min", minReal).put("t", t).put("sam", sam).put("ult", ult).put("resto", c).put("fin", fin);
     }
@@ -271,7 +275,7 @@ public class Procesador {
                 if ("peli".equals(r.optString("tipo"))) L.add("Marqué " + r.optString("t_") + " como vista (" + r.optLong("min") + " min)");
                 else if ("hecho".equals(r.optString("tipo"))) {
                     int n = r.getJSONArray("eps").length();
-                    if (n > 0 && r.optBoolean("fin")) L.add("Terminaste " + r.optString("t_") + ": abrí Mirá+ para elegir con cuál seguís");
+                    if (n > 0 && r.optBoolean("fin")) L.add("¿Terminaste " + r.optString("t_") + "? Abrí Mirá+ para confirmarlo");
                     else if (n > 0) L.add("Marqué " + n + (n == 1 ? " episodio de " : " episodios de ") + r.optString("t_") + (r.optString("ult").isEmpty() ? "" : " (vas por " + r.optString("ult").replace("·", " ") + ")"));
                 } else {
                     preg++;
