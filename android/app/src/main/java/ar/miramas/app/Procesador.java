@@ -247,8 +247,14 @@ public class Procesador {
         }
         JSONArray resto = new JSONArray();
         for (int i = k; i < eps.length(); i++) resto.put(eps.get(i));
+        /* Lo que sobra puede ser el comienzo del capítulo que sigue o un capítulo más largo de lo que figura, y los minutos no dicen cuál.
+           Sin capítulo siguiente no hay a qué sumarlo; y después de marcar nunca se guarda más que el tope, así no se acumula de una noche
+           a la otra hasta marcar un capítulo que no viste. ("mas": la app mandó solo los primeros capítulos y todavía quedan más por ver.) */
+        boolean mas = w.optBoolean("mas", false);
+        if (resto.length() == 0 && !mas) c = 0;
+        else if (hechos.length() > 0) c = Math.min(c, D.optDouble("restoMax", 15));
         w.put("eps", resto).put("resto", c);
-        boolean fin = resto.length() == 0 && hechos.length() > 0;
+        boolean fin = resto.length() == 0 && !mas && hechos.length() > 0;
         return new JSONObject().put("tipo", "hecho").put("wid", w.optString("id")).put("t_", w.optString("t")).put("eps", hechos)
             .put("min", minReal).put("t", t).put("sam", sam).put("ult", ult).put("resto", c).put("fin", fin);
     }

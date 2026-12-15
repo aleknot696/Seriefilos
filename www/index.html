@@ -1391,7 +1391,7 @@ function vDiag(){const G=S.dg=S.dg||{L:[],log:{}};
       (G.log[x.ip]?'<pre style="white-space:pre-wrap;word-break:break-all;font-size:11px;line-height:1.35;max-height:320px;overflow:auto;background:#000;border:1px solid var(--line);border-radius:10px;padding:8px;margin:6px 0 0">'+esc(G.log[x.ip].join('\n'))+'</pre>':'')+'</div>').join('')+
     (G.L.length||G.busy?'':'<p class="mut" style="font-size:13px">Prendé la tele y fijate que el celular esté en el mismo Wi-Fi.</p>')+'</div>'}
 /* ===== Marcado automático: lo que la tele reprodujo → episodios (o un deporte) ===== */
-const REG=k=>(((CAT&&CAT.reglas)||{})[k])??({tramoMin:5,samMin:15,epFrac:0.2,samTol:0.25,evAntes:15,evDespues:30,corte:10})[k];
+const REG=k=>(((CAT&&CAT.reglas)||{})[k])??({tramoMin:5,samMin:15,epFrac:0.2,samTol:0.25,restoMax:15,evAntes:15,evDespues:30,corte:10})[k];
 const F1N={'Practice 1':'Práctica 1','Practice 2':'Práctica 2','Practice 3':'Práctica 3','Qualifying':'Clasificación','Sprint Qualifying':'Clasificación sprint','Sprint Shootout':'Clasificación sprint','Sprint':'Sprint','Race':'Carrera'};
 let EVF1=null;
 async function evF1(){if(!(D.dep||[]).includes('f1'))return;const k='seriefilos:f1ev';try{const c=JSON.parse(localStorage.getItem(k)||'null');if(c&&Date.now()-c.t<3*864e5){EVF1=c.e;return}}catch(e){}
@@ -1488,22 +1488,24 @@ async function regProcesar(){if(!TL()||!TL().regTomar||!Object.keys(catS()).leng
 let RDT=0;function regDatosEnviar(){clearTimeout(RDT);RDT=setTimeout(regDatosYa,1500)}
 async function regDatosYa(){if(S.prueba)return;if(!TL()||!TL().regDatos||!(D.teleReg||D.teleSam))return;const C=catS();if(!Object.keys(C).length)return;
   if(D.regHasta==null){D.regHasta=Date.now();save()}
-  const series=[],AH=ahoraList().L.concat(...arrDudas().map(d=>d.C));for(const w of D.watch.filter(w=>!w.visto&&w.tvm&&w.svc&&(w.ahora||AH.some(z=>z.id===w.id)))){let eps=[];try{const E=await epLoad(w.tvm),v=new Set(w.vistos||[]);eps=aired(E).filter(e=>!v.has(e.id)).slice(0,20).map(e=>[e.id,+e.r||45,'T'+e.s+'·E'+e.n])}catch(e){}
-    series.push({id:w.id,t:w.t,svc:w.svc,eps,resto:(D.regResto||{})[w.id]||0})}
+  const series=[],AH=ahoraList().L.concat(...arrDudas().map(d=>d.C));for(const w of D.watch.filter(w=>!w.visto&&w.tvm&&w.svc&&(w.ahora||AH.some(z=>z.id===w.id)))){let eps=[],mas=false;try{const E=await epLoad(w.tvm),v=new Set(w.vistos||[]),P=aired(E).filter(e=>!v.has(e.id)),d=durW(w);eps=P.slice(0,20).map(e=>[e.id,+e.r||d,'T'+e.s+'·E'+e.n]);mas=P.length>20}catch(e){}
+    series.push({id:w.id,t:w.t,svc:w.svc,eps,mas,resto:(D.regResto||{})[w.id]||0})}
   const now=Date.now(),ev=[];eventos().forEach(e=>{if(!(D.dep||[]).includes(e.dep))return;const s=depBy(e.dep);if(!s)return;const sv=depOps(s).map(o=>o.svc).filter(Boolean);if(!sv.length)return;
     const a=Date.parse(e.ini)-REG('evAntes')*6e4,b=Date.parse(e.fin)+REG('evDespues')*6e4;if(b<now-2*864e5||a>now+14*864e5)return;ev.push([a,b,e.n,sv])});
   const apps=netMap().filter(([r,id])=>C[id]).map(([r,id])=>[r.source,id]),nombres={};Object.keys(C).forEach(k=>nombres[k]=svcName(k));
   const EPx=pelAsig(planCalc()).E,pelis=pelTrue().filter(x=>!x.vista&&x.svc).map(x=>({id:x.tmdb,svc:(EPx[x.tmdb]&&EPx[x.tmdb].svc)||x.svc,t:x.t,dur:x.dur||110,ahora:!!(EPx[x.tmdb]&&EPx[x.tmdb].k==='ya')}));
-  try{const PP=PL();await TL().regDatos({datos:JSON.stringify({aviso:PP.cfg&&PP.aviso?horaAviso():'',noti:{preg:notiOn('telePreg'),marc:notiOn('teleMarc')},corte:REG('corte'),tramoMin:REG('tramoMin'),samMin:REG('samMin'),epFrac:REG('epFrac'),samTol:REG('samTol'),desde:D.regHasta,apps,nombres,series,ev,pelis})})}
+  try{const PP=PL();await TL().regDatos({datos:JSON.stringify({aviso:PP.cfg&&PP.aviso?horaAviso():'',noti:{preg:notiOn('telePreg'),marc:notiOn('teleMarc')},corte:REG('corte'),tramoMin:REG('tramoMin'),samMin:REG('samMin'),epFrac:REG('epFrac'),samTol:REG('samTol'),restoMax:REG('restoMax'),desde:D.regHasta,apps,nombres,series,ev,pelis})})}
   catch(e){if(/sin aplicar/.test(e.message||''))regProcesar()}}
 /* Samsung: el tiempo en pantalla incluye menús; solo se marca si cierra con un número entero de episodios */
 const SAMIDS_=()=>((CAT&&CAT.samsung)||[]).concat(SAMIDS0);
 async function samMin(w,min){let E=null;try{E=await epLoad(w.tvm)}catch(e){}if(!E)return 0;const v=new Set(w.vistos||[]),nx=aired(E).find(e=>!v.has(e.id));if(!nx)return 0;
-  const rt=+nx.r||45,n=Math.round(min/rt);return n>=1&&Math.abs(min-n*rt)<=Math.max(10,REG('samTol')*rt)?n*rt:0}
+  const rt=+nx.r||durW(w),n=Math.round(min/rt);return n>=1&&Math.abs(min-n*rt)<=Math.max(10,REG('samTol')*rt)?n*rt:0}
 async function regAsignar(w,min,t,sam){let E=null;try{E=await epLoad(w.tvm)}catch(e){}if(!E)return false;
   const A=aired(E),v=new Set(w.vistos||[]),pend3=A.filter(e=>!v.has(e.id));if(!pend3.length)return false;
-  D.regResto=D.regResto||{};let c=(D.regResto[w.id]||0)+min;const hechos=[];
-  for(const e of pend3){const rt=+e.r||45;if(c+rt*REG('epFrac')<rt)break;hechos.push(e);c=Math.max(0,c-rt)}
+  D.regResto=D.regResto||{};let c=(D.regResto[w.id]||0)+min;const hechos=[],d=durW(w);
+  for(const e of pend3){const rt=+e.r||d;if(c+rt*REG('epFrac')<rt)break;hechos.push(e);c=Math.max(0,c-rt)}
+  /* lo que sobra: sin capítulo siguiente no hay a qué sumarlo, y después de marcar nunca se guarda más que el tope (igual que Procesador.java) */
+  if(hechos.length===pend3.length)c=0;else if(hechos.length)c=Math.min(c,REG('restoMax'));
   D.regResto[w.id]=c;if(!hechos.length){D.regHechos=(D.regHechos||[]).concat({id:uid(),wid:w.id,eps:[],min,t,resto:c});return true}
   hechos.forEach(e=>v.add(e.id));w.vistos=[...v];logVistos(hechos.length,w);progUpd(w,E);w.progd=today();
   D.regHechos=(D.regHechos||[]).concat({id:uid(),wid:w.id,eps:hechos.map(e=>e.id),min,t,sam,ult:'T'+hechos[hechos.length-1].s+'·E'+hechos[hechos.length-1].n});return true}
