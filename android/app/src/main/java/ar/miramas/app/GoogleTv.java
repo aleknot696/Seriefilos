@@ -31,8 +31,6 @@ import java.util.TimeZone;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLSocket;
-import javax.net.ssl.TrustManager;
-import javax.net.ssl.X509TrustManager;
 
 /**
  * Google TV / Android TV: el mismo protocolo que usa la app "Google TV" del celular como control remoto
@@ -102,7 +100,10 @@ final class GoogleTv {
 
     /* ===================== conexión TLS ===================== */
 
-    static SSLSocket conectar(String ip, int puerto, byte[] clave, byte[] certDer, int msTimeout) throws Exception {
+    static SSLSocket conectar(String ip, int puerto, byte[] clave, byte[] certDer, int msTimeout, Huellas.Almacen alm) throws Exception {
+        /* la tele usa un certificado propio: solo nos conectamos a direcciones de la casa y solo se acepta el certificado
+           que esa tele mostró la primera vez (ver Huellas); si cambió, la conexión falla y hay que emparejar de nuevo */
+        if (!Huellas.local(ip)) throw new IOException("La dirección no es de la red de casa");
         PrivateKey pk = KeyFactory.getInstance("RSA").generatePrivate(new PKCS8EncodedKeySpec(clave));
         KeyStore ks = KeyStore.getInstance(KeyStore.getDefaultType());
         ks.load(null, null);
@@ -110,14 +111,7 @@ final class GoogleTv {
         ks.setKeyEntry("yo", pk, pw, new Certificate[] { cert(certDer) });
         KeyManagerFactory kmf = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
         kmf.init(ks, pw);
-        /* la tele usa un certificado propio: se acepta, pero solo nos conectamos a direcciones de la casa */
-        X509TrustManager tm = new X509TrustManager() {
-            public void checkClientTrusted(X509Certificate[] c, String a) {}
-            public void checkServerTrusted(X509Certificate[] c, String a) {}
-            public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
-        };
-        SSLContext ctx = SSLContext.getInstance("TLS");
-        ctx.init(kmf.getKeyManagers(), new TrustManager[] { tm }, new SecureRandom());
+        SSLContext ctx = new Huellas.Confianza(alm, ip, puerto).contexto(kmf.getKeyManagers());
         java.net.Socket raw = new java.net.Socket();
         raw.connect(new InetSocketAddress(ip, puerto), msTimeout);
         SSLSocket s = (SSLSocket) ctx.getSocketFactory().createSocket(raw, ip, puerto, true);
@@ -248,8 +242,8 @@ final class GoogleTv {
     private static Pb base() { return new Pb().v(1, 2).v(2, 200); }
 
     /** Abre el emparejamiento: después de esto la tele muestra un código de 6 caracteres. */
-    static Pareo empezarPareo(String ip, byte[] clave, byte[] certDer, String nombre) throws Exception {
-        SSLSocket s = conectar(ip, PUERTO_PAREO, clave, certDer, 8000);
+    static Pareo empezarPareo(String ip, byte[] clave, byte[] certDer, String nombre, Huellas.Almacen alm) throws Exception {
+        SSLSocket s = conectar(ip, PUERTO_PAREO, clave, certDer, 8000, alm);
         try {
             s.setSoTimeout(15000);
             OutputStream o = s.getOutputStream();
@@ -324,9 +318,9 @@ final class GoogleTv {
     }
 
     /** Se queda conectado hasta que la tele se desconecta o seguir() da false. Lanza IOException si la tele rechaza el certificado (hay que emparejar de nuevo). */
-    static void escuchar(String ip, byte[] clave, byte[] certDer, Oyente oy) throws Exception {
+    static void escuchar(String ip, byte[] clave, byte[] certDer, Huellas.Almacen alm, Oyente oy) throws Exception {
         SSLSocket s;
-        try { s = conectar(ip, PUERTO_REMOTO, clave, certDer, 8000); }
+        try { s = conectar(ip, PUERTO_REMOTO, clave, certDer, 8000, alm); }
         catch (javax.net.ssl.SSLException e) { throw new NoEmparejada(e); }
         try {
             s.setSoTimeout(20000);

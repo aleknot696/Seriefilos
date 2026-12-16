@@ -16,16 +16,11 @@ import java.net.DatagramPacket;
 import java.net.InetAddress;
 import java.net.MulticastSocket;
 import java.net.SocketTimeoutException;
-import java.security.SecureRandom;
-import java.security.cert.X509Certificate;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
-import javax.net.ssl.SSLContext;
-import javax.net.ssl.TrustManager;
-import javax.net.ssl.X509TrustManager;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
@@ -33,37 +28,21 @@ import okhttp3.WebSocket;
 import okhttp3.WebSocketListener;
 
 /**
- * Habla con los televisores de la red de casa (Samsung y LG): los busca, abre conexiones
- * y hace consultas. Los televisores usan certificados propios, así que se aceptan solo
- * para direcciones de la red local.
+ * Habla con los televisores de la red de casa (Samsung, LG, Google TV y Roku): los busca, abre conexiones
+ * y hace consultas. Los televisores usan certificados propios: para direcciones de la red local solo se acepta
+ * el certificado que cada tele mostró la primera vez (ver Huellas); para cualquier otra dirección rige la
+ * validación normal de Android.
  */
 @CapacitorPlugin(name = "Teles")
 public class TelesPlugin extends Plugin {
-    private OkHttpClient cli;
     private final Map<String, WebSocket> socks = new HashMap<>();
     private int nId = 0;
 
-    private static boolean local(String host) {
-        return host.startsWith("192.168.") || host.startsWith("10.") || host.matches("^172\\.(1[6-9]|2\\d|3[01])\\..*");
-    }
+    private static boolean local(String host) { return Huellas.local(host); }
 
-    private OkHttpClient cliente() throws Exception {
-        if (cli != null) return cli;
-        X509TrustManager tm = new X509TrustManager() {
-            public void checkClientTrusted(X509Certificate[] c, String a) {}
-            public void checkServerTrusted(X509Certificate[] c, String a) {}
-            public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
-        };
-        SSLContext ssl = SSLContext.getInstance("TLS");
-        ssl.init(null, new TrustManager[] { tm }, new SecureRandom());
-        cli = new OkHttpClient.Builder()
-            .sslSocketFactory(ssl.getSocketFactory(), tm)
-            .hostnameVerifier((h, s) -> local(h))
-            .connectTimeout(4, TimeUnit.SECONDS)
-            .readTimeout(0, TimeUnit.SECONDS)
-            .pingInterval(20, TimeUnit.SECONDS)
-            .build();
-        return cli;
+    /** Cliente de red para la dirección de ese pedido (ver TeleServicio.clienteTele: para HTTPS de una tele solo acepta su certificado ya guardado). */
+    private OkHttpClient cliente(Request req) throws Exception {
+        return TeleServicio.clienteTele(getContext(), req.url().host(), req.url().port(), 4, 20);
     }
 
     /** ¿Android deja trabajar a Mirá+ de noche? (batería "Sin restricciones") */
@@ -193,9 +172,11 @@ public class TelesPlugin extends Plugin {
                 String cuerpo = call.getString("cuerpo", null);
                 if (!"GET".equals(m)) rb.method(m, okhttp3.RequestBody.create(cuerpo != null ? cuerpo.getBytes("UTF-8") : new byte[0], cuerpo != null ? okhttp3.MediaType.parse("application/json") : null));
                 int to = call.getInt("timeout", 0);
-                OkHttpClient c = to > 0 ? cliente().newBuilder().callTimeout(to, TimeUnit.MILLISECONDS).readTimeout(to, TimeUnit.MILLISECONDS).build() : cliente();
+                Request pedido = rb.build();
+                OkHttpClient base = cliente(pedido);
+                OkHttpClient c = to > 0 ? base.newBuilder().callTimeout(to, TimeUnit.MILLISECONDS).readTimeout(to, TimeUnit.MILLISECONDS).build() : base;
                 long t0 = System.currentTimeMillis();
-                try (Response res = c.newCall(rb.build()).execute()) {
+                try (Response res = c.newCall(pedido).execute()) {
                     r.put("status", res.code());
                     r.put("body", res.body() != null ? res.body().string() : "");
                     JSObject h = new JSObject();
@@ -236,11 +217,20 @@ public class TelesPlugin extends Plugin {
         try {
             final String id = "w" + (++nId);
             Request req = new Request.Builder().url(call.getString("url", "")).build();
-            WebSocket ws = cliente().newWebSocket(req, new WebSocketListener() {
-                @Override public void onOpen(WebSocket w, Response r) { ev(id, "abierto", ""); }
+            final String host = req.url().host();
+            WebSocket ws = cliente(req).newWebSocket(req, new WebSocketListener() {
+                @Override public void onOpen(WebSocket w, Response r) {
+                    android.content.SharedPreferences pr = TeleServicio.prefs(getContext());
+                    if (host.equals(pr.getString("cert", ""))) pr.edit().remove("cert").apply();
+                    ev(id, "abierto", "");
+                }
                 @Override public void onMessage(WebSocket w, String t) { ev(id, "msg", t); }
                 @Override public void onClosed(WebSocket w, int c, String m) { socks.remove(id); ev(id, "cerrado", m); }
-                @Override public void onFailure(WebSocket w, Throwable t, Response r) { socks.remove(id); ev(id, "error", String.valueOf(t)); }
+                @Override public void onFailure(WebSocket w, Throwable t, Response r) {
+                    socks.remove(id);
+                    if (Huellas.esCambio(t)) TeleServicio.prefs(getContext()).edit().putString("cert", host).apply();
+                    ev(id, "error", String.valueOf(t));
+                }
             });
             socks.put(id, ws);
             JSObject r = new JSObject();
@@ -315,6 +305,7 @@ public class TelesPlugin extends Plugin {
         r.put("desde", p.getLong("act_desde", 0));
         r.put("visto", p.getLong("act_visto", 0));
         r.put("error", p.getString("error", ""));
+        r.put("cert", p.getString("cert", ""));
         r.put("samIp", p.getString("sam_ip", ""));
         r.put("lgIp", p.getString("ip", ""));
         r.put("sApp", p.getString("s_app", ""));
@@ -394,7 +385,7 @@ public class TelesPlugin extends Plugin {
                 final long fin = System.currentTimeMillis() + ms;
                 final String[] app = { "" }, eq = { "" };
                 final boolean[] on = { true };
-                GoogleTv.escuchar(ip, id[0], id[1], new GoogleTv.Oyente() {
+                GoogleTv.escuchar(ip, id[0], id[1], TeleServicio.huellas(getContext()), new GoogleTv.Oyente() {
                     public void app(String pk) { app[0] = pk; }
                     public void encendida(boolean si) { on[0] = si; }
                     public void vivo() { }
@@ -426,7 +417,9 @@ public class TelesPlugin extends Plugin {
                 GoogleTv.Pareo viejo = pareoG;
                 if (viejo != null) viejo.cerrar();
                 byte[][] id = identidadG();
-                pareoG = GoogleTv.empezarPareo(ip, id[0], id[1], "Mirá+");
+                /* emparejar de nuevo lo confirma el código que muestra la tele: se olvida el certificado anterior y se guarda el que muestre ahora */
+                Huellas.olvidar(TeleServicio.huellas(getContext()), ip);
+                pareoG = GoogleTv.empezarPareo(ip, id[0], id[1], "Mirá+", TeleServicio.huellas(getContext()));
                 r.put("ok", true);
                 r.put("tele", pareoG.nombreTele);
             } catch (Exception e) {
@@ -619,5 +612,39 @@ public class TelesPlugin extends Plugin {
     public void regBorrar(PluginCall call) {
         TeleServicio.prefs(getContext()).edit().remove("sesiones").apply();
         call.resolve();
+    }
+
+    /** La persona confirmó que confía en esa tele (o la sacó de la lista): se olvida el certificado guardado y se vuelve a guardar el próximo. */
+    @PluginMethod
+    public void huellaBorrar(PluginCall call) {
+        String ip = call.getString("ip", "");
+        Huellas.olvidar(TeleServicio.huellas(getContext()), ip);
+        android.content.SharedPreferences p = TeleServicio.prefs(getContext());
+        if (ip.equals(p.getString("cert", ""))) p.edit().remove("cert").apply();
+        call.resolve();
+    }
+
+    /** "Borrar todo": frena el seguimiento y borra lo que guardó la parte nativa (teles emparejadas y sus certificados, sesiones, copia de seguridad y widgets). */
+    @PluginMethod
+    public void borrarTodo(PluginCall call) {
+        final Context c = getContext();
+        try {
+            TeleServicio.prefs(c).edit().putBoolean("activo", false).commit();
+            c.stopService(new android.content.Intent(c, TeleServicio.class));
+        } catch (Exception e) { }
+        borrarPrefs(c);
+        try { Pregunta.programar(c); } catch (Exception e) { }
+        try { ((android.app.NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).cancelAll(); } catch (Exception e) { }
+        /* el servicio puede escribir algo más mientras termina de cerrarse: se vuelve a limpiar lo suyo un momento después */
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+            try { TeleServicio.prefs(c).edit().clear().commit(); } catch (Exception e) { }
+        }, 2000);
+        call.resolve();
+    }
+
+    private static void borrarPrefs(Context c) {
+        for (String n : new String[] { TeleServicio.PREF, "copia", "widget", "novedades" }) {
+            try { c.getSharedPreferences(n, Context.MODE_PRIVATE).edit().clear().commit(); } catch (Exception e) { }
+        }
     }
 }

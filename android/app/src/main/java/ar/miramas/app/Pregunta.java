@@ -92,11 +92,17 @@ public class Pregunta extends BroadcastReceiver {
         boolean sinTv = p.getLong("contacto", 0) < desde;
         String pre = ""; /* que la tele no se conectó lo avisa Inicio (con Revisar / No la usé), no acá */
         JSONArray P = D.optJSONArray("pelis");
+        /* cada serie y cada película tiene su propio identificador de notificación (si dos compartieran, una tapa a la otra) */
+        JSONObject nids = new JSONObject(p.getString("nids", "{}"));
+        java.util.Set<String> vigentes = new java.util.HashSet<>();
+        for (int i = 0; P != null && i < P.length(); i++) vigentes.add("p:" + P.getJSONObject(i).optLong("id"));
+        for (int i = 0; i < S.length(); i++) vigentes.add("s:" + S.getJSONObject(i).optString("id"));
+        NotifIds.limpiar(nids, vigentes);
         for (int i = 0; P != null && i < P.length(); i++) {
             JSONObject m = P.getJSONObject(i);
             if (!m.optBoolean("ahora", false) || registrada(p, D, m.optString("svc"), desde)) continue;
             long pid = m.optLong("id");
-            int nid = 7900 + (int) (Math.abs(pid) % 90);
+            int nid = NotifIds.de(nids, "p:" + pid, NotifIds.PELIS, NotifIds.N_PELIS);
             String txt = pre + "Si la viste, la marco como vista.";
             NotificationCompat.Builder b = new NotificationCompat.Builder(c, CANAL)
                 .setSmallIcon(R.drawable.ic_stat_miramas)
@@ -115,7 +121,7 @@ public class Pregunta extends BroadcastReceiver {
             if (eps == null || eps.length() == 0) continue;
             if (registrada(p, D, s.optString("svc"), desde)) continue;
             String wid = s.optString("id");
-            int nid = 7000 + (Math.abs(wid.hashCode()) % 900);
+            int nid = NotifIds.de(nids, "s:" + wid, NotifIds.SERIES, NotifIds.N_SERIES);
             int q = eps.length();
             String txt = pre + (q == 1 ? (sinTv ? "" : "La tele no lo registró hoy. ") + "Si lo viste en otro lado, la doy por terminada." : (sinTv ? "" : "La tele no la registró hoy. ") + "Si la viste en otro lado, marcá los capítulos.");
             NotificationCompat.Builder b = new NotificationCompat.Builder(c, CANAL)
@@ -136,6 +142,7 @@ public class Pregunta extends BroadcastReceiver {
             b.addAction(0, "No vi nada", PendingIntent.getBroadcast(c, nid * 10, no, fl()));
             nm.notify(nid, b.build());
         }
+        p.edit().putString("nids", nids.toString()).apply();
     }
 
     /** "Sí, la vi" desde la notificación: la app la marca como vista cuando se abre. */

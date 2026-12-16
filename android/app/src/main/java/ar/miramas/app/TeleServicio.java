@@ -14,14 +14,9 @@ import android.os.IBinder;
 import android.os.PowerManager;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.ServiceCompat;
-import java.security.SecureRandom;
-import java.security.cert.X509Certificate;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
-import javax.net.ssl.SSLContext;
-import javax.net.ssl.TrustManager;
-import javax.net.ssl.X509TrustManager;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
@@ -40,7 +35,6 @@ public class TeleServicio extends Service {
     private static final String CANAL = "tele_min";
     private volatile boolean vivo;
     private Thread hilo, hiloS, hiloG, hiloR;
-    private OkHttpClient cli;
     private volatile WebSocket ws;
     private PowerManager.WakeLock wl;
     private WifiManager.WifiLock wfl;
@@ -327,30 +321,57 @@ public class TeleServicio extends Service {
         }
     }
 
-    private OkHttpClient cliente() throws Exception {
-        if (cli != null) return cli;
-        X509TrustManager tm = new X509TrustManager() {
-            public void checkClientTrusted(X509Certificate[] c, String a) {}
-            public void checkServerTrusted(X509Certificate[] c, String a) {}
-            public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
+    /** Memoria de las huellas de los certificados de las teles (ver Huellas): la misma "tele" donde se guarda todo lo demás. */
+    static Huellas.Almacen huellas(Context c) {
+        final SharedPreferences p = prefs(c);
+        return new Huellas.Almacen() {
+            @Override public String leer(String k) { return p.getString(k, null); }
+            @Override public void guardar(String k, String v) { p.edit().putString(k, v).apply(); }
+            @Override public void borrar(String k) { p.edit().remove(k).apply(); }
         };
-        SSLContext ssl = SSLContext.getInstance("TLS");
-        ssl.init(null, new TrustManager[] { tm }, new SecureRandom());
-        cli = new OkHttpClient.Builder()
-            .sslSocketFactory(ssl.getSocketFactory(), tm)
-            .hostnameVerifier((h, s) -> h.startsWith("192.168.") || h.startsWith("10.") || h.startsWith("172."))
-            .connectTimeout(5, TimeUnit.SECONDS)
-            .readTimeout(0, TimeUnit.SECONDS)
-            .build();
+    }
+
+    private static final OkHttpClient BASE = new OkHttpClient();
+    private static final java.util.Map<String, OkHttpClient> POR_TELE = new java.util.HashMap<>();
+
+    /**
+     * Cliente de red para hablar con una tele de la casa. Para HTTPS solo acepta el certificado que esa tele ya mostró
+     * antes (ver Huellas) y solo en direcciones de la casa; para cualquier otra dirección usa la validación normal de Android.
+     * Todos comparten las mismas conexiones e hilos.
+     */
+    static synchronized OkHttpClient clienteTele(Context c, String host, int puerto, int conectarSeg, int pingSeg) throws Exception {
+        if (!Huellas.local(host)) return BASE;
+        String k = host + ":" + puerto + "/" + conectarSeg + "/" + pingSeg;
+        OkHttpClient cli = POR_TELE.get(k);
+        if (cli == null) {
+            Huellas.Confianza tm = new Huellas.Confianza(huellas(c), host, puerto);
+            OkHttpClient.Builder b = BASE.newBuilder()
+                .sslSocketFactory(tm.contexto(null).getSocketFactory(), tm)
+                .hostnameVerifier((h, s) -> Huellas.local(h))
+                .connectTimeout(conectarSeg, TimeUnit.SECONDS)
+                .readTimeout(0, TimeUnit.SECONDS);
+            if (pingSeg > 0) b.pingInterval(pingSeg, TimeUnit.SECONDS);
+            cli = b.build();
+            POR_TELE.put(k, cli);
+        }
         return cli;
     }
 
+    /** Anota (o borra) que el certificado de esa tele no es el que se guardó: la app lo muestra para que la persona decida. */
+    private void avisoCert(String host, boolean cambio) {
+        SharedPreferences p = prefs(this);
+        if (cambio) p.edit().putString("cert", host).apply();
+        else if (host.equals(p.getString("cert", ""))) p.edit().remove("cert").apply();
+    }
+
     private WebSocket abrir(String url, BlockingQueue<String> q) throws Exception {
-        return cliente().newWebSocket(new Request.Builder().url(url).build(), new WebSocketListener() {
-            @Override public void onOpen(WebSocket w, Response r) { q.offer("@abierto"); }
+        final Request req = new Request.Builder().url(url).build();
+        final String host = req.url().host();
+        return clienteTele(this, host, req.url().port(), 5, 0).newWebSocket(req, new WebSocketListener() {
+            @Override public void onOpen(WebSocket w, Response r) { avisoCert(host, false); q.offer("@abierto"); }
             @Override public void onMessage(WebSocket w, String t) { q.offer(t); }
             @Override public void onClosed(WebSocket w, int c, String m) { q.offer("@cerrado"); }
-            @Override public void onFailure(WebSocket w, Throwable t, Response r) { q.offer("@cerrado"); }
+            @Override public void onFailure(WebSocket w, Throwable t, Response r) { if (Huellas.esCambio(t)) avisoCert(host, true); q.offer("@cerrado"); }
         });
     }
 
@@ -367,6 +388,8 @@ public class TeleServicio extends Service {
         String m = q.poll(6, TimeUnit.SECONDS);
         if (!"@abierto".equals(m)) {
             w.cancel();
+            /* si falló porque cambió el certificado de la tele, no se baja a la conexión sin cifrar: la persona decide en la app */
+            if (ip.equals(p.getString("cert", ""))) return false;
             q = new LinkedBlockingQueue<>();
             w = abrir("ws://" + ip + ":3000", q);
             m = q.poll(6, TimeUnit.SECONDS);
@@ -493,7 +516,7 @@ public class TeleServicio extends Service {
                     JSONArray ids = new JSONArray(p.getString("sam_ids", "[]"));
                     for (int i = 0; i < ids.length() && vivo; i++) {
                         JSONArray x = ids.getJSONArray(i);
-                        try (Response r = cliente().newCall(new Request.Builder().url("http://" + ip + ":8001/api/v2/applications/" + x.getString(1)).build()).execute()) {
+                        try (Response r = clienteTele(this, ip, 8001, 5, 0).newCall(new Request.Builder().url("http://" + ip + ":8001/api/v2/applications/" + x.getString(1)).build()).execute()) {
                             alguna = true;
                             if (r.code() == 200 && r.body() != null && new JSONObject(r.body().string()).optBoolean("visible", false)) { vis = x.getString(0); break; }
                         } catch (Exception e) { /* tele apagada o sin red */ }
@@ -550,7 +573,7 @@ public class TeleServicio extends Service {
                 }
                 long espera = 30000;
                 try {
-                    GoogleTv.escuchar(ip, k, c, new GoogleTv.Oyente() {
+                    GoogleTv.escuchar(ip, k, c, huellas(this), new GoogleTv.Oyente() {
                         public void app(String pk) {
                             p.edit().putString("g_ult", pk).remove("g_error").apply();
                             if (GoogleTv.esSistema(pk)) cerrarG(System.currentTimeMillis()); else registrarG(pk);
@@ -615,7 +638,7 @@ public class TeleServicio extends Service {
                 String ip = p.getString("r_ip", "");
                 long now = System.currentTimeMillis();
                 if (!ip.isEmpty() && enVentana(now)) {
-                    String[] st = rokuEstado(cliente(), ip);
+                    String[] st = rokuEstado(clienteTele(this, ip, 8060, 5, 0), ip);
                     if (st != null) okRol("r_ip"); else revisarIp("r_ip");
                     if (st == null) cerrarR(p.getLong("r_visto", now));
                     else if (st[0].isEmpty()) cerrarR(now);
