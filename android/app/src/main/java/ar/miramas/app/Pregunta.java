@@ -76,6 +76,8 @@ public class Pregunta extends BroadcastReceiver {
 
     static void preguntar(Context c) throws Exception {
         SharedPreferences p = TeleServicio.prefs(c);
+        /* sin seguimiento de LG o Samsung activo pregunta la app (su propio aviso diario): si no, llegarían dos preguntas por serie */
+        if (!p.getBoolean("activo", false) || (p.getString("ip", "").isEmpty() && p.getString("sam_ip", "").isEmpty())) return;
         JSONObject D = new JSONObject(p.getString("datos", "{}"));
         JSONArray S = D.optJSONArray("series");
         if (S == null) return;
