@@ -36,6 +36,14 @@ jobs:
       - name: Revisar que el código de la app no tenga errores de escritura
         run: |
           node -e "const s=require('fs').readFileSync('www/index.html','utf8');let bad=0;(s.match(/<script>([\s\S]*?)<\/script>/g)||[]).forEach((x,i)=>{try{new Function(x.replace(/<\/?script>/g,''))}catch(e){console.error('Error en el script',i,':',e.message);bad=1}});process.exit(bad)"
+      - name: Poner en la app el catálogo más nuevo (solo si pasa la revisión)
+        run: |
+          if python3 scripts/validar_catalogo.py docs/catalogo.json; then
+            cp docs/catalogo.json www/catalogo.json
+          else
+            echo "::warning::El catálogo de docs/ tiene problemas: la app queda con el catálogo anterior que trae adentro"
+          fi
+
       - name: Clave de TMDB (secreto TMDB_KEY; no se guarda en el repositorio)
         env:
           TMDB_KEY: ${{ secrets.TMDB_KEY }}

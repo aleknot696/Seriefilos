@@ -1,0 +1,28 @@
+name: Revisar el catálogo
+
+# Cada vez que se cambia el catálogo (docs/catalogo.json) o el revisor, comprueba que el archivo
+# tenga la forma que espera la app: precios, monedas, deportes, eventos, textos sin símbolos raros.
+# Si algo está mal, el push queda en rojo y GitHub avisa por mail.
+on:
+  push:
+    paths:
+      - 'docs/catalogo.json'
+      - 'www/catalogo.json'
+      - 'scripts/validar_catalogo.py'
+  pull_request:
+    paths:
+      - 'docs/catalogo.json'
+      - 'www/catalogo.json'
+      - 'scripts/validar_catalogo.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Revisar el catálogo
+        run: python3 scripts/validar_catalogo.py docs/catalogo.json www/catalogo.json

@@ -50,6 +50,9 @@ def _():
         exige(planes, f"{k} sin planes")
         for pid, p in planes.items():
             exige(isinstance(p.get("m"), (int, float)) and p["m"] > 0, f"{k}: precio inválido en el plan {pid}")
+    import validar_catalogo  # mismo revisor que corre al subir el catálogo
+    errores, _ = validar_catalogo.validar(c)
+    exige(not errores, f"el catálogo tiene {len(errores)} problema(s): " + "; ".join(errores[:4]))
     exige(float(c.get("dolar") or 0) > 0, "sin dólar")
     d, m, a = (int(x) for x in str(c.get("actualizado", "")).split("/"))
     dias = (HOY - dt.date(a, m, d)).days
