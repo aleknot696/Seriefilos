@@ -633,7 +633,7 @@ function sugerencia(){const{by,price,ya,cand,sin}=sugOrden();if(!cand.length&&!y
   return h}
 function vHoy(pd){const L=ahoraList().L.filter(x=>x.tvm&&restEps(x).n>0),N=S.hoyN=S.hoyN||{},EPh=pelAsig(planCalc()).E,PH=pelTrue().filter(x=>!x.vista&&EPh[x.tmdb]&&EPh[x.tmdb].k==='ya'),HP=S.hoyP=S.hoyP||{};if(!L.length&&!PH.length){S.hoy=null;return ''}
   const sinTv=(D.teleReg||D.teleSam||D.teleGtv||D.teleRoku)&&S.reg&&S.reg.contacto!=null&&S.reg.contacto<dObj(today()).getTime()-3*36e5;
-  return '<div class="card hoy'+(pd?' hoypend':'')+'">'+(pd?'<div class="ptag"><i></i>PENDIENTE</div><h2>'+pd.t+'</h2><p class="hint">'+pd.s+'</p>':'<h2>¿Qué estuviste mirando?</h2><p class="hint">'+(sinTv?'<b>Anoche no vi el TV conectado.</b> ':'')+'Sumá los episodios de cada serie. Las que no viste, dejalas en 0.</p>')+L.map(x=>{const n=N[x.id]||0,mx=restEps(x).n;
+  return '<div class="card hoy'+(pd?' hoypend':'')+'">'+(pd?'<div class="ptag"><i></i>PENDIENTE</div><h2>'+pd.t+'</h2><p class="hint">'+pd.s+'</p>':'<h2>¿Qué estuviste mirando?</h2><p class="hint">'+(sinTv?'<b>Anoche no vi el TV conectado.</b> ':'')+'Sumá los episodios de cada serie. Las que no viste, dejalas en 0.</p>'+(()=>{const ya=((PL().logSer||{})[today()]||[]).map(id=>D.watch.find(z=>z.id===id)).filter(Boolean).map(z=>z.t);return ya.length?'<p class="hint"><b>Ya anoté hoy:</b> '+esc(ya.join(', '))+'. Sumá solo lo que falte.</p>':''})())+L.map(x=>{const n=N[x.id]||0,mx=restEps(x).n;
     return '<div class="hoyr"><div><b>'+esc(x.t)+'</b><br><small class="mut">'+esc(progTxt(x))+'</small></div><div class="stp"><button type="button" data-hoym="'+esc(x.id)+'"'+(n?'':' disabled')+' aria-label="Uno menos">−</button><span>'+n+'</span><button type="button" data-hoyp="'+esc(x.id)+'"'+(n<mx?'':' disabled')+' aria-label="Uno más">+</button></div></div>'}).join('')+
     PH.map(x=>'<div class="hoyr"><div><b>🎬 '+esc(x.t)+'</b><br><small class="mut">'+esc(svcName(x.svc))+' · '+esc(durTxt(x.dur))+'</small></div><button type="button" class="btn sm'+(HP[x.tmdb]?'':' ghost')+'" data-peli-hoy="'+x.tmdb+'" aria-pressed="'+!!HP[x.tmdb]+'">'+(HP[x.tmdb]?'✓ La vi':'La vi')+'</button></div>').join('')+
     '<div class="acts"><button class="btn" data-act="hoyok">Listo</button><button class="btn ghost" data-act="hoyno">No vi nada</button></div></div>'}
@@ -642,6 +642,8 @@ function hoyPend(){const P=PL();if(!P.cfg||!P.aviso||!D.notifOk||S.hoy)return nu
   const hm=horaAviso().split(':').map(Number),at=f=>{const d=dObj(f);d.setHours(hm[0],hm[1],0,0);return d.getTime()};
   let f=today();if(at(f)>now)f=addD(f,0,-1);const ult=at(f);if(ult<=D.hoyResp)return null;
   let f0=f;for(let i=0;i<30;i++){const g=addD(f0,0,-1);if(at(g)<=D.hoyResp)break;f0=g}
+  /* si desde ese aviso ya se anotó algo (la tele o vos), no hay nada que preguntar: cuenta como respondido */
+  {const LG=P.log||{},hoyF=today();for(let g=f0,i=0;g<=hoyF&&i<40;g=addD(g,0,1),i++)if(LG[g]>0){D.hoyResp=now;save();return null}}
   const dd=entreD(f0,today()),nom=['el domingo','el lunes','el martes','el miércoles','el jueves','el viernes','el sábado'];
   if(f0===f)return{t:'¿Qué estuviste mirando?',s:(f===today()?'No contestaste el aviso de hoy.':'No contestaste el aviso de anoche.')+' Sumá lo que viste.'};
   const desde=dd===1?'ayer':dd<=6?nom[dObj(f0).getDay()]:'el '+fDM(f0);
