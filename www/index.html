@@ -1007,18 +1007,28 @@ async function topLoad(svcs,more){const key=topKey(svcs);if(!key||S.tbusy)return
   catch(e){S.terr=true}S.tbusy=false;if(S.route==='descubrir'&&!S.det)render()}
 /* ===== Te sobran X días: qué entra en esos días ===== */
 const SOBC={};
-async function sobCargar(svc,n){const pid=TPROV[svc],r=rEff(),k=svc+'|'+today()+'|3';if(SOBC[k])return SOBC[k];if(!pid||!TMDB_OK)return {S:[],P:[]};
+/* páginas de TMDB de una plataforma (para "Te sobran") */
+async function sobDisc(pid,tp,o,pg){try{const q=await fetchT(TMDB+'/discover/'+tp+'?api_key='+TMDB_KEY+'&language=es-AR&watch_region=AR&with_watch_monetization_types=flatrate&with_watch_providers='+pid+(tp==='tv'?'&without_genres=10763|10767|10764|10762':'')+'&sort_by='+o+'&page='+pg,10000);return q.ok?await q.json():null}catch(e){return null}}
+const sobPel=z=>({id:z.id,n:z.title,img:z.poster_path?TIMG+z.poster_path:'',dur:0,ov:String(z.overview||'').slice(0,900),y:(z.release_date||'').slice(0,4)});
+/* duración de las películas que se van a mostrar (se pide de a tandas, no todas juntas) */
+async function sobDur(L){const F=L.filter(z=>!z.durOk);for(let i=0;i<F.length;i+=10)await Promise.all(F.slice(i,i+10).map(async z=>{try{const q=await fetchT(TMDB+'/movie/'+z.id+'?api_key='+TMDB_KEY+'&language=es-AR',8000);if(q.ok){const j=await q.json();z.dur=+j.runtime||0}}catch(e){}z.durOk=1}))}
+/* "Ver más películas": muestra 8 más y, si hacen falta, trae las páginas siguientes de la plataforma */
+async function sobMasPel(){const o=S.sob;if(!o||!o.L||o.pcarg)return;const L=o.L,m=L.pm||{fin:true};o.pvis=(o.pvis||4)+8;o.pcarg=1;sobPintar();
+  try{const vis=()=>L.P.filter(z=>!pelEn(z.id));let n=0;while(vis().length<o.pvis&&!m.fin&&n<4){n++;m.pg++;const j=await sobDisc(m.pid,'movie','popularity.desc',m.pg);const R=(j&&j.results)||[];if(!R.length||!j||m.pg>=(+j.total_pages||0))m.fin=true;
+      const ya=new Set(L.P.map(z=>z.id)),enP=new Set(pelTrue().map(x=>x.tmdb));R.forEach(z=>{if(!ya.has(z.id)&&!enP.has(z.id)){ya.add(z.id);L.P.push(sobPel(z))}})}
+    await sobDur(vis().slice(0,o.pvis))}finally{o.pcarg=0;if(S.sob===o)sobPintar()}}
+async function sobCargar(svc,n){const pid=TPROV[svc],r=rEff(),k=svc+'|'+today()+'|4';if(SOBC[k])return SOBC[k];if(!pid||!TMDB_OK)return {S:[],P:[]};
   /* populares (3 páginas), mejor puntuadas y más nuevas de esa plataforma: así aparecen también las cortas que no están arriba de todo */
-  const disc=async(tp,o,pg)=>{try{const q=await fetchT(TMDB+'/discover/'+tp+'?api_key='+TMDB_KEY+'&language=es-AR&watch_region=AR&with_watch_monetization_types=flatrate&with_watch_providers='+pid+(tp==='tv'?'&without_genres=10763|10767|10764|10762':'')+'&sort_by='+o+'&page='+pg,10000);return q.ok?((await q.json()).results||[]):[]}catch(e){return []}};
+  let MT=0;const disc=async(tp,o,pg)=>{const j=await sobDisc(pid,tp,o,pg);if(j&&tp==='movie'&&o==='popularity.desc'&&pg===1)MT=+j.total_results||0;return (j&&j.results)||[]};
   const nuevo=tp=>(tp==='tv'?'first_air_date.desc&first_air_date.lte=':'primary_release_date.desc&primary_release_date.lte=')+today()+'&vote_count.gte=20';
   const uni=L=>{const v=new Set();return L.flat().filter(z=>!v.has(z.id)&&v.add(z.id))};
   const [T,M]=await Promise.all([Promise.all([disc('tv','popularity.desc',1),disc('tv','popularity.desc',2),disc('tv','popularity.desc',3),disc('tv','popularity.desc',4),disc('tv','popularity.desc',5),disc('tv','vote_average.desc&vote_count.gte=150',1),disc('tv','vote_average.desc&vote_count.gte=150',2),disc('tv',nuevo('tv'),1),disc('tv',nuevo('tv'),2)]).then(uni),
-    Promise.all([disc('movie','popularity.desc',1),disc('movie','vote_average.desc&vote_count.gte=500',1)]).then(uni)]),enW=new Set(D.watch.map(w=>w.tmdb).filter(Boolean)),enP=new Set(pelTrue().map(x=>x.tmdb));
+    Promise.all([disc('movie','popularity.desc',1),disc('movie','popularity.desc',2),disc('movie','vote_average.desc&vote_count.gte=500',1)]).then(uni)]),enW=new Set(D.watch.map(w=>w.tmdb).filter(Boolean)),enP=new Set(pelTrue().map(x=>x.tmdb));
   const det=async(tp,z)=>{try{const q=await fetchT(TMDB+'/'+tp+'/'+z.id+'?api_key='+TMDB_KEY+'&language=es-AR',8000);return q.ok?await q.json():null}catch(e){return null}};
   const S=[],TT=T.filter(z=>!enW.has(z.id)).slice(0,90);for(let i=0;i<TT.length;i+=10){(await Promise.all(TT.slice(i,i+10).map(async z=>{const j=await det('tv',z);if(!j)return null;const eps=+j.number_of_episodes||0;if(!eps)return null;
     return{id:z.id,n:z.name,img:z.poster_path?TIMG+z.poster_path:'',eps,d:Math.max(1,Math.ceil(eps/r)),mini:(+j.number_of_seasons||1)===1,pop:i,ov:String(z.overview||'').slice(0,900),y:(z.first_air_date||'').slice(0,4)}}))).forEach(x=>{if(x)S.push(x)})}
-  const P=[];const MM=M.filter(z=>!enP.has(z.id)).slice(0,8);(await Promise.all(MM.map(z=>det('movie',z)))).forEach((j,k)=>{const z=MM[k];P.push({id:z.id,n:z.title,img:z.poster_path?TIMG+z.poster_path:'',dur:j&&+j.runtime||0,ov:String(z.overview||'').slice(0,900),y:(z.release_date||'').slice(0,4)})});
-  return SOBC[k]={S,P}}
+  const P=M.filter(z=>!enP.has(z.id)).map(sobPel);await sobDur(P.slice(0,12));
+  return SOBC[k]={S,P,pm:{pid,pg:2,fin:!MT||MT<=40,tot:MT}}}
 function sobCerrar(){const m=$('#sobh');if(m)m.remove();S.sob=null}
 const SOBMAX=30;
 async function sobTrl(tp,id){const k='sob:'+tp+':'+id;if(TRL[k]!==undefined)return;TRL[k]='load';try{TRL[k]=await trlLoad(id,tp)}catch(e){TRL[k]=null}if(S.sob&&S.sob.det&&S.sob.det.id===id)sobPintar()}
@@ -1037,9 +1047,9 @@ function sobPintar(){const o=S.sob;if(!o)return;let m=$('#sobh');if(!m){m=docume
   if(o.det&&o.L){const d=sobDet(o);if(d){m.innerHTML=h+d+'</div>';sobTrl(o.det.tp,o.det.id);return}o.det=null}
   h+='<h3>Te sobran ~'+pl(o.n,'día')+' de '+N+'</h3><p class="mut" style="margin:4px 0 0;font-size:14px">Del '+fDM(o.a)+' al '+fDM(o.b)+'. Lo que sumes acá queda como extra: tu plan no cambia.</p>';
   const L=o.L;if(!L)h+='<p class="mut" style="margin:18px 0">Buscando qué entra…</p>';else{
-    const cab=Math.max(1,o.n),SA=L.S.filter(z=>z.d<=cab).sort((a,b)=>b.d-a.d||a.pop-b.pop).slice(0,SOBMAX),mostrar=Math.min(o.vis||8,SA.length),Sx=SA.slice(0,mostrar),Pe=L.P.filter(z=>!pelEn(z.id)).slice(0,4);
+    const cab=Math.max(1,o.n),SA=L.S.filter(z=>z.d<=cab).sort((a,b)=>b.d-a.d||a.pop-b.pop).slice(0,SOBMAX),mostrar=Math.min(o.vis||8,SA.length),Sx=SA.slice(0,mostrar),PeT=L.P.filter(z=>!pelEn(z.id)),Pe=PeT.slice(0,o.pvis||4),pm=L.pm||{fin:true},pMas=!o.pcarg&&(PeT.length>Pe.length||!pm.fin);
     if(Sx.length)h+='<div class="slab">SERIES QUE ENTRAN · '+SA.length+'</div>'+Sx.map(z=>'<div class="sit"><button class="sver" data-act="sobver" data-stp="tv" data-id="'+z.id+'" aria-label="Ver sinopsis de '+esc(z.n)+'" style="display:flex;gap:12px;align-items:center;flex:1;min-width:0;cursor:pointer;min-height:58px">'+poster(z.img,z.n)+'<div style="flex:1;min-width:0"><b>'+esc(z.n)+'</b><small>'+(z.mini?'Miniserie · ':'')+pl(z.eps,'capítulo')+' · ~'+pl(z.d,'día')+' a tu ritmo</small><small style="color:#d4d4d8;font-weight:600">Entra como extra · no cambia tu plan</small></div></button>'+(D.watch.some(w=>w.tmdb===z.id)?'<span class="tok">✓</span>':'<button class="smas" data-act="sobsel" data-id="'+z.id+'" aria-label="Agregar '+esc(z.n)+'">+</button>')+'</div>').join('')+(mostrar<SA.length?'<button class="btn ghost" style="width:100%;margin-top:10px" data-act="sobmas">Ver más series ('+(SA.length-mostrar)+')</button>':'');
-    if(Pe.length)h+='<div class="slab">PELÍCULAS</div>'+Pe.map(z=>'<div class="sit"><button class="sver" data-act="sobver" data-stp="movie" data-id="'+z.id+'" aria-label="Ver sinopsis de '+esc(z.n)+'" style="display:flex;gap:12px;align-items:center;flex:1;min-width:0;cursor:pointer;min-height:58px">'+poster(z.img,z.n)+'<div style="flex:1;min-width:0"><b>'+esc(z.n)+'</b><small>Película'+(z.dur?' · '+Math.floor(z.dur/60)+' h '+String(z.dur%60).padStart(2,'0'):'')+' · sin costo extra</small></div></button><button class="smas" data-act="sobpel" data-id="'+z.id+'" aria-label="Agregar '+esc(z.n)+'">+</button></div>').join('');
+    if(Pe.length)h+='<div class="slab">PELÍCULAS'+(pm.tot>PeT.length?' · '+nf.format(pm.tot):PeT.length>4?' · '+PeT.length:'')+'</div>'+Pe.map(z=>'<div class="sit"><button class="sver" data-act="sobver" data-stp="movie" data-id="'+z.id+'" aria-label="Ver sinopsis de '+esc(z.n)+'" style="display:flex;gap:12px;align-items:center;flex:1;min-width:0;cursor:pointer;min-height:58px">'+poster(z.img,z.n)+'<div style="flex:1;min-width:0"><b>'+esc(z.n)+'</b><small>Película'+(z.dur?' · '+Math.floor(z.dur/60)+' h '+String(z.dur%60).padStart(2,'0'):'')+' · sin costo extra</small></div></button><button class="smas" data-act="sobpel" data-id="'+z.id+'" aria-label="Agregar '+esc(z.n)+'">+</button></div>').join('')+(o.pcarg?'<p class="mut" style="text-align:center;margin:12px 0 0;font-size:13.5px">Buscando más películas…</p>':pMas?'<button class="btn ghost" style="width:100%;margin-top:10px" data-act="sobmaspel">Ver más películas</button>':'');
     if(!Sx.length&&!Pe.length)h+='<p class="mut" style="margin:18px 0">No encontré nada que entre en esos días.</p>'}
   h+='<button class="btn ghost" style="width:100%;margin-top:14px" data-act="sobcerrar">Cerrar</button></div>';m.innerHTML=h;if(sc&&m.firstElementChild)m.firstElementChild.scrollTop=sc}
 async function sobAbrir(d){S.sob={svc:d.svc,a:d.a,b:d.b,n:+d.n||0,L:null};sobPintar();try{const L=await sobCargar(d.svc,+d.n);if(S.sob&&S.sob.svc===d.svc){S.sob.L=L;sobPintar()}}catch(e){if(S.sob){S.sob.L={S:[],P:[]};sobPintar()}}}
@@ -3249,6 +3259,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     case 'sobver':if(S.sob&&S.sob.L){S.sob.det={tp:d.stp==='movie'?'movie':'tv',id:+d.id};S.sob.leer=false;S.sob.irArriba=true;sobPintar()}break;
     case 'sobvolver':if(S.sob){S.sob.det=null;sobPintar()}break;
     case 'sobleer':if(S.sob){S.sob.leer=!S.sob.leer;sobPintar()}break;
+    case 'sobmaspel':sobMasPel();break;
     case 'sobmas':if(S.sob){S.sob.vis=Math.min(SOBMAX,(S.sob.vis||8)+8);sobPintar()}break;
     case 'sobsel':if(S.sob&&S.sob.L){const o=S.sob,z=o.L.S.find(q=>q.id===+d.id);if(z){sobCerrar();topAdd(z,new Set(),{svc:o.svc,extra:o.b})}}break;
     case 'sobpel':if(S.sob&&S.sob.L){const z=S.sob.L.P.find(q=>q.id===+d.id);if(z){pelAgregar(z.id,z);sobPintar()}}break;
