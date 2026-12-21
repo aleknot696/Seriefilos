@@ -37,6 +37,7 @@ public class EstrenosMazo extends RemoteViewsService {
             Bitmap b = Estrenos.poster(c, x.sid, (int) (100 * dp), 9 * dp);
             if (b != null) v.setImageViewBitmap(R.id.k_img, b);
             v.setViewVisibility(R.id.k_tu, x.mio ? View.VISIBLE : View.GONE);
+            v.setTextViewText(R.id.k_tu, Estrenos.etiqueta(c, x));
             v.setTextViewText(R.id.k_dia, Estrenos.fecha(x.f));
             v.setTextViewText(R.id.k_n, x.n);
             v.setTextViewText(R.id.k_s, Estrenos.sub(c, x, false));

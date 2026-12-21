@@ -70,6 +70,9 @@ public class Estrenos extends AppWidgetProvider {
         }
     }
 
+    /** Lo que dice la etiqueta amarilla: "Tu lista" (para ver) o "En Vuelven" (la seguís). */
+    static String etiqueta(Context c, Item x) { return c.getString(x.lista ? R.string.wid_tu_lista : R.string.wid_en_vuelven); }
+
     /** El + : deja la serie anotada para que la app la sume a Vuelven y la marca como "Tu lista" ya mismo. */
     static void agregar(Context c, Intent i) {
         int sid = i.getIntExtra("sid", 0);
@@ -150,7 +153,7 @@ public class Estrenos extends AppWidgetProvider {
 
     // ---------- datos ----------
     static class Item {
-        int sid, temp; String n, img, svc, f; double w; boolean mio, paga;
+        int sid, temp; String n, img, svc, f; double w; boolean mio, paga, lista;
         double puntos() { return w + (mio ? 40 : 0) + (paga ? 12 : 0); }
     }
 
@@ -165,6 +168,10 @@ public class Estrenos extends AppWidgetProvider {
             if (a != null) for (int i = 0; i < a.length(); i++) mios.add(a.optInt(i));
             a = new JSONArray(p.getString("agregados", "[]"));
             for (int i = 0; i < a.length(); i++) mios.add(a.optInt(i));
+            /* "Tu lista" es lo que tenés para ver; lo que solo seguís en Vuelven se marca aparte */
+            Set<Integer> lista = new HashSet<>();
+            a = d.optJSONArray("lista");
+            if (a != null) for (int i = 0; i < a.length(); i++) lista.add(a.optInt(i));
             Set<String> pagas = new HashSet<>();
             a = d.optJSONArray("pagas");
             if (a != null) for (int i = 0; i < a.length(); i++) pagas.add(a.optString(i));
@@ -181,11 +188,11 @@ public class Estrenos extends AppWidgetProvider {
                     Item x = new Item();
                     x.sid = z.optInt("sid"); x.n = z.optString("n"); x.img = z.optString("img");
                     x.svc = z.optString("svc"); x.f = f; x.temp = z.optInt("s", 1); x.w = z.optDouble("w", 0);
-                    x.mio = s == 1 || mios.contains(x.sid); x.paga = pagas.contains(x.svc);
+                    x.mio = s == 1 || mios.contains(x.sid); x.lista = lista.contains(x.sid); x.paga = pagas.contains(x.svc);
                     if (x.sid == 0 || x.svc.isEmpty()) continue;
                     Item y = por.get(x.sid);
-                    if (y == null || x.f.compareTo(y.f) < 0) { if (y != null) { x.mio |= y.mio; x.w = Math.max(x.w, y.w); } por.put(x.sid, x); }
-                    else { y.mio |= x.mio; y.w = Math.max(x.w, y.w); if ((y.img == null || y.img.isEmpty()) && x.img != null) y.img = x.img; }
+                    if (y == null || x.f.compareTo(y.f) < 0) { if (y != null) { x.mio |= y.mio; x.lista |= y.lista; x.w = Math.max(x.w, y.w); } por.put(x.sid, x); }
+                    else { y.mio |= x.mio; y.lista |= x.lista; y.w = Math.max(x.w, y.w); if ((y.img == null || y.img.isEmpty()) && x.img != null) y.img = x.img; }
                 }
             }
             L.addAll(por.values());
@@ -343,6 +350,7 @@ public class Estrenos extends AppWidgetProvider {
                 q.setTextViewText(R.id.f_f, fecha(x.f));
                 q.setTextViewText(R.id.f_d, enDias(x.f));
                 q.setViewVisibility(R.id.f_tu, x.mio ? View.VISIBLE : View.GONE);
+                q.setTextViewText(R.id.f_tu, etiqueta(c, x));
                 q.setViewVisibility(R.id.f_mas, x.mio ? View.GONE : View.VISIBLE);
                 q.setOnClickPendingIntent(R.id.fila, abrir(c, "info/t" + x.sid, base + 10 + i));
                 if (!x.mio) q.setOnClickPendingIntent(R.id.f_mas, sumar(c, x, k));

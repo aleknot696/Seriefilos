@@ -184,6 +184,12 @@ public class EstrenosJob extends JobService {
             JSONArray it = d.optJSONArray("it");
             d.remove("it");
             e.putString("app", d.toString());
+            /* los que se sumaron con el + ya los tiene la app (vienen en "mios"): solo quedan marcados los que todavía no leyó */
+            try {
+                JSONArray q = new JSONArray(Estrenos.prefs(c).getString("agregar", "[]")), ag = new JSONArray();
+                for (int k = 0; k < q.length(); k++) ag.put(q.getJSONObject(k).optInt("sid"));
+                e.putString("agregados", ag.toString());
+            } catch (Exception y) { }
             /* los estrenos de Descubrir (14 días) sirven solo mientras el widget no bajó los suyos (45 días) */
             if (it != null && it.length() > 0 && !Estrenos.prefs(c).contains("items")) e.putString("items", it.toString()).putString("dia", Estrenos.dia(0)).putInt("n", 14);
             e.apply();
