@@ -89,11 +89,22 @@ s{color:var(--mut);font-weight:400}
 .srbtn{display:flex;width:100%;margin:0 0 12px;font:inherit;font-size:15px;text-align:left;cursor:pointer;min-height:48px}.srbtn .srt{flex:1;color:var(--ink)}.srbtn .srgo{color:var(--amb);font-size:13.5px;font-weight:700}
 .dtop{display:flex;align-items:center;gap:12px;margin:0 0 12px}.dback{flex:none;width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);display:flex;align-items:center;justify-content:center}
 .dsrch{margin:0 0 12px;border-color:var(--amb)}
-.nvc{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.nvc:first-of-type{border-top:0}
-.nvth{flex:none;width:132px;height:74px;border-radius:10px;overflow:hidden;position:relative;background:var(--card);display:block}.nvth img{width:100%;height:100%;object-fit:cover;display:block}.nvth i{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff}.nvth i svg{background:rgba(0,0,0,.55);border-radius:50%;padding:7px;width:34px;height:34px}
-.nvpo{flex:none;width:52px}.nvpo .pst{border-radius:8px}
-.nvtag{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:2px 7px;margin-bottom:4px;background:rgba(250,204,21,.15);color:var(--amb)}.nvtag.fe{background:rgba(74,222,128,.14);color:#4ade80}
-.nvc b{display:block;font-size:15.5px;line-height:1.25}.nvc a.nvt{color:inherit;text-decoration:none}.nvc small{display:block;color:var(--mut);font-size:13px;margin-top:2px}.srch input:focus{outline:none}.srch:focus-within{outline:3px solid var(--focus);outline-offset:2px}
+.nvcar{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -2px;padding:0 2px}.nvcar::-webkit-scrollbar{display:none}
+.nvslide{flex:none;width:92%;scroll-snap-align:start}.nvcar .nvslide:only-child{width:100%}
+.nvh{height:210px;background-position:center 30%}.nvh .tag{z-index:1}
+.nvplay{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);width:58px;height:58px;border-radius:50%;background:#000000a6;border:1.5px solid #ffffffb3;color:#fff;display:flex;align-items:center;justify-content:center;z-index:1}
+.nvdots{display:flex;justify-content:center;gap:6px;margin-top:10px}.nvdots span{width:7px;height:7px;border-radius:4px;background:var(--line);transition:width .2s}.nvdots span.on{width:20px;background:var(--amb)}
+.nvrow{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none}.nvrow::-webkit-scrollbar{display:none}
+.nvfc{flex:none;width:214px;height:128px;border-radius:12px;position:relative;overflow:hidden;background:var(--soft) center 25%/cover no-repeat;border:1px solid #ffffff14;display:flex;flex-direction:column;justify-content:flex-end;text-decoration:none;color:#fff}
+.nvfc:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0000 30%,#000000e0)}.nvfc>*{position:relative}
+.nvcal{position:absolute!important;top:8px;left:8px;background:#000000d0;border-radius:9px;text-align:center;padding:3px 9px;line-height:1.05}.nvcal b{display:block;font:800 19px/1 var(--disp);color:#fff}.nvcal small{font-size:10px;font-weight:700;color:var(--amb);letter-spacing:.05em}
+.nvfb{padding:8px 10px}.nvfb b{display:block;font-size:14px;line-height:1.2}.nvfb small{font-size:12px;color:#d4d4d8}
+.nvtc{position:relative;border-radius:14px;overflow:hidden;margin:0 0 12px;min-height:158px;background:var(--soft) center 25%/cover no-repeat;border:1px solid #ffffff14;display:flex;align-items:flex-end}
+.nvtc:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0000 15%,#000000eb 78%)}.nvtc>*{position:relative}
+.nvtl{display:flex;align-items:flex-end;gap:10px;padding:10px;width:100%;text-decoration:none;color:#fff}
+.nvpo{flex:none;width:62px}.nvpo .pst{border-radius:8px;box-shadow:0 2px 10px #0009}
+.nvtb{min-width:0}.nvtb b{display:block;font-size:16px;line-height:1.2;margin-top:4px}.nvtb small{display:block;font-size:12.5px;color:#d4d4d8;margin-top:2px}
+.nvmini{position:absolute!important;right:10px;top:10px;width:40px;height:40px;border-radius:50%;background:#000000a6;border:1px solid #ffffff80;color:#fff;display:flex;align-items:center;justify-content:center;z-index:1}.srch input:focus{outline:none}.srch:focus-within{outline:3px solid var(--focus);outline-offset:2px}
 .chips{display:flex;gap:8px;overflow-x:auto;margin:0 0 12px;padding-bottom:2px;scrollbar-width:none}
 .chip{flex:none;padding:6px 12px;border-radius:999px;font-size:13px;font-weight:600;background:var(--card);color:var(--ink);border:1px solid var(--line);min-height:36px}
 .chip[aria-pressed=true]{background:var(--amb);color:#111;border-color:var(--amb)}
@@ -938,27 +949,38 @@ function enLista(){const W=D.watch.filter(w=>!w.visto),tv=new Set(W.map(w=>w.tvm
 /* resultados del buscador de arriba de Descubrir (lo que ya tenés aparece con ✓) */
 function dqHTML(){if(!S.cq)return '';return '<div class="dsec" style="margin-top:4px">'+catHTML()+'<div class="acts" style="margin-top:10px"><button class="btn ghost sm" data-act="dmanual">¿No está? Agregar sin buscar</button></div></div>'}
 /* ===== Novedades: tráilers nuevos de series y películas y fechas de estreno confirmadas =====
-   Una vez por día revisa en TMDB los videos de lo tuyo (Para ver, Vuelven y tus películas) y de lo más esperado (tendencias y próximos estrenos en cines).
-   Lo tuyo con tráiler nuevo te avisa con una notificación (si tenés prendido "Novedades de Vuelven"). */
-const KNOV='seriefilos:nov';let NOV=null;try{NOV=JSON.parse(localStorage.getItem(KNOV)||'null')}catch(e){}if(!NOV||typeof NOV!=='object'||!Array.isArray(NOV.it))NOV={d:'',it:[],av:{}};
+   Una vez por día revisa en TMDB lo tuyo (Para ver, Vuelven y tus películas) y lo más esperado (tendencias y próximos estrenos en cines).
+   Un tráiler es novedad mientras lo que anuncia no se estrenó: la película todavía no llegó a los cines en Argentina,
+   o la temporada no salió (o salió hace menos de una semana). Lo tuyo con tráiler nuevo te avisa con una notificación. */
+const KNOV='seriefilos:nov2',TBG='https://image.tmdb.org/t/p/w780';let NOV=null;try{NOV=JSON.parse(localStorage.getItem(KNOV)||'null')}catch(e){}if(!NOV||typeof NOV!=='object'||!Array.isArray(NOV.it))NOV={d:'',it:[],av:{}};
+try{localStorage.removeItem('seriefilos:nov')}catch(e){}
 let novBusy=false;const novGuardar=()=>{try{localStorage.setItem(KNOV,JSON.stringify(NOV))}catch(e){}};
 function novMias(){const M={};D.watch.filter(w=>!w.visto&&w.tmdb).forEach(w=>{M['tv:'+w.tmdb]={n:w.t,img:w.img||'',svc:w.svc||''}});D.series.filter(x=>x.tmdb).forEach(x=>{if(!M['tv:'+x.tmdb])M['tv:'+x.tmdb]={n:x.t,img:x.img||'',svc:x.svc||''}});
   pelTrue().filter(p=>p.tmdb&&!p.vista).forEach(p=>{M['movie:'+p.tmdb]={n:p.t||'',img:p.img||'',svc:p.svc||''}});return M}
+/* ¿lo que anuncia el tráiler ya se estrenó? devuelve null si ya no es novedad, o {f,t} con la fecha de estreno que viene (si se sabe) */
+function novEstreno(tp,j,hoy){if(tp==='movie'){const ar=(((j.release_dates||{}).results||[]).find(x=>x.iso_3166_1==='AR')||{}).release_dates||[],
+      fa=ar.filter(x=>x.type===3||x.type===2||x.type===4).map(x=>String(x.release_date||'').slice(0,10)).filter(Boolean).sort()[0],f=fa||String(j.release_date||'').slice(0,10);
+    if(f&&f<=hoy)return null;return{f:f||'',t:0}}
+  const SE=(j.seasons||[]).filter(x=>x.season_number>0),fut=SE.filter(x=>!x.air_date||x.air_date>hoy).sort((a,b)=>(a.air_date||'9')<(b.air_date||'9')?-1:1)[0];
+  if(fut)return{f:fut.air_date||'',t:fut.season_number};
+  const ult=SE.filter(x=>x.air_date&&x.air_date<=hoy).map(x=>x.air_date).sort().pop();if(ult&&entreD(ult,hoy)>7)return null;return{f:'',t:0}}
 async function novCargar(force){if(!TMDB_OK||novBusy)return;if(NOV.d===today()&&!force)return;novBusy=true;if(S.route==='novedades')render();
   const hoy=today(),desde=addD(hoy,0,-30),M=novMias(),C=[],ya=new Set();
   Object.keys(M).forEach(k=>{const[tp,id]=k.split(':');C.push({tp,id:+id,n:M[k].n,img:M[k].img,svc:M[k].svc,mio:1});ya.add(k)});
   const lista=async u=>{try{const r=await fetchT(TMDB+u+(u.includes('?')?'&':'?')+'api_key='+TMDB_KEY+'&language=es-AR',10000);return r.ok?((await r.json()).results||[]):[]}catch(e){return []}};
   const [T1,T2,T3]=await Promise.all([lista('/trending/tv/week'),lista('/trending/movie/week'),lista('/movie/upcoming?region=AR')]);
-  [[T1,'tv'],[T2,'movie'],[T3,'movie']].forEach(([L,tp])=>L.slice(0,20).forEach(z=>{const k=tp+':'+z.id;if(ya.has(k))return;ya.add(k);C.push({tp,id:z.id,n:z.name||z.title||'',img:z.poster_path?TIMG+z.poster_path:'',svc:'',mio:0,cine:tp==='movie'&&z.release_date>hoy?z.release_date:''})}));
+  [[T1,'tv'],[T2,'movie'],[T3,'movie']].forEach(([L,tp])=>L.slice(0,20).forEach(z=>{const k=tp+':'+z.id;if(ya.has(k))return;ya.add(k);C.push({tp,id:z.id,n:z.name||z.title||'',img:z.poster_path?TIMG+z.poster_path:'',svc:'',mio:0})}));
   const nu=[];
-  for(let i=0;i<C.length;i+=8)await Promise.all(C.slice(i,i+8).map(async c=>{try{const r=await fetchT(TMDB+'/'+c.tp+'/'+c.id+'/videos?api_key='+TMDB_KEY+'&language=es-AR&include_video_language=es,en',8000);if(!r.ok)return;
-    const V=((await r.json()).results||[]).filter(v=>v.site==='YouTube'&&v.key&&(v.type==='Trailer'||v.type==='Teaser')&&v.published_at).map(v=>Object.assign(v,{pub:String(v.published_at).slice(0,10)}));if(!V.length)return;
+  for(let i=0;i<C.length;i+=8)await Promise.all(C.slice(i,i+8).map(async c=>{try{
+    const r=await fetchT(TMDB+'/'+c.tp+'/'+c.id+'?api_key='+TMDB_KEY+'&language=es-AR&append_to_response=videos'+(c.tp==='movie'?',release_dates':'')+'&include_video_language=es,en',8000);if(!r.ok)return;const j=await r.json();
+    const V=(((j.videos||{}).results)||[]).filter(v=>v.site==='YouTube'&&v.key&&(v.type==='Trailer'||v.type==='Teaser')&&v.published_at).map(v=>Object.assign(v,{pub:String(v.published_at).slice(0,10)}));if(!V.length)return;
     const ult=V.reduce((m,v)=>v.pub>m?v.pub:m,'');if(ult<desde)return;
+    const es=novEstreno(c.tp,j,hoy);if(!es)return;
     /* del último lanzamiento (mismo tráiler en varios idiomas), el mejor: latino, después inglés */
     const v=V.filter(z=>entreD(z.pub,ult)<=3).sort((a,b)=>trlSc(a)-trlSc(b))[0];if(!v||trlSc(v)>=9)return;
-    nu.push({k:'tr:'+v.key,tp:c.tp,id:c.id,n:c.n,img:c.img,svc:c.svc,mio:c.mio,cine:c.cine||'',key:v.key,es:v.iso_639_1==='es',esp:v.iso_639_1==='es'&&v.iso_3166_1==='ES',teaser:v.type==='Teaser',vn:String(v.name||'').slice(0,90),pub:v.pub})}catch(e){}}));
-  /* lo nuevo, más lo de los últimos 30 días que ya tenías (aunque haya salido de tendencias) */
-  const K=new Set(nu.map(z=>z.k)),viejos=NOV.it.filter(z=>!K.has(z.k)&&z.pub>=desde).map(z=>Object.assign(z,{mio:M[z.tp+':'+z.id]?1:0}));
+    nu.push({k:'tr:'+v.key,tp:c.tp,id:c.id,n:c.n||j.name||j.title||'',img:c.img||(j.poster_path?TIMG+j.poster_path:''),bd:j.backdrop_path?TBG+j.backdrop_path:'',svc:c.svc,mio:c.mio,est:es.f,temp:es.t,key:v.key,es:v.iso_639_1==='es',esp:v.iso_639_1==='es'&&v.iso_3166_1==='ES',teaser:v.type==='Teaser',pub:v.pub})}catch(e){}}));
+  /* lo nuevo, más lo de los últimos 30 días que ya tenías y todavía no se estrenó */
+  const K=new Set(nu.map(z=>z.k)),viejos=NOV.it.filter(z=>!K.has(z.k)&&z.pub>=desde&&!(z.est&&z.est<=hoy)).map(z=>Object.assign(z,{mio:M[z.tp+':'+z.id]?1:0}));
   const primera=!NOV.d,L=nu.concat(viejos).sort((a,b)=>a.pub<b.pub?1:a.pub>b.pub?-1:b.mio-a.mio);
   /* aviso: solo lo tuyo, tráiler de los últimos 2 días y una sola vez */
   const av=primera?[]:L.filter(z=>z.mio&&!NOV.av[z.k]&&z.pub>=addD(hoy,0,-2));L.forEach(z=>{if(z.mio)NOV.av[z.k]=z.pub});
@@ -966,23 +988,34 @@ async function novCargar(force){if(!TMDB_OK||novBusy)return;if(NOV.d===today()&&
   NOV={d:hoy,it:L.slice(0,80),av:NOV.av};novGuardar();novBusy=false;if(S.route==='novedades')render();
   if(av.length&&LN&&notiOn('novedades'))try{const pr=await LN.checkPermissions();if(pr.display==='granted')await LN.schedule({notifications:av.slice(0,3).map(z=>({id:hid('nvtr'+z.k),title:(z.teaser?'Teaser nuevo: ':'Tráiler nuevo: ')+z.n,body:(z.es&&!z.esp?'En español latino. ':z.es?'En español. ':'Subtitulado. ')+'Tocá para verlo.',extra:{hash:'novedades'}}))})}catch(e){}}
 const hace=f=>{const d=entreD(f,today());return d<=0?'hoy':d===1?'ayer':'hace '+d+' días'};
+const MESC=['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT','NOV','DIC'];
 function vNov(){if(S.info)return vInfo();if(!TMDB_OK)return '<h1>Novedades</h1><p class="mut">Las novedades necesitan la conexión con TMDB.</p>';
   if(NOV.d!==today()&&!novBusy)setTimeout(()=>novCargar(),0);const f=S.nvf||'todo',hoy=today(),M=novMias();
-  /* fechas confirmadas de lo que seguís en Vuelven, ordenadas por cuándo se supo */
-  const FE=D.series.filter(x=>x.prox&&x.prox.estado==='fecha'&&x.prox.f&&x.prox.f>=hoy&&!x.prox.peli).map(x=>({k:'fe:'+x.id,fe:1,mio:1,n:x.t,img:x.img||'',svc:x.svc||'',temp:+x.prox.temp||(+x.ult+1),f:x.prox.f,pub:x.prox.fv||x.chk||hoy,id:x.id}));
-  const TR=NOV.it.map(z=>Object.assign({},z,{mio:M[z.tp+':'+z.id]?1:0}));
-  let L=TR.concat(FE);if(f==='mio')L=L.filter(z=>z.mio);else if(f==='tr')L=L.filter(z=>!z.fe);else if(f==='fe')L=L.filter(z=>z.fe);
-  L.sort((a,b)=>a.pub<b.pub?1:a.pub>b.pub?-1:0);const mias=L.filter(z=>z.mio),otras=L.filter(z=>!z.mio);
-  const card=z=>{if(z.fe)return '<div class="nvc"><a class="nvpo" href="#vuelven" aria-label="'+esc(z.n)+' en Vuelven">'+poster(z.img,z.n)+'</a><div style="min-width:0"><span class="nvtag fe">Fecha confirmada</span><b>'+esc(z.n)+'</b><small>Temporada '+z.temp+(z.svc?' · '+esc(svcName(z.svc)):'')+' · llega el '+fDM(z.f)+'</small><small>Se supo '+hace(z.pub)+'</small></div></div>';
-    const fi='#info/'+(z.tp==='movie'?'p':'m')+z.id,yt='https://www.youtube.com/watch?v='+encodeURIComponent(z.key);
-    return '<div class="nvc"><a class="nvth" href="'+yt+'" target="_blank" rel="noopener" aria-label="Ver tráiler de '+esc(z.n)+'"><img src="https://i.ytimg.com/vi/'+encodeURIComponent(z.key)+'/mqdefault.jpg" alt="" loading="lazy" onerror="this.remove()"><i>'+ico('play',20)+'</i></a><div style="min-width:0"><span class="nvtag">'+(z.teaser?'Teaser':'Tráiler')+(z.es&&!z.esp?' · latino':z.es?' · español':' · subtitulado')+'</span><a class="nvt" href="'+fi+'"><b>'+esc(z.n)+'</b></a><small>'+(z.tp==='movie'?'Película'+(z.cine?' · en cines el '+fDM(z.cine):''):'Serie')+(z.svc?' · '+esc(svcName(z.svc)):'')+'</small><small>'+(z.pub>=addD(hoy,0,-2)?'<b style="display:inline;font-size:13px;color:var(--amb)">Nuevo</b> · ':'')+hace(z.pub)+'</small></div></div>'};
+  /* fechas confirmadas de lo que seguís en Vuelven, ordenadas por fecha de estreno */
+  const FE=D.series.filter(x=>x.prox&&x.prox.estado==='fecha'&&x.prox.f&&x.prox.f>=hoy&&!x.prox.peli).map(x=>({x,n:x.t,svc:x.svc||'',temp:+x.prox.temp||(+x.ult+1),f:x.prox.f})).sort((a,b)=>a.f<b.f?-1:1);
+  const TR=NOV.it.filter(z=>!(z.est&&z.est<=hoy)).map(z=>Object.assign({},z,{mio:M[z.tp+':'+z.id]?1:0})),mias=TR.filter(z=>z.mio),otras=TR.filter(z=>!z.mio);
+  const yt=z=>'https://www.youtube.com/watch?v='+encodeURIComponent(z.key),fi=z=>'#info/'+(z.tp==='movie'?'p':'m')+z.id,
+    fondo=z=>z.bd||'https://i.ytimg.com/vi/'+encodeURIComponent(z.key)+'/hqdefault.jpg',
+    etq=z=>(z.teaser?'Teaser':'Tráiler')+(z.pub>=addD(hoy,0,-2)?' nuevo':'')+(z.es&&!z.esp?' · latino':z.es?' · español':' · subtitulado'),
+    que=z=>z.tp==='movie'?'Película'+(z.est?' · en cines el '+fDM(z.est):''):(z.temp?'Temporada '+z.temp:'Serie')+(z.svc?' · '+esc(svcName(z.svc)):'')+(z.est?' · estrena el '+fDM(z.est):'');
+  /* lo tuyo: tarjetas grandes como "Vuelve pronto", se pasan deslizando */
+  const hero=z=>{const d=z.est?entreD(hoy,z.est):0;return '<div class="nvslide"><div class="hero2 nvh" style="background-image:url(\''+esc(fondo(z))+'\')"><span class="tag amb">'+etq(z)+'</span><a class="nvplay" href="'+yt(z)+'" target="_blank" rel="noopener" aria-label="Ver tráiler de '+esc(z.n)+'">'+ico('play',26)+'</a><a class="hb" href="'+fi(z)+'" style="text-decoration:none;color:inherit"><div style="flex:1;min-width:0"><b style="display:block;font:800 23px/1.15 var(--disp);color:#fff">'+esc(z.n)+'</b><p>'+que(z)+'</p></div>'+(d>0?'<div class="cd"><b>'+d+'</b><small>'+(d===1?'día':'días')+'</small></div>':'')+'</a></div></div>'};
+  /* fechas: fila con almanaque */
+  const fec=z=>{const d=entreD(hoy,z.f),[,mm,dd]=z.f.split('-');return '<a class="nvfc" href="#vuelven" style="background-image:url(\''+esc(fondoDe(z.x)||z.x.img||'')+'\')"><span class="nvcal"><small>'+MESC[+mm-1]+'</small><b>'+(+dd)+'</b></span><span class="nvfb"><b>'+esc(z.n)+' · T'+z.temp+'</b><small>'+(z.svc?esc(svcName(z.svc))+' · ':'')+(d<=0?'hoy':d===1?'mañana':'en '+d+' días')+'</small></span></a>'};
+  /* lo más esperado: portada de fondo con la carátula encima */
+  const med=z=>'<div class="nvtc" style="background-image:url(\''+esc(fondo(z))+'\')"><a class="nvmini" href="'+yt(z)+'" target="_blank" rel="noopener" aria-label="Ver tráiler de '+esc(z.n)+'">'+ico('play',18)+'</a><a class="nvtl" href="'+fi(z)+'"><span class="nvpo">'+poster(z.img,z.n)+'</span><span class="nvtb"><span class="tag amb">'+etq(z)+'</span><b>'+esc(z.n)+'</b><small>'+que(z)+' · '+hace(z.pub)+'</small></span></a></div>';
   const ch=[['todo','Todo'],['mio','De lo tuyo'],['tr','Tráilers'],['fe','Fechas de estreno']].map(c=>'<button class="chip" data-act="nvf" data-v="'+c[0]+'" aria-pressed="'+(f===c[0])+'">'+c[1]+'</button>').join('');
-  let h='<h1 style="margin:0 0 4px">Novedades</h1><p class="mut" style="margin:0 0 12px;font-size:14px">Tráilers nuevos y fechas de estreno. Te aviso lo de tu lista y Vuelven.</p><div class="chips" role="group" aria-label="Qué mostrar">'+ch+'</div>';
-  if(novBusy&&!NOV.it.length)return h+'<p class="mut" style="font-size:14px">Buscando tráilers nuevos…</p>'+skelFila(3);
-  if(mias.length)h+='<section class="dsec"><h2>De tu lista y Vuelven</h2>'+mias.map(card).join('')+'</section>';
-  if(otras.length)h+='<section class="dsec"><h2>Lo más esperado</h2><p class="hint">Tendencias de la semana y próximos estrenos en cines.</p>'+otras.map(card).join('')+'</section>';
-  if(!mias.length&&!otras.length)h+='<p class="mut" style="font-size:14px">'+(f==='fe'?'Todavía no hay fechas confirmadas de lo que seguís en Vuelven.':f==='mio'?'No hay tráilers ni fechas nuevas de lo tuyo en el último mes.':'No encontré tráilers nuevos en el último mes.')+'</p>';
-  return h+(novBusy?'<p class="mut" style="font-size:13px">Buscando más…</p>':'')+'<p class="foot">Tráilers: <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a> · YouTube</p>'}
+  let h='<h1 style="margin:0 0 4px">Novedades</h1><p class="mut" style="margin:0 0 12px;font-size:14px">Tráilers nuevos y fechas de estreno de lo tuyo y lo más esperado.</p><div class="chips" role="group" aria-label="Qué mostrar">'+ch+'</div>';
+  if(novBusy&&!NOV.it.length&&f!=='fe')h+='<p class="mut" style="font-size:14px">Buscando tráilers nuevos…</p><div class="pst sk" style="height:196px;border-radius:14px"></div>';
+  const verM=f!=='fe'&&mias.length,verF=(f==='todo'||f==='mio'||f==='fe')&&FE.length,verO=(f==='todo'||f==='tr')&&otras.length;
+  if(verM)h+='<section class="dsec"><h2>De tu lista y Vuelven</h2><div class="nvcar" id="nvcar">'+mias.map(hero).join('')+'</div>'+(mias.length>1?'<div class="nvdots" id="nvdots">'+mias.map((z,k)=>'<span'+(k?'':' class="on"')+'></span>').join('')+'</div>':'')+'</section>';
+  if(verF)h+='<section class="dsec"><h2>Fechas confirmadas</h2><div class="nvrow">'+FE.map(fec).join('')+'</div></section>';
+  if(verO)h+='<section class="dsec"><h2>Tráilers de lo más esperado</h2><p class="hint">Tendencias de la semana y próximos estrenos en cines.</p>'+otras.map(med).join('')+'</section>';
+  if(!verM&&!verF&&!verO&&!(novBusy&&!NOV.it.length))h+='<p class="mut" style="font-size:14px">'+(f==='fe'?'Todavía no hay fechas confirmadas de lo que seguís en Vuelven.':f==='mio'?'No hay tráilers ni fechas nuevas de lo tuyo.':'No encontré tráilers nuevos de cosas que todavía no se estrenaron.')+'</p>';
+  setTimeout(novDots,0);
+  return h+(novBusy&&NOV.it.length?'<p class="mut" style="font-size:13px">Buscando más…</p>':'')+'<p class="foot">Tráilers e imágenes: <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a> · YouTube</p>'}
+/* los puntitos del carrusel siguen al dedo */
+function novDots(){const c=$('#nvcar'),d=$('#nvdots');if(!c||!d||c._dots)return;c._dots=1;c.addEventListener('scroll',()=>{const i=Math.round(c.scrollLeft/Math.max(1,c.clientWidth*.92));[...d.children].forEach((e,k)=>e.classList.toggle('on',k===i))},{passive:true})}
 /* ===== Estado de cada serie según TMDB (en emisión, terminada, cancelada), con caché de una semana ===== */
 const KEST='seriefilos:est';let ESTC={};try{ESTC=JSON.parse(localStorage.getItem(KEST)||'{}')}catch(e){}
 const estDe=id=>{const e=id&&ESTC[id];return e&&entreD(e.d,today())<=7?e:null};
