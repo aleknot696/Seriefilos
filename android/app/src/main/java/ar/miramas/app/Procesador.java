@@ -28,7 +28,7 @@ public class Procesador {
     static JSONArray agregarSesion(SharedPreferences p, JSONObject ses) throws Exception {
         JSONArray a = new JSONArray(p.getString("sesiones", "[]"));
         long corte = corteMs(p);
-        JSONObject u = ultimaDe(a, ses.optString("tv", ""));
+        JSONObject u = ultimaDe(a, clave(ses));
         if (u != null && u.optString("app").equals(ses.optString("app"))
                 && ses.getLong("desde") - u.getLong("hasta") <= corte
                 && ses.getLong("desde") >= u.getLong("hasta") - 1000
@@ -56,10 +56,18 @@ public class Procesador {
         return b;
     }
 
-    private static JSONObject ultimaDe(JSONArray a, String tv) throws Exception {
+    /** De qué tele es la sesión: su identificador (o, en las guardadas antes de que hubiera varias teles, la marca). */
+    static String clave(JSONObject s) {
+        String t = s.optString("tid", "");
+        if (!t.isEmpty()) return t;
+        String tv = s.optString("tv", "");
+        return "google".equals(tv) ? "gtv0" : "roku".equals(tv) ? "roku0" : "samsung".equals(tv) ? "sam0" : "lg0";
+    }
+
+    private static JSONObject ultimaDe(JSONArray a, String k) throws Exception {
         for (int i = a.length() - 1; i >= 0; i--) {
             JSONObject s = a.getJSONObject(i);
-            if (s.optString("tv", "").equals(tv)) return s;
+            if (clave(s).equals(k)) return s;
         }
         return null;
     }
@@ -80,8 +88,6 @@ public class Procesador {
             long hasta = Math.max(p.getLong("p_hasta", 0), D.optLong("desde", 0));
             if (hasta == 0) { p.edit().putLong("p_hasta", now).apply(); return 0; }
             JSONArray ses = new JSONArray(p.getString("sesiones", "[]"));
-            String actApp = p.getString("act_app", ""), sApp = p.getString("s_app", ""), gApp = p.getString("g_app", ""), rApp = p.getString("r_app", "");
-            long actDesde = p.getLong("act_desde", 0), sDesde = p.getLong("s_desde", 0), gDesde = p.getLong("g_desde", 0), rDesde = p.getLong("r_desde", 0);
             List<Pattern[]> pats = new ArrayList<>();
             List<String> svcs = new ArrayList<>();
             JSONArray ap = D.optJSONArray("apps");
@@ -98,12 +104,13 @@ public class Procesador {
                 if (sh <= hasta) continue;
                 String tv = s.optString("tv", "");
                 /* Samsung, Google TV y Roku (y las LG que no avisan si el video está en play): solo se sabe el tiempo con la app abierta */
-                boolean otra = !tv.isEmpty(), sam = otra || !s.has("rep");
+                boolean sam = !tv.isEmpty() || !s.has("rep");
                 // todavía se puede unir con lo que sigue: esperar
                 if (now - sh <= corte) break;
-                String vivo = "google".equals(tv) ? gApp : "roku".equals(tv) ? rApp : otra ? sApp : actApp;
-                long vDesde = "google".equals(tv) ? gDesde : "roku".equals(tv) ? rDesde : otra ? sDesde : actDesde;
-                if (!vivo.isEmpty() && vivo.equals(s.optString("app")) && vDesde - sh <= corte && i == ultimoIndice(ses, s.optString("tv", ""))) break;
+                /* lo que esa tele tiene abierto ahora puede unirse con esta sesión: esperar */
+                String kt = "t." + clave(s) + ".", vivo = p.getString(kt + "app", "");
+                long vDesde = p.getLong(kt + "desde", 0);
+                if (!vivo.isEmpty() && vivo.equals(s.optString("app")) && vDesde - sh <= corte && i == ultimoIndice(ses, clave(s))) break;
                 maxH = Math.max(maxH, sh);
                 String svc = "";
                 for (int k = 0; k < pats.size(); k++) if (pats.get(k)[0].matcher(s.optString("app")).find()) { svc = svcs.get(k); break; }
@@ -124,7 +131,7 @@ public class Procesador {
                     String ev = evento(D, svc, t[0], t[1]);
                     if (ev != null) {
                         res.put(new JSONObject().put("tipo", "preg").put("svc", svc).put("min", Math.round((t[1] - t[0]) / 60000.0)).put("t", t[0])
-                            .put("T", new JSONArray().put(new JSONArray().put(t[0]).put(t[1]))).put("ev", ev).put("sam", sam).put("tv", tv));
+                            .put("T", new JSONArray().put(new JSONArray().put(t[0]).put(t[1]))).put("ev", ev).put("sam", sam).put("tv", tv).put("tid", clave(s)).put("paso", s.optBoolean("paso", false)));
                         nuevos++;
                     } else { if (serie == 0) i0 = t[0]; serie += t[1] - t[0]; TS.put(new JSONArray().put(t[0]).put(t[1])); }
                 }
@@ -138,13 +145,13 @@ public class Procesador {
                     double dur = peli.optDouble("dur", 110);
                     boolean hayS = tieneSerie(D, svc);
                     if (!hayS && min >= dur * (sam ? 0.7 : 0.6)) {
-                        res.put(new JSONObject().put("tipo", "peli").put("pid", peli.optLong("id")).put("t_", peli.optString("t")).put("svc", svc).put("min", min).put("t", i0).put("T", TS).put("sam", sam).put("tv", tv));
+                        res.put(new JSONObject().put("tipo", "peli").put("pid", peli.optLong("id")).put("t_", peli.optString("t")).put("svc", svc).put("min", min).put("t", i0).put("T", TS).put("sam", sam).put("tv", tv).put("tid", clave(s)).put("paso", s.optBoolean("paso", false)));
                         quitarPeli(D, peli.optLong("id"));
                         nuevos++;
                         continue;
                     }
                     if (!hayS || largo >= Math.max(70, dur * 0.6) * 60000L) {
-                        res.put(new JSONObject().put("tipo", "preg").put("svc", svc).put("min", min).put("t", i0).put("T", TS).put("sam", sam).put("tv", tv).put("peli", peli.optLong("id")).put("peliT", peli.optString("t")));
+                        res.put(new JSONObject().put("tipo", "preg").put("svc", svc).put("min", min).put("t", i0).put("T", TS).put("sam", sam).put("tv", tv).put("tid", clave(s)).put("paso", s.optBoolean("paso", false)).put("peli", peli.optLong("id")).put("peliT", peli.optString("t")));
                         nuevos++;
                         continue;
                     }
@@ -153,8 +160,8 @@ public class Procesador {
                 JSONArray eps = w != null ? w.optJSONArray("eps") : null;
                 long mm = 0;
                 if (w != null && eps != null && eps.length() > 0) mm = sam ? samMin(D, eps, min) : min;
-                if (mm > 0) res.put(asignar(D, w, mm, i0, sam, min).put("T", TS).put("tv", tv));
-                else res.put(new JSONObject().put("tipo", "preg").put("svc", svc).put("min", min).put("t", i0).put("T", TS).put("sam", sam).put("tv", tv));
+                if (mm > 0) res.put(asignar(D, w, mm, i0, sam, min).put("T", TS).put("tv", tv).put("tid", clave(s)).put("paso", s.optBoolean("paso", false)));
+                else res.put(new JSONObject().put("tipo", "preg").put("svc", svc).put("min", min).put("t", i0).put("T", TS).put("sam", sam).put("tv", tv).put("tid", clave(s)).put("paso", s.optBoolean("paso", false)));
                 nuevos++;
             }
             SharedPreferences.Editor e = p.edit().putLong("p_hasta", maxH).putString("datos", D.toString());
@@ -165,8 +172,8 @@ public class Procesador {
         } catch (Exception e) { return 0; }
     }
 
-    private static int ultimoIndice(JSONArray a, String tv) throws Exception {
-        for (int i = a.length() - 1; i >= 0; i--) if (a.getJSONObject(i).optString("tv", "").equals(tv)) return i;
+    private static int ultimoIndice(JSONArray a, String k) throws Exception {
+        for (int i = a.length() - 1; i >= 0; i--) if (clave(a.getJSONObject(i)).equals(k)) return i;
         return -1;
     }
 

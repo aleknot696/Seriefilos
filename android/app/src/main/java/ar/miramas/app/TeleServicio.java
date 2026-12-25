@@ -29,16 +29,20 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Prueba: mientras está activo, queda conectado a la tele LG y anota qué app está
- * en pantalla y durante cuánto tiempo. Guarda las sesiones en SharedPreferences "tele".
+ * Seguimiento automático: queda atento a las teles (LG, Samsung, Google TV y Roku) y anota qué plataforma estuvo
+ * en pantalla y cuánto tiempo. Guarda todo en SharedPreferences "tele".
+ *
+ * La app manda la lista de teles ("teles"): las de tu casa y las de paso (de viaje). Cada tele tiene su hilo.
+ * Las de tu casa se escuchan en tu horario y, fuera de horario, con una revisión rápida cada 10 minutos.
+ * Una de paso se escucha todo el día mientras dure, y mientras estás lejos no se buscan las de tu casa.
+ * Cuando el celular vuelve a ver una tele de tu casa (por su identificador UPnP), se deja de usar la de paso.
  */
 public class TeleServicio extends Service {
     static final String PREF = "tele";
     static final String PARAR = "ar.miramas.app.TELE_PARAR";
     private static final String CANAL = "tele_min";
     private volatile boolean vivo;
-    private Thread hilo, hiloS, hiloG, hiloR;
-    private volatile WebSocket ws;
+    private Thread hilo;
     private PowerManager.WakeLock wl;
     private WifiManager.WifiLock wfl;
     private final Object mon = new Object(), monS = new Object();
@@ -47,20 +51,85 @@ public class TeleServicio extends Service {
     /* Fuera de tu horario no escucho todo el tiempo: cada 10 minutos hago una revisión rápida (unos segundos, sin dejar
        el Wi-Fi a full) por si prendiste una plataforma. Si encuentro una, sigo escuchando completo hasta que la cierres. */
     static final long SONDEO = 10 * 60000L, SONDEO_DUR = 30000L;
-    private volatile long sondeoHasta = 0, sondeoIni = 0, sondeoAnt = 0, proxSondeo = 0, ultEscucha = 0;
-    private volatile long sSondeo = -1, gSondeo = -1, rSondeo = -1, actAbierta = 0;
+    private volatile long sondeoHasta = 0, sondeoIni = 0, sondeoAnt = 0, proxSondeo = 0, ultEscucha = 0, proxLugar = 0;
     private PowerManager.WakeLock wlb;
 
-    private static final String[] ROLES = { "ip", "sam_ip", "g_ip", "r_ip" };
+    /** Los hilos de cada tele, por identificador. */
+    private final java.util.Map<String, Tv> tvs = new java.util.LinkedHashMap<>();
+
+    /* ===== La lista de teles ===== */
+
+    /** Las teles que manda la app: [{id, tipo (lg|samsung|google|roku), ip, nom, reg, ids, uu, paso, act, hasta, rec}]. */
+    static synchronized JSONArray lista(Context c) {
+        SharedPreferences p = prefs(c);
+        if (!p.contains("teles")) migrar(p);
+        try { return new JSONArray(p.getString("teles", "[]")); } catch (Exception e) { return new JSONArray(); }
+    }
+
+    static synchronized void guardarLista(Context c, JSONArray L) { prefs(c).edit().putString("teles", L.toString()).apply(); }
+
+    /** Versiones anteriores guardaban una tele por marca ("ip", "sam_ip", "g_ip", "r_ip"): las paso a la lista, como teles de tu casa. */
+    static void migrar(SharedPreferences p) {
+        JSONArray L = new JSONArray();
+        SharedPreferences.Editor e = p.edit();
+        try {
+            String[][] V = { { "lg0", "lg", "ip", "act" }, { "sam0", "samsung", "sam_ip", "s" }, { "gtv0", "google", "g_ip", "g" }, { "roku0", "roku", "r_ip", "r" } };
+            for (String[] v : V) {
+                String ip = p.getString(v[2], "");
+                if (ip.isEmpty()) continue;
+                JSONObject t = new JSONObject().put("id", v[0]).put("tipo", v[1]).put("ip", ip).put("act", 1).put("paso", 0);
+                if ("lg".equals(v[1])) t.put("reg", p.getString("reg", ""));
+                if ("samsung".equals(v[1])) t.put("ids", new JSONArray(p.getString("sam_ids", "[]")));
+                try { t.put("uu", new JSONArray(p.getString(v[2] + "_uu", "[]"))); } catch (Exception x) { }
+                L.put(t);
+                /* lo que estaba abierto en ese momento sigue en la tele nueva */
+                String k = "t." + v[0] + ".", pre = v[3] + "_";
+                String app = p.getString(pre + "app", "");
+                if (!app.isEmpty()) {
+                    e.putString(k + "app", app).putLong(k + "desde", p.getLong(pre + "desde", 0)).putLong(k + "visto", p.getLong(pre + "visto", 0));
+                    if ("lg".equals(v[1])) e.putLong(k + "rep", p.getLong("act_rep", 0)).putLong(k + "rep_desde", p.getLong("rep_desde", 0)).putString(k + "tramos", p.getString("act_tramos", "[]"));
+                }
+                if ("lg".equals(v[1]) && p.getBoolean("md_ok", false)) e.putBoolean(k + "md_ok", true);
+                e.putLong(k + "ok", p.getLong(v[2] + "_ok", 0));
+            }
+        } catch (Exception x) { }
+        for (String k : new String[] { "ip", "reg", "sam_ip", "sam_ids", "g_ip", "r_ip", "act_app", "act_desde", "act_visto", "act_rep", "rep_desde", "act_tramos",
+                "s_app", "s_desde", "s_visto", "g_app", "g_desde", "g_visto", "r_app", "r_desde", "r_visto", "md_ok" }) e.remove(k);
+        for (String r : new String[] { "ip", "sam_ip", "g_ip", "r_ip" }) e.remove(r + "_uu").remove(r + "_ok").remove(r + "_apr").remove(r + "_scan");
+        e.putString("teles", L.toString()).apply();
+    }
+
+    /** ¿Hay alguna tele de esos tipos en uso ahora? (para la pregunta diaria). */
+    static boolean hayTipo(Context c, String... tipos) {
+        JSONArray L = lista(c);
+        for (int i = 0; i < L.length(); i++) {
+            JSONObject t = L.optJSONObject(i);
+            if (t == null || t.optInt("act", 1) != 1) continue;
+            for (String x : tipos) if (x.equals(t.optString("tipo"))) return true;
+        }
+        return false;
+    }
+
+    private boolean lejos() { return prefs(this).getBoolean("lejos", false); }
+
+    /** Las apps abiertas ahora en todas las teles, separadas por "|". */
+    static String abiertas(SharedPreferences p) {
+        JSONArray L;
+        try { L = new JSONArray(p.getString("teles", "[]")); } catch (Exception e) { L = new JSONArray(); }
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < L.length(); i++) {
+            JSONObject t = L.optJSONObject(i);
+            if (t != null) b.append(p.getString("t." + t.optString("id") + ".app", "")).append('|');
+        }
+        return b.toString();
+    }
 
     /** Si el seguimiento quedó activo pero el servicio no corre (Android lo cerró, se actualizó la app o se reinició el celular), lo vuelve a arrancar. */
     static void arrancar(Context c) {
         try {
             SharedPreferences p = prefs(c);
             if (inst != null || !p.getBoolean("activo", false)) return;
-            boolean alguna = false;
-            for (String r : ROLES) if (!p.getString(r, "").isEmpty()) alguna = true;
-            if (!alguna) return;
+            if (lista(c).length() == 0) return;
             androidx.core.content.ContextCompat.startForegroundService(c, new Intent(c, TeleServicio.class));
         } catch (Exception e) { /* Android no deja arrancarlo ahora: se reintenta con la próxima alarma o al abrir la app */ }
     }
@@ -120,45 +189,7 @@ public class TeleServicio extends Service {
         return out;
     }
 
-    /** La tele respondió: anoto la hora y, si todavía no lo sé, aprendo sus identificadores. */
-    private void okRol(String r) {
-        SharedPreferences p = prefs(this);
-        long now = System.currentTimeMillis();
-        if (now - p.getLong(r + "_ok", 0) < 60000) return;
-        p.edit().putLong(r + "_ok", now).apply();
-        if (!p.getString(r + "_uu", "").isEmpty() || now - p.getLong(r + "_apr", 0) < 6 * 3600000L) return;
-        p.edit().putLong(r + "_apr", now).apply();
-        final String ip = p.getString(r, "");
-        new Thread(() -> {
-            JSONArray a = new JSONArray();
-            for (String[] x : ssdp(this, 3000)) if (x[0].equals(ip)) a.put(x[1]);
-            if (a.length() > 0 && ip.equals(prefs(this).getString(r, ""))) prefs(this).edit().putString(r + "_uu", a.toString()).apply();
-        }, "aprender").start();
-    }
-
-    /** La tele no respondió: si hace rato que no la encuentro, la busco por la red por si cambió de dirección. */
-    private void revisarIp(String r) {
-        SharedPreferences p = prefs(this);
-        long now = System.currentTimeMillis();
-        String ip = p.getString(r, ""), uu = p.getString(r + "_uu", "");
-        if (ip.isEmpty() || uu.isEmpty() || !enVentana(now)) return;
-        if (now - p.getLong(r + "_ok", 0) < 10 * 60000L || now - p.getLong(r + "_scan", 0) < 15 * 60000L) return;
-        p.edit().putLong(r + "_scan", now).apply();
-        try {
-            JSONArray mios = new JSONArray(uu);
-            java.util.Set<String> set = new java.util.HashSet<>();
-            for (int i = 0; i < mios.length(); i++) set.add(mios.getString(i));
-            for (String[] x : ssdp(this, 3500)) {
-                if (x[0].equals(ip) || !set.contains(x[1])) continue;
-                JSONArray cam = new JSONArray(p.getString("cambios", "[]"));
-                cam.put(new JSONObject().put("viejo", ip).put("nuevo", x[0]));
-                p.edit().putString(r, x[0]).putString("cambios", cam.toString()).putLong(r + "_ok", 0).apply();
-                return;
-            }
-        } catch (Exception e) { }
-    }
-
-    /** Lo llama la alarma al empezar una ventana horaria (o el plugin cuando cambian las ventanas). */
+    /** Lo llama la alarma al empezar una ventana horaria (o el plugin cuando cambian las ventanas o la lista de teles). */
     void despertar() { synchronized (mon) { mon.notifyAll(); } synchronized (monS) { monS.notifyAll(); } }
 
     /** Sonó la alarma: me aseguro unos segundos de CPU para que el hilo llegue a mirar la tele. */
@@ -169,7 +200,7 @@ public class TeleServicio extends Service {
         synchronized (mon) { mon.wait(ms); }
     }
 
-    /** La espera de los hilos de Samsung, Google TV y Roku: la corta el comienzo de una revisión. */
+    /** La espera de los hilos de cada tele: la corta el comienzo de una revisión o un cambio en la lista. */
     private void dormir(long ms) throws InterruptedException {
         if (ms <= 0) return;
         synchronized (monS) { monS.wait(ms); }
@@ -187,29 +218,10 @@ public class TeleServicio extends Service {
         } catch (Exception e) { return new long[0][2]; }
     }
 
-    /** Para la app: estoy escuchando (en horario, o porque hay una plataforma abierta). */
-    boolean ventanaAhora() { return enVentana(System.currentTimeMillis()) || hayAbierta(); }
+    /** Para la app: estoy escuchando (en horario, porque hay una plataforma abierta o porque hay una tele de paso). */
+    boolean ventanaAhora() { long now = System.currentTimeMillis(); return (enVentana(now) && hayCasa()) || hayAbierta() || hayPaso(); }
 
     long proxRevision() { return proxSondeo; }
-
-    /** Fuera de horario, durante la revisión rápida. */
-    private boolean enSondeo(long now) { return now < sondeoHasta && !enVentana(now); }
-
-    /** Cuándo empezó (más o menos) lo que encontró la revisión: a mitad de camino desde la última vez que miré. */
-    private long estimado(long now) {
-        long ref = Math.max(sondeoAnt, ultEscucha);
-        if (ref <= 0 || now - ref > 2 * SONDEO) ref = now - SONDEO;
-        return ref + (now - ref) / 2;
-    }
-
-    /** ¿Ya miraron las otras teles en esta revisión? */
-    private boolean todosMiraron(long ini) {
-        SharedPreferences p = prefs(this);
-        if (!p.getString("sam_ip", "").isEmpty() && sSondeo != ini) return false;
-        if (!p.getString("r_ip", "").isEmpty() && rSondeo != ini) return false;
-        if (!p.getString("g_ip", "").isEmpty() && b64(p.getString("g_key", "")) != null && b64(p.getString("g_cert", "")) != null && gSondeo != ini) return false;
-        return true;
-    }
 
     private boolean enVentana(long now) {
         long[][] v = ventanas();
@@ -224,6 +236,49 @@ public class TeleServicio extends Service {
         long m = 0;
         for (long[] x : ventanas()) if (x[0] > now && (m == 0 || x[0] < m)) m = x[0];
         return m;
+    }
+
+    /** Fuera de horario, durante la revisión rápida. */
+    private boolean enSondeo(long now) { return now < sondeoHasta && !enVentana(now); }
+
+    /** Cuándo empezó (más o menos) lo que encontró la revisión: a mitad de camino desde la última vez que miré. */
+    private long estimado(long now) {
+        long ref = Math.max(sondeoAnt, ultEscucha);
+        if (ref <= 0 || now - ref > 2 * SONDEO) ref = now - SONDEO;
+        return ref + (now - ref) / 2;
+    }
+
+    private synchronized java.util.List<Tv> hilos() { return new java.util.ArrayList<>(tvs.values()); }
+
+    /** ¿Hay teles de tu casa que escuchar? (no si estás lejos). */
+    private boolean hayCasa() {
+        if (lejos()) return false;
+        for (Tv t : hilos()) if (!t.paso() && t.puede()) return true;
+        return false;
+    }
+
+    private boolean hayPaso() {
+        for (Tv t : hilos()) if (t.paso() && t.puede()) return true;
+        return false;
+    }
+
+    /** ¿Ya miraron todas las teles de tu casa en esta revisión? */
+    private boolean todosMiraron(long ini) {
+        for (Tv t : hilos()) if (!t.paso() && t.puede() && t.miro != ini) return false;
+        return true;
+    }
+
+    /** ¿Hay una plataforma abierta en alguna tele? */
+    boolean hayAbierta() {
+        for (Tv t : hilos()) if (esPlat(t.app())) return true;
+        return false;
+    }
+
+    private boolean wifi() {
+        try {
+            WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            return wm == null || wm.isWifiEnabled();
+        } catch (Exception e) { return true; }
     }
 
     private synchronized void tomarLocks() {
@@ -264,6 +319,20 @@ public class TeleServicio extends Service {
         try { if (wlb != null && wlb.isHeld()) wlb.release(); } catch (Exception e) { }
     }
 
+    private void alarma(long t) {
+        try {
+            android.app.AlarmManager am = (android.app.AlarmManager) getSystemService(Context.ALARM_SERVICE);
+            int fl = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
+            PendingIntent pi = PendingIntent.getBroadcast(this, 2, new Intent(this, TeleDespertar.class), fl);
+            boolean exacta = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms();
+            if (Build.VERSION.SDK_INT >= 23 && exacta) am.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, t, pi);
+            else if (Build.VERSION.SDK_INT >= 23) am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, t, pi);
+            else am.set(android.app.AlarmManager.RTC_WAKEUP, t, pi);
+        } catch (Exception e) { }
+    }
+
+    static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREF, Context.MODE_PRIVATE); }
+
     /* ===== Qué plataforma es cada app de la tele (lo manda la app en "datos"; si todavía no llegó, una lista básica) ===== */
     private static final String[][] PLAT = { { "netflix", "netflix" }, { "hbo|^max$", "hbo" }, { "disney", "disney" }, { "prime|amazon", "prime" },
         { "apple", "appletv" }, { "crunchyroll", "crunchyroll" }, { "paramount|^com\\.cbs\\.", "paramount" }, { "^com\\.wbd\\.stream", "hbo" }, { "star\\+", "disney" } };
@@ -301,13 +370,6 @@ public class TeleServicio extends Service {
 
     private boolean esPlat(String app) { return !svcDe(app).isEmpty(); }
 
-    /** ¿Hay una plataforma abierta en alguna tele? */
-    boolean hayAbierta() {
-        SharedPreferences p = prefs(this);
-        for (String k : new String[] { "act_app", "s_app", "g_app", "r_app" }) if (esPlat(p.getString(k, ""))) return true;
-        return false;
-    }
-
     private String nombre(String svc, String app) {
         JSONObject n = datos().optJSONObject("nombres");
         String s = n != null ? n.optString(svc, "") : "";
@@ -317,8 +379,8 @@ public class TeleServicio extends Service {
     }
 
     /* ===== La notificación fija: qué estás mirando (con play o pausa) o, si no hay nada abierto, cómo estoy escuchando ===== */
-    private static final String CANAL_VER = "tele_ver", CANAL_AVISO = "tele_aviso";
-    private static final int AVISO_ID = 9, AMARILLO = 0xFFFACC15, OSCURO = 0xFF18181B, GRIS = 0xFF3F3F46, AMBAR = 0xFFFBBF24;
+    private static final String CANAL_VER = "tele_ver", CANAL_AVISO = "tele_aviso", CANAL_PASO = "tele_paso";
+    private static final int AVISO_ID = 9, PASO_ID = 10, AMARILLO = 0xFFFACC15, OSCURO = 0xFF18181B, GRIS = 0xFF3F3F46, AMBAR = 0xFFFBBF24;
     private boolean canalesOk = false, enPrimerPlano = false;
     private String ultClave = "", avisoApp = null;
     private long avisoVisto = 0, avisoGuardado = 0;
@@ -340,6 +402,10 @@ public class TeleServicio extends Service {
         a.enableVibration(false);
         a.setShowBadge(false);
         nm.createNotificationChannel(a);
+        NotificationChannel ps = new NotificationChannel(CANAL_PASO, "Teles de paso", NotificationManager.IMPORTANCE_LOW);
+        ps.setDescription("Cuando volvés a casa o empiezo a usar una tele de paso");
+        ps.setShowBadge(false);
+        nm.createNotificationChannel(ps);
         canalesOk = true;
     }
 
@@ -354,26 +420,25 @@ public class TeleServicio extends Service {
     private static String hora(long t) { return new java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(new java.util.Date(t)); }
 
     /** Lo que está abierto ahora en alguna tele. */
-    private static final class Viendo { String tv, app, svc, nom; long desde, rep, base; boolean info, play; }
+    private static final class Viendo { String tv, app, svc, nom; long desde, rep, base; boolean info, play, paso; }
 
     private Viendo viendo(long now) {
         SharedPreferences p = prefs(this);
-        String[][] T = { { "", "act_app", "act_desde", "act_visto", "3" }, { "samsung", "s_app", "s_desde", "s_visto", "3" },
-            { "google", "g_app", "g_desde", "g_visto", "6" }, { "roku", "r_app", "r_desde", "r_visto", "3" } };
-        for (String[] t : T) {
-            String app = p.getString(t[1], ""), svc = svcDe(app);
+        for (Tv t : hilos()) {
+            String app = t.app(), svc = svcDe(app);
             if (svc.isEmpty()) continue;
-            long visto = p.getLong(t[3], 0);
-            if (visto > 0 && now - visto > Long.parseLong(t[4]) * 60000L) continue;
+            long visto = p.getLong(t.k("visto"), 0);
+            if (visto > 0 && now - visto > ("google".equals(t.tipo) ? 6 : 3) * 60000L) continue;
             Viendo v = new Viendo();
-            v.tv = t[0];
+            v.tv = t.id;
             v.app = app;
             v.svc = svc;
             v.nom = nombre(svc, app);
-            v.desde = p.getLong(t[2], now);
+            v.paso = t.paso();
+            v.desde = p.getLong(t.k("desde"), now);
             /* LG que avisa si el video está en play o en pausa */
-            if (t[0].isEmpty() && p.getBoolean("md_ok", false)) {
-                long rd = p.getLong("rep_desde", 0), r0 = p.getLong("act_rep", 0);
+            if (t.lg && p.getBoolean(t.k("md_ok"), false)) {
+                long rd = p.getLong(t.k("rep_desde"), 0), r0 = p.getLong(t.k("rep"), 0);
                 v.info = true;
                 v.play = rd > 0;
                 v.rep = r0 + (rd > 0 ? Math.max(0, now - rd) : 0);
@@ -420,12 +485,12 @@ public class TeleServicio extends Service {
     }
 
     private android.app.Notification armar(NotificationManager nm, Viendo v, long now, boolean forzar) {
-        boolean ven = enVentana(now), oc = oculta(nm);
+        boolean oc = oculta(nm);
         String canal = CANAL, tit = "Seguimiento automático activo", txt;
         int ic = R.drawable.ic_stat_miramas, fondo = 0, tinta = 0;
         long cuando = 0;
         if (v != null) {
-            String que = queTxt(Procesador.queAnoto(datos(), v.svc));
+            String que = queTxt(Procesador.queAnoto(datos(), v.svc)) + (v.paso ? " · tele de paso" : "");
             canal = oc ? CANAL : CANAL_VER;
             if (v.info && v.play) {
                 tit = "Viendo " + v.nom;
@@ -444,7 +509,9 @@ public class TeleServicio extends Service {
                 ic = R.drawable.ic_stat_tele; fondo = AMARILLO; tinta = OSCURO;
                 cuando = v.desde;
             }
-        } else if (ven) txt = "Escuchando la tele: abrí una plataforma y lo anoto";
+        } else if (hayPaso()) txt = "Escuchando la tele de paso: abrí una plataforma y lo anoto";
+        else if (lejos()) txt = "Estás fuera de casa: vuelvo a escuchar tus teles cuando vuelvas";
+        else if (enVentana(now)) txt = "Escuchando la tele: abrí una plataforma y lo anoto";
         else txt = "Fuera de tu horario: reviso la tele cada 10 minutos";
         String clave = canal + "|" + tit + "|" + txt + "|" + ic + "|" + cuando;
         if (!forzar && clave.equals(ultClave)) return null;
@@ -511,7 +578,7 @@ public class TeleServicio extends Service {
         if (no != null && !no.optBoolean("ver", true)) return;  // apagado en Ajustes > Notificaciones
         String q = Procesador.queAnoto(datos(), v.svc);
         String tit = v.info ? (v.play ? "Viendo " + v.nom : v.nom + " en pausa") : v.nom + " abierta en la tele";
-        String txt = q.isEmpty() || Procesador.VARIAS.equals(q) ? queTxt(q) : "Lo anoto como " + q;
+        String txt = (q.isEmpty() || Procesador.VARIAS.equals(q) ? queTxt(q) : "Lo anoto como " + q) + (v.paso ? " · tele de paso" : "");
         int ic = v.info && !v.play ? R.drawable.ic_stat_pausa : v.info ? R.drawable.ic_stat_play : R.drawable.ic_stat_tele;
         nm.notify(AVISO_ID, new NotificationCompat.Builder(this, CANAL_AVISO)
             .setSmallIcon(ic)
@@ -520,26 +587,182 @@ public class TeleServicio extends Service {
             .setContentText(txt)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
-            .setSilent(false)
             .setAutoCancel(true)
             .setTimeoutAfter(8000)
             .setContentIntent(abrir())
             .build());
     }
 
-    private void alarma(long t) {
+    /** Aviso de las teles de paso: volviste a casa, se terminó el plazo o estás en un lugar recordado. */
+    private void avisoPaso(String tit, String txt) {
         try {
-            android.app.AlarmManager am = (android.app.AlarmManager) getSystemService(Context.ALARM_SERVICE);
-            int fl = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
-            PendingIntent pi = PendingIntent.getBroadcast(this, 2, new Intent(this, TeleDespertar.class), fl);
-            boolean exacta = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms();
-            if (Build.VERSION.SDK_INT >= 23 && exacta) am.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, t, pi);
-            else if (Build.VERSION.SDK_INT >= 23) am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, t, pi);
-            else am.set(android.app.AlarmManager.RTC_WAKEUP, t, pi);
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            canales(nm);
+            nm.notify(PASO_ID, new NotificationCompat.Builder(this, CANAL_PASO)
+                .setSmallIcon(R.drawable.ic_stat_tele)
+                .setColor(AMARILLO)
+                .setContentTitle(tit)
+                .setContentText(txt)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(txt))
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setAutoCancel(true)
+                .setContentIntent(abrir())
+                .build());
         } catch (Exception e) { }
     }
 
-    static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREF, Context.MODE_PRIVATE); }
+    /** Lo que cambió sin la app (para que lo lea la próxima vez que se abra). */
+    private static void evento(SharedPreferences p, String tipo, JSONObject t, long now) {
+        try {
+            JSONArray ev = new JSONArray(p.getString("eventos", "[]"));
+            ev.put(new JSONObject().put("tipo", tipo).put("id", t.optString("id")).put("ip", t.optString("ip")).put("t", now));
+            p.edit().putString("eventos", ev.toString()).apply();
+        } catch (Exception e) { }
+    }
+
+    private static String nomTele(JSONObject t) {
+        String n = t.optString("nom", "");
+        return n.isEmpty() ? "la tele de paso" : n;
+    }
+
+    /* ===== Las teles de paso: vencimientos, el regreso a casa y los lugares recordados ===== */
+
+    /** Las de paso que terminaron su plazo dejan de usarse; después arranco o paro los hilos según la lista. */
+    private void sincronizar(long now) {
+        JSONArray L = lista(this);
+        SharedPreferences p = prefs(this);
+        boolean cambio = false;
+        for (int i = 0; i < L.length(); i++) {
+            JSONObject t = L.optJSONObject(i);
+            if (t == null || t.optInt("paso") != 1 || t.optInt("act") != 1) continue;
+            long h = t.optLong("hasta", 0);
+            if (h > 0 && now > h) {
+                try { t.put("act", 0).put("fin", now); } catch (Exception e) { }
+                evento(p, "vencio", t, now);
+                avisoPaso("Terminó el plazo de la tele de paso", "Dejo de usar " + nomTele(t) + ". Si seguís ahí, la activás de nuevo desde Mirá+.");
+                cambio = true;
+            }
+        }
+        if (cambio) guardarLista(this, L);
+        java.util.Map<String, JSONObject> quiero = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < L.length(); i++) {
+            JSONObject t = L.optJSONObject(i);
+            if (t != null && t.optInt("act", 1) == 1 && !t.optString("id").isEmpty() && !t.optString("ip").isEmpty()) quiero.put(t.optString("id"), t);
+        }
+        java.util.List<Tv> parar = new java.util.ArrayList<>();
+        synchronized (this) {
+            java.util.Iterator<java.util.Map.Entry<String, Tv>> it = tvs.entrySet().iterator();
+            while (it.hasNext()) {
+                java.util.Map.Entry<String, Tv> e = it.next();
+                JSONObject t = quiero.get(e.getKey());
+                if (t == null || !e.getValue().misma(t)) { parar.add(e.getValue()); it.remove(); }
+                else e.getValue().cfg = t;
+            }
+            for (JSONObject t : quiero.values()) {
+                String id = t.optString("id");
+                if (tvs.containsKey(id)) continue;
+                Tv n = nueva(t);
+                if (n == null) continue;
+                tvs.put(id, n);
+                n.th = new Thread(n, "tele-" + id);
+                n.th.start();
+            }
+        }
+        for (Tv t : parar) t.parar();
+        if (!parar.isEmpty()) refrescarNoti();
+    }
+
+    private Tv nueva(JSONObject t) {
+        switch (t.optString("tipo")) {
+            case "lg": return new TvLg(t);
+            case "samsung": return new TvSam(t);
+            case "google": return new TvGoogle(t);
+            case "roku": return new TvRoku(t);
+            default: return null;
+        }
+    }
+
+    /** Cuándo vence la próxima tele de paso (0 si ninguna). */
+    private long proxVence() {
+        JSONArray L = lista(this);
+        long m = 0;
+        for (int i = 0; i < L.length(); i++) {
+            JSONObject t = L.optJSONObject(i);
+            if (t == null || t.optInt("paso") != 1 || t.optInt("act") != 1) continue;
+            long h = t.optLong("hasta", 0);
+            if (h > 0 && (m == 0 || h < m)) m = h;
+        }
+        return m;
+    }
+
+    /**
+     * Cada 10 minutos, si hace falta, miro qué equipos hay en el Wi-Fi (SSDP, 3 segundos): si aparece una tele de tu casa
+     * y estabas lejos, volviste; si aparece una tele de paso que pediste recordar, estás en ese lugar y la vuelvo a usar.
+     */
+    private void revisarLugar(long now) {
+        if (now < proxLugar) return;
+        proxLugar = now + SONDEO;
+        JSONArray L = lista(this);
+        SharedPreferences p = prefs(this);
+        boolean lej = lejos();
+        java.util.Set<String> casa = new java.util.HashSet<>();
+        java.util.List<JSONObject> recordadas = new java.util.ArrayList<>();
+        long ultCasa = 0;
+        for (int i = 0; i < L.length(); i++) {
+            JSONObject t = L.optJSONObject(i);
+            if (t == null) continue;
+            JSONArray uu = t.optJSONArray("uu");
+            if (t.optInt("paso") != 1) {
+                for (int k = 0; uu != null && k < uu.length(); k++) casa.add(uu.optString(k).toLowerCase());
+                ultCasa = Math.max(ultCasa, p.getLong("t." + t.optString("id") + ".ok", 0));
+            } else if (t.optInt("rec") == 1 && t.optInt("act") != 1 && uu != null && uu.length() > 0) recordadas.add(t);
+        }
+        boolean hace = (lej && !casa.isEmpty()) || (!recordadas.isEmpty() && now - ultCasa > 30 * 60000L);
+        if (!hace || !wifi()) return;
+        java.util.List<String[]> vis = ssdp(this, 3000);
+        java.util.Map<String, String> ipDe = new java.util.HashMap<>();
+        for (String[] x : vis) ipDe.put(x[1].toLowerCase(), x[0]);
+        boolean enCasa = false;
+        for (String u : casa) if (ipDe.containsKey(u)) enCasa = true;
+        if (enCasa) {
+            if (lej) volvi(L, now);
+            return;
+        }
+        for (JSONObject t : recordadas) {
+            JSONArray uu = t.optJSONArray("uu");
+            String ip = null;
+            for (int k = 0; uu != null && k < uu.length() && ip == null; k++) ip = ipDe.get(uu.optString(k).toLowerCase());
+            if (ip == null) continue;
+            try { t.put("act", 1).put("hasta", 0).put("desde", now).put("ip", ip); } catch (Exception e) { }
+            guardarLista(this, L);
+            if (!casa.isEmpty()) p.edit().putBoolean("lejos", true).apply();
+            evento(p, "recordada", t, now);
+            avisoPaso("Estás en " + nomTele(t).replaceFirst("^la ", ""), "Uso esa tele mientras estés ahí. Lo que mires cuenta para tus series, y no toca tu horario.");
+            despertar();
+            return;
+        }
+    }
+
+    /** Volviste a casa: dejo de usar las teles de paso y vuelvo a escuchar las tuyas. */
+    private void volvi(JSONArray L, long now) {
+        SharedPreferences p = prefs(this);
+        String nom = null;
+        for (int i = 0; i < L.length(); i++) {
+            JSONObject t = L.optJSONObject(i);
+            if (t == null || t.optInt("paso") != 1 || t.optInt("act") != 1) continue;
+            try { t.put("act", 0).put("fin", now); } catch (Exception e) { }
+            evento(p, "volvi", t, now);
+            nom = nomTele(t);
+        }
+        guardarLista(this, L);
+        p.edit().putBoolean("lejos", false).apply();
+        if (nom == null) evento(p, "volvi", new JSONObject(), now);
+        avisoPaso("Volviste a casa", (nom != null ? "Dejo de usar " + nom + ". " : "") + "Vuelvo a escuchar las teles de tu casa.");
+        despertar();
+    }
+
+    /* ===== El servicio ===== */
 
     @Override public IBinder onBind(Intent i) { return null; }
 
@@ -558,13 +781,7 @@ public class TeleServicio extends Service {
             vivo = true;
             hilo = new Thread(this::bucle, "tele");
             hilo.start();
-            hiloS = new Thread(this::bucleSamsung, "samsung");
-            hiloS.start();
-            hiloG = new Thread(this::bucleGoogle, "google");
-            hiloG.start();
-            hiloR = new Thread(this::bucleRoku, "roku");
-            hiloR.start();
-        }
+        } else despertar();
         return START_STICKY;
     }
 
@@ -573,32 +790,33 @@ public class TeleServicio extends Service {
         vivo = false;
         inst = null;
         despertar();
-        WebSocket w = ws;
-        if (w != null) w.cancel();
         if (hilo != null) hilo.interrupt();
-        if (hiloS != null) hiloS.interrupt();
-        if (hiloG != null) hiloG.interrupt();
-        if (hiloR != null) hiloR.interrupt();
-        cerrarR(prefs(this).getLong("r_visto", System.currentTimeMillis()));
-        cerrarS(prefs(this).getLong("s_visto", System.currentTimeMillis()));
-        cerrarG(prefs(this).getLong("g_visto", System.currentTimeMillis()));
-        cerrarSesion(System.currentTimeMillis());
+        java.util.List<Tv> L;
+        synchronized (this) { L = new java.util.ArrayList<>(tvs.values()); tvs.clear(); }
+        for (Tv t : L) t.parar();
+        long now = System.currentTimeMillis();
+        for (Tv t : L) t.cerrar(prefs(this).getLong(t.k("visto"), now));
         Procesador.procesar(this);
         soltarLocks();
         soltarBreve();
         super.onDestroy();
     }
 
+    /** El hilo principal: decide cuándo escuchar completo, cuándo hacer la revisión rápida y cuándo dormir. */
     private void bucle() {
         while (vivo) {
             long now = System.currentTimeMillis();
+            sincronizar(now);
+            if (lista(this).length() == 0) { vivo = false; stopSelf(); return; }
+            revisarLugar(now);
+            now = System.currentTimeMillis();
             boolean abierta = hayAbierta();
-            if (!enVentana(now) && !abierta && now >= sondeoHasta) {
+            /* escucho completo con una tele de paso, en tu horario con las de casa, o mientras haya una plataforma abierta */
+            boolean completo = hayPaso() || abierta || (hayCasa() && enVentana(now));
+            if (!completo && now >= sondeoHasta) {
                 soltarLocks();
-                WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
-                boolean wifi = wm == null || wm.isWifiEnabled();
-                if (now >= proxSondeo && wifi) {
-                    /* revisión rápida: unos segundos para ver si prendiste una plataforma (los otros hilos miran sus teles) */
+                if (now >= proxSondeo && wifi() && hayCasa()) {
+                    /* revisión rápida: unos segundos para ver si prendiste una plataforma (cada tele mira con su hilo) */
                     sondeoAnt = sondeoIni;
                     sondeoIni = now;
                     sondeoHasta = now + SONDEO_DUR;
@@ -606,9 +824,10 @@ public class TeleServicio extends Service {
                     breve(SONDEO_DUR + 20000);
                     synchronized (monS) { monS.notifyAll(); }
                 } else {
-                    if (now >= proxSondeo) proxSondeo = now + SONDEO;  // sin Wi-Fi no hay tele que mirar
-                    long nx = proxVentana(now), t = proxSondeo;
+                    if (now >= proxSondeo) proxSondeo = now + SONDEO;
+                    long t = Math.min(proxSondeo, Math.max(proxLugar, now + 1000)), nx = proxVentana(now), vc = proxVence();
                     if (nx > 0 && nx < t) t = nx;
+                    if (vc > 0 && vc < t) t = vc;
                     alarma(t);
                     refrescarNoti();
                     soltarBreve();
@@ -616,27 +835,21 @@ public class TeleServicio extends Service {
                     continue;
                 }
             }
-            boolean sondeo = enSondeo(now) && !abierta;
-            if (!sondeo) {
+            if (completo) {
                 tomarLocks();
                 if (enVentana(now)) ultEscucha = now;
                 prefs(this).edit().putLong("despierto", now).apply();
             }
             refrescarNoti();
-            boolean conecto = false;
-            try { conecto = sesionTv(); } catch (InterruptedException e) { return; } catch (Exception e) { /* reintenta */ }
-            if (conecto) okRol("ip"); else revisarIp("ip");
-            SharedPreferences p = prefs(this);
-            cerrarSesion(p.getLong("act_visto", System.currentTimeMillis()));
             try {
-                if (enSondeo(System.currentTimeMillis()) && !hayAbierta()) {
-                    /* espero a que las otras teles terminen de mirar; si nadie encontró nada, la revisión termina */
+                if (enSondeo(System.currentTimeMillis()) && !hayAbierta() && !hayPaso()) {
+                    /* espero a que las teles terminen de mirar; si nadie encontró nada, la revisión termina */
                     long ini = sondeoIni;
                     while (vivo && System.currentTimeMillis() < sondeoHasta && !todosMiraron(ini) && !hayAbierta()) esperar(1000);
                     if (!hayAbierta() && sondeoIni == ini) sondeoHasta = 0;
                     continue;
                 }
-                esperar(conecto ? 5000 : 60000);
+                esperar(30000);
             } catch (InterruptedException e) { return; }
         }
     }
@@ -695,258 +908,8 @@ public class TeleServicio extends Service {
         });
     }
 
-    /** Devuelve true si llegó a conectarse con la tele. */
-    private boolean sesionTv() throws Exception {
-        SharedPreferences p = prefs(this);
-        String ip = p.getString("ip", ""), reg = p.getString("reg", "");
-        if (ip.isEmpty() || reg.isEmpty()) {
-            if (p.getString("sam_ip", "").isEmpty() && p.getString("g_ip", "").isEmpty() && p.getString("r_ip", "").isEmpty()) { vivo = false; stopSelf(); }
-            return false;
-        }
-        BlockingQueue<String> q = new LinkedBlockingQueue<>();
-        WebSocket w = abrir("wss://" + ip + ":3001", q);
-        String m = q.poll(6, TimeUnit.SECONDS);
-        if (!"@abierto".equals(m)) {
-            w.cancel();
-            /* si falló porque cambió el certificado de la tele, no se baja a la conexión sin cifrar: la persona decide en la app */
-            if (ip.equals(p.getString("cert", ""))) return false;
-            q = new LinkedBlockingQueue<>();
-            w = abrir("ws://" + ip + ":3000", q);
-            m = q.poll(6, TimeUnit.SECONDS);
-            if (!"@abierto".equals(m)) { w.cancel(); return false; }
-        }
-        ws = w;
-        try {
-            w.send(new JSONObject().put("type", "register").put("id", "r").put("payload", new JSONObject(reg)).toString());
-            long fin = System.currentTimeMillis() + 20000;
-            boolean ok = false;
-            while (System.currentTimeMillis() < fin && !ok) {
-                m = q.poll(2, TimeUnit.SECONDS);
-                if (m == null) continue;
-                if (m.startsWith("@")) return true;
-                JSONObject j = new JSONObject(m);
-                if ("r".equals(j.optString("id"))) {
-                    if ("registered".equals(j.optString("type"))) ok = true;
-                    else if ("error".equals(j.optString("type"))) {
-                        p.edit().putString("error", j.optString("error")).apply();
-                        vivo = false;
-                        stopSelf();
-                        return true;
-                    }
-                }
-            }
-            if (!ok) return true;
-            String uri = "ssap://com.webos.applicationManager/getForegroundAppInfo";
-            w.send(new JSONObject().put("type", "subscribe").put("id", "fg").put("uri", uri).toString());
-            w.send(new JSONObject().put("type", "subscribe").put("id", "md").put("uri", "ssap://com.webos.media/getForegroundAppInfo").toString());
-            int sinResp = 0, n = 0;
-            boolean fgVisto = false;
-            while (vivo) {
-                long t = System.currentTimeMillis();
-                /* fuera de horario sigo conectado solo mientras haya una plataforma abierta; en la revisión, hasta ver qué app está */
-                boolean fuera = !enVentana(t) && !esPlat(prefs(this).getString("act_app", ""));
-                if (fuera && (fgVisto || t >= sondeoHasta)) return true;
-                m = q.poll(fuera ? Math.max(1, Math.min(60, (sondeoHasta - t) / 1000 + 1)) : 60, TimeUnit.SECONDS);
-                if (m == null) {
-                    if (fuera) continue;
-                    if (++sinResp >= 2) return true;
-                    w.send(new JSONObject().put("type", "request").put("id", "hb" + (++n)).put("uri", uri).toString());
-                    continue;
-                }
-                if (m.startsWith("@")) return true;
-                sinResp = 0;
-                JSONObject j = new JSONObject(m);
-                JSONObject pl = j.optJSONObject("payload");
-                if (pl == null) continue;
-                if ("md".equals(j.optString("id"))) medios(pl);
-                else if (pl.has("appId")) { registrar(pl.optString("appId")); fgVisto = true; }
-            }
-            return true;
-        } finally {
-            w.cancel();
-            ws = null;
-        }
-    }
-
-    private volatile boolean reproduce = false;
-
-    /** Estado del reproductor de la tele: si algún video está "playing". */
-    private synchronized void medios(JSONObject pl) {
-        SharedPreferences p = prefs(this);
-        long now = System.currentTimeMillis();
-        JSONArray a = pl.optJSONArray("foregroundAppInfo");
-        boolean play = false;
-        if (a != null) for (int i = 0; i < a.length(); i++) {
-            JSONObject o = a.optJSONObject(i);
-            if (o != null && "playing".equalsIgnoreCase(o.optString("playState"))) play = true;
-        }
-        String raw = pl.toString();
-        SharedPreferences.Editor e = p.edit().putString("md", raw.length() > 300 ? raw.substring(0, 300) : raw);
-        if (a != null) e.putBoolean("md_ok", true);
-        reproduce = play;
-        if (!p.getString("act_app", "").isEmpty()) {
-            long rd = p.getLong("rep_desde", 0);
-            e.putLong("act_visto", now);
-            /* si lo encontró la revisión recién, ya se estaba reproduciendo desde antes (la hora estimada) */
-            if (play && rd == 0) e.putLong("rep_desde", now - actAbierta < 20000 ? Math.min(now, p.getLong("act_desde", now)) : now);
-            else if (!play && rd > 0) {
-                e.putLong("act_rep", p.getLong("act_rep", 0) + now - rd).putLong("rep_desde", 0);
-                if (now - rd >= 60000) e.putString("act_tramos", tramo(p.getString("act_tramos", "[]"), rd, now));
-            }
-        }
-        e.apply();
-        refrescarNoti();
-    }
-
     private static String tramo(String js, long a, long b) {
         try { JSONArray t = new JSONArray(js); t.put(new JSONArray().put(a).put(b)); return t.toString(); } catch (Exception x) { return js; }
-    }
-
-    private synchronized void registrar(String app) {
-        SharedPreferences p = prefs(this);
-        long now = System.currentTimeMillis();
-        p.edit().putLong("contacto", now).apply();
-        String act = p.getString("act_app", "");
-        if (app.equals(act)) { p.edit().putLong("act_visto", now).apply(); refrescarNoti(); return; }
-        cerrarSesion(now);
-        /* fuera de horario solo anoto plataformas (el inicio de la tele o la TV en vivo no) */
-        if (!enVentana(now) && !esPlat(app)) { refrescarNoti(); return; }
-        long d = act.isEmpty() && enSondeo(now) ? estimado(now) : now;
-        actAbierta = now;
-        p.edit().putString("act_app", app).putLong("act_desde", d).putLong("act_visto", now).putLong("act_rep", 0).putLong("rep_desde", reproduce ? d : 0).putString("act_tramos", "[]").apply();
-        if (esPlat(app)) tomarLocks();
-        refrescarNoti();
-    }
-
-    private synchronized void cerrarSesion(long hasta) {
-        SharedPreferences p = prefs(this);
-        String act = p.getString("act_app", "");
-        if (act.isEmpty()) return;
-        long desde = p.getLong("act_desde", hasta), rd = p.getLong("rep_desde", 0);
-        long repro = p.getLong("act_rep", 0) + (rd > 0 && hasta > rd ? hasta - rd : 0);
-        String tr = p.getString("act_tramos", "[]");
-        if (rd > 0 && hasta - rd >= 60000) tr = tramo(tr, rd, hasta);
-        SharedPreferences.Editor e = p.edit().remove("act_app").remove("act_desde").remove("act_visto").remove("act_rep").remove("rep_desde").remove("act_tramos");
-        if (hasta - desde >= 60000) {
-            try {
-                JSONObject ses = new JSONObject().put("app", act).put("desde", desde).put("hasta", hasta);
-                if (p.getBoolean("md_ok", false)) { ses.put("rep", repro); ses.put("tramos", new JSONArray(tr)); }
-                e.putString("sesiones", Procesador.agregarSesion(p, ses).toString());
-            } catch (Exception x) { }
-        }
-        e.apply();
-        refrescarNoti();
-    }
-
-    /* ===== Samsung: no informa la reproducción; se consulta cada minuto qué app está en pantalla ===== */
-    private void bucleSamsung() {
-        while (vivo) {
-            try {
-                SharedPreferences p = prefs(this);
-                String ip = p.getString("sam_ip", "");
-                long now = System.currentTimeMillis(), ini = sondeoIni;
-                boolean revision = enSondeo(now) && sSondeo != ini;
-                if (!ip.isEmpty() && (enVentana(now) || revision || esPlat(p.getString("s_app", "")))) {
-                    String vis = null;
-                    boolean alguna = false;
-                    JSONArray ids = new JSONArray(p.getString("sam_ids", "[]"));
-                    for (int i = 0; i < ids.length() && vivo; i++) {
-                        JSONArray x = ids.getJSONArray(i);
-                        try (Response r = clienteTele(this, ip, 8001, 5, 0).newCall(new Request.Builder().url("http://" + ip + ":8001/api/v2/applications/" + x.getString(1)).build()).execute()) {
-                            alguna = true;
-                            if (r.code() == 200 && r.body() != null && new JSONObject(r.body().string()).optBoolean("visible", false)) { vis = x.getString(0); break; }
-                        } catch (Exception e) { /* tele apagada o sin red */ if (!alguna) break; }
-                    }
-                    if (alguna) okRol("sam_ip"); else revisarIp("sam_ip");
-                    if (!alguna) cerrarS(p.getLong("s_visto", now));
-                    else if (vis == null) cerrarS(now);
-                    else registrarS(vis);
-                    if (revision) { sSondeo = ini; avisarBucle(); }
-                } else cerrarS(p.getLong("s_visto", now));
-                Procesador.procesar(this);
-                dormir(60000);
-            } catch (InterruptedException e) { return; } catch (Exception e) {
-                try { dormir(60000); } catch (InterruptedException x) { return; }
-            }
-        }
-    }
-
-    private synchronized void registrarS(String app) {
-        SharedPreferences p = prefs(this);
-        long now = System.currentTimeMillis();
-        p.edit().putLong("contacto", now).apply();
-        String act = p.getString("s_app", "");
-        if (app.equals(act)) { p.edit().putLong("s_visto", now).apply(); refrescarNoti(); return; }
-        cerrarS(now);
-        if (!enVentana(now) && !esPlat(app)) { refrescarNoti(); return; }
-        p.edit().putString("s_app", app).putLong("s_desde", act.isEmpty() && enSondeo(now) ? estimado(now) : now).putLong("s_visto", now).apply();
-        if (esPlat(app)) { tomarLocks(); avisarBucle(); }
-        refrescarNoti();
-    }
-
-    private synchronized void cerrarS(long hasta) {
-        SharedPreferences p = prefs(this);
-        String act = p.getString("s_app", "");
-        if (act.isEmpty()) return;
-        long desde = p.getLong("s_desde", hasta);
-        SharedPreferences.Editor e = p.edit().remove("s_app").remove("s_desde").remove("s_visto");
-        if (hasta - desde >= 60000) {
-            try {
-                e.putString("sesiones", Procesador.agregarSesion(p, new JSONObject().put("app", act).put("desde", desde).put("hasta", hasta).put("tv", "samsung")).toString());
-            } catch (Exception x) { }
-        }
-        e.apply();
-        refrescarNoti();
-    }
-
-    /* ===== Google TV / Android TV: la tele avisa qué app está en pantalla (no si reproduce) ===== */
-    private void bucleGoogle() {
-        while (vivo) {
-            try {
-                final SharedPreferences p = prefs(this);
-                String ip = p.getString("g_ip", "");
-                long now = System.currentTimeMillis();
-                byte[] k = b64(p.getString("g_key", "")), c = b64(p.getString("g_cert", ""));
-                final long ini = sondeoIni;
-                boolean revision = enSondeo(now) && gSondeo != ini;
-                if (ip.isEmpty() || k == null || c == null || !(enVentana(now) || revision || esPlat(p.getString("g_app", "")))) {
-                    cerrarG(p.getLong("g_visto", now));
-                    Procesador.procesar(this);
-                    dormir(60000);
-                    continue;
-                }
-                long espera = 30000;
-                try {
-                    GoogleTv.escuchar(ip, k, c, huellas(this), new GoogleTv.Oyente() {
-                        public void app(String pk) {
-                            p.edit().putString("g_ult", pk).remove("g_error").apply();
-                            if (GoogleTv.esSistema(pk)) cerrarG(System.currentTimeMillis()); else registrarG(pk);
-                            if (gSondeo != ini && enSondeo(System.currentTimeMillis())) { gSondeo = ini; avisarBucle(); }
-                        }
-                        public void encendida(boolean si) {
-                            if (!si) cerrarG(System.currentTimeMillis());
-                            if (!si && gSondeo != ini) { gSondeo = ini; avisarBucle(); }
-                        }
-                        public void vivo() { tocarG(); okRol("g_ip"); }
-                        public boolean seguir() {
-                            long t = System.currentTimeMillis();
-                            return vivo && (enVentana(t) || esPlat(prefs(TeleServicio.this).getString("g_app", "")) || (enSondeo(t) && gSondeo != ini));
-                        }
-                        public void equipo(String marca, String modelo) { p.edit().putString("g_equipo", (marca + " " + modelo).trim()).apply(); }
-                    });
-                } catch (GoogleTv.NoEmparejada e) {
-                    /* la tele se reseteó o borró el permiso: hay que volver a emparejar desde la app */
-                    p.edit().putString("g_error", "emparejar").apply();
-                    espera = 10 * 60000L;
-                } catch (Exception e) { /* tele apagada o fuera del Wi-Fi */ revisarIp("g_ip"); }
-                if (revision) { gSondeo = ini; avisarBucle(); }
-                cerrarG(prefs(this).getLong("g_visto", System.currentTimeMillis()));
-                Procesador.procesar(this);
-                dormir(espera);
-            } catch (InterruptedException e) { return; } catch (Exception e) {
-                try { dormir(60000); } catch (InterruptedException x) { return; }
-            }
-        }
     }
 
     static byte[] b64(String s) {
@@ -954,59 +917,413 @@ public class TeleServicio extends Service {
         try { return android.util.Base64.decode(s, android.util.Base64.NO_WRAP); } catch (Exception e) { return null; }
     }
 
-    private synchronized void tocarG() {
-        SharedPreferences p = prefs(this);
-        if (!p.getString("g_app", "").isEmpty()) p.edit().putLong("g_visto", System.currentTimeMillis()).apply();
-    }
+    /* ===== Una tele: su hilo, lo que tiene abierto y sus sesiones ===== */
 
-    private synchronized void registrarG(String app) {
-        SharedPreferences p = prefs(this);
-        long now = System.currentTimeMillis();
-        p.edit().putLong("contacto", now).apply();
-        String act = p.getString("g_app", "");
-        if (app.equals(act)) { p.edit().putLong("g_visto", now).apply(); refrescarNoti(); return; }
-        cerrarG(now);
-        if (!enVentana(now) && !esPlat(app)) { refrescarNoti(); return; }
-        p.edit().putString("g_app", app).putLong("g_desde", act.isEmpty() && enSondeo(now) ? estimado(now) : now).putLong("g_visto", now).apply();
-        if (esPlat(app)) { tomarLocks(); avisarBucle(); }
-        refrescarNoti();
-    }
+    abstract class Tv implements Runnable {
+        final String id, tipo;
+        final boolean lg;
+        volatile JSONObject cfg;
+        volatile boolean seguir = true;
+        volatile long miro = -1, abierta = 0;
+        volatile boolean reproduce = false;
+        Thread th;
 
-    private synchronized void cerrarG(long hasta) {
-        SharedPreferences p = prefs(this);
-        String act = p.getString("g_app", "");
-        if (act.isEmpty()) return;
-        long desde = p.getLong("g_desde", hasta);
-        SharedPreferences.Editor e = p.edit().remove("g_app").remove("g_desde").remove("g_visto");
-        if (hasta - desde >= 60000) {
-            try {
-                e.putString("sesiones", Procesador.agregarSesion(p, new JSONObject().put("app", act).put("desde", desde).put("hasta", hasta).put("tv", "google")).toString());
-            } catch (Exception x) { }
+        Tv(JSONObject t) {
+            cfg = t;
+            id = t.optString("id");
+            tipo = t.optString("tipo");
+            lg = "lg".equals(tipo);
         }
-        e.apply();
-        refrescarNoti();
+
+        String k(String n) { return "t." + id + "." + n; }
+        String ip() { return cfg.optString("ip", ""); }
+        boolean paso() { return cfg.optInt("paso") == 1; }
+        String app() { return prefs(TeleServicio.this).getString(k("app"), ""); }
+        long visto(long def) { return prefs(TeleServicio.this).getLong(k("visto"), def); }
+
+        /** ¿Sigue siendo la misma tele? (si cambió la dirección, el permiso o si es de paso, se arranca de nuevo). */
+        boolean misma(JSONObject t) {
+            return t.optString("ip").equals(ip()) && t.optString("reg").equals(cfg.optString("reg")) && t.optInt("paso") == cfg.optInt("paso")
+                && String.valueOf(t.optJSONArray("ids")).equals(String.valueOf(cfg.optJSONArray("ids")));
+        }
+
+        /** ¿Tiene lo que hace falta para conectarse? (una LG que perdió el permiso deja de intentar hasta que la conectes de nuevo) */
+        boolean puede() { return seguir && !ip().isEmpty(); }
+
+        /** ¿Tengo que estar mirando esta tele ahora? */
+        boolean atento(long now) {
+            if (!vivo || !seguir || !puede()) return false;
+            if (paso()) return true;
+            if (lejos()) return false;
+            return enVentana(now) || esPlat(app()) || enRevision(now);
+        }
+
+        /** Le toca mirar en la revisión de ahora (y todavía no miró). */
+        boolean enRevision(long now) { return !paso() && enSondeo(now) && miro != sondeoIni; }
+
+        void miroYa(long ini) { if (miro != ini) { miro = ini; avisarBucle(); } }
+
+        /** Fuera de horario (y si no es de paso) solo se anotan plataformas: el inicio de la tele o la TV en vivo no. */
+        boolean soloPlat(long now) { return !paso() && !enVentana(now); }
+
+        void parar() {
+            seguir = false;
+            if (th != null) th.interrupt();
+        }
+
+        public void run() {
+            try { bucle(); } catch (InterruptedException e) { /* se dejó de usar */ } catch (Exception e) { }
+            finally { cerrar(visto(System.currentTimeMillis())); }
+        }
+
+        abstract void bucle() throws InterruptedException;
+
+        void registrar(String app) {
+            synchronized (TeleServicio.this) {
+                if (!seguir) return;
+                SharedPreferences p = prefs(TeleServicio.this);
+                long now = System.currentTimeMillis();
+                p.edit().putLong("contacto", now).apply();
+                String act = p.getString(k("app"), "");
+                if (app.equals(act)) { p.edit().putLong(k("visto"), now).apply(); refrescarNoti(); return; }
+                cerrar(now);
+                if (soloPlat(now) && !esPlat(app)) { refrescarNoti(); return; }
+                long d = act.isEmpty() && enSondeo(now) && !paso() ? estimado(now) : now;
+                abierta = now;
+                SharedPreferences.Editor e = p.edit().putString(k("app"), app).putLong(k("desde"), d).putLong(k("visto"), now);
+                if (lg) e.putLong(k("rep"), 0).putLong(k("rep_desde"), reproduce ? d : 0).putString(k("tramos"), "[]");
+                e.apply();
+                if (esPlat(app)) { tomarLocks(); avisarBucle(); }
+                refrescarNoti();
+            }
+        }
+
+        void cerrar(long hasta) {
+            synchronized (TeleServicio.this) {
+                SharedPreferences p = prefs(TeleServicio.this);
+                String act = p.getString(k("app"), "");
+                if (act.isEmpty()) return;
+                long desde = p.getLong(k("desde"), hasta), rd = p.getLong(k("rep_desde"), 0);
+                SharedPreferences.Editor e = p.edit().remove(k("app")).remove(k("desde")).remove(k("visto")).remove(k("rep")).remove(k("rep_desde")).remove(k("tramos"));
+                if (hasta - desde >= 60000) {
+                    try {
+                        JSONObject ses = new JSONObject().put("app", act).put("desde", desde).put("hasta", hasta).put("tid", id);
+                        if (!lg) ses.put("tv", tipo);
+                        if (paso()) ses.put("paso", true);
+                        if (lg && p.getBoolean(k("md_ok"), false)) {
+                            long repro = p.getLong(k("rep"), 0) + (rd > 0 && hasta > rd ? hasta - rd : 0);
+                            String tr = p.getString(k("tramos"), "[]");
+                            if (rd > 0 && hasta - rd >= 60000) tr = tramo(tr, rd, hasta);
+                            ses.put("rep", repro).put("tramos", new JSONArray(tr));
+                        }
+                        e.putString("sesiones", Procesador.agregarSesion(p, ses).toString());
+                    } catch (Exception x) { }
+                }
+                e.apply();
+                refrescarNoti();
+            }
+        }
+
+        /** La tele respondió: anoto la hora y, si todavía no lo sé, aprendo sus identificadores. */
+        void ok() {
+            SharedPreferences p = prefs(TeleServicio.this);
+            long now = System.currentTimeMillis();
+            if (now - p.getLong(k("ok"), 0) < 60000) return;
+            p.edit().putLong(k("ok"), now).apply();
+            JSONArray uu = cfg.optJSONArray("uu");
+            if ((uu != null && uu.length() > 0) || now - p.getLong(k("apr"), 0) < 6 * 3600000L) return;
+            p.edit().putLong(k("apr"), now).apply();
+            final String ip = ip();
+            new Thread(() -> {
+                JSONArray a = new JSONArray();
+                for (String[] x : ssdp(TeleServicio.this, 3000)) if (x[0].equals(ip)) a.put(x[1]);
+                if (a.length() > 0) cambiarLista(id, null, a);
+            }, "aprender").start();
+        }
+
+        /** La tele no respondió: si hace rato que no la encuentro, la busco por la red por si cambió de dirección. */
+        void revisarIp() {
+            SharedPreferences p = prefs(TeleServicio.this);
+            long now = System.currentTimeMillis();
+            String ip = ip();
+            JSONArray uu = cfg.optJSONArray("uu");
+            if (ip.isEmpty() || uu == null || uu.length() == 0 || !(enVentana(now) || paso())) return;
+            if (now - p.getLong(k("ok"), 0) < 10 * 60000L || now - p.getLong(k("scan"), 0) < 15 * 60000L) return;
+            p.edit().putLong(k("scan"), now).apply();
+            java.util.Set<String> set = new java.util.HashSet<>();
+            for (int i = 0; i < uu.length(); i++) set.add(uu.optString(i).toLowerCase());
+            for (String[] x : ssdp(TeleServicio.this, 3500)) {
+                if (x[0].equals(ip) || !set.contains(x[1])) continue;
+                try {
+                    JSONArray cam = new JSONArray(p.getString("cambios", "[]"));
+                    cam.put(new JSONObject().put("viejo", ip).put("nuevo", x[0]).put("id", id));
+                    p.edit().putString("cambios", cam.toString()).putLong(k("ok"), 0).apply();
+                } catch (Exception e) { }
+                cambiarLista(id, x[0], null);
+                despertar();
+                return;
+            }
+        }
     }
 
-    /* ===== Roku (Noblex Roku TV, sticks Roku): se consulta cada minuto la app activa y el reproductor (ECP, puerto 8060) ===== */
-    private void bucleRoku() {
-        while (vivo) {
+    /** Cambia la dirección o los identificadores de una tele en la lista (la app se entera con "cambios"). */
+    private void cambiarLista(String id, String ip, JSONArray uu) {
+        synchronized (TeleServicio.class) {
+            JSONArray L = lista(this);
+            for (int i = 0; i < L.length(); i++) {
+                JSONObject t = L.optJSONObject(i);
+                if (t == null || !id.equals(t.optString("id"))) continue;
+                try { if (ip != null) t.put("ip", ip); if (uu != null) t.put("uu", uu); } catch (Exception e) { }
+            }
+            guardarLista(this, L);
+        }
+    }
+
+    /* ===== LG (webOS): queda conectada y la tele avisa qué app está en pantalla y, si puede, si el video está en play ===== */
+    final class TvLg extends Tv {
+        private volatile WebSocket ws;
+
+        TvLg(JSONObject t) { super(t); }
+
+        @Override boolean puede() { return super.puede() && !cfg.optString("reg").isEmpty(); }
+
+        @Override void parar() {
+            super.parar();
+            WebSocket w = ws;
+            if (w != null) w.cancel();
+        }
+
+        @Override void bucle() throws InterruptedException {
+            while (vivo && seguir) {
+                long now = System.currentTimeMillis();
+                if (!atento(now)) { cerrar(visto(now)); dormir(60000); continue; }
+                long ini = sondeoIni;
+                boolean rev = enRevision(now), con = false;
+                try { con = sesion(); } catch (InterruptedException e) { throw e; } catch (Exception e) { /* reintenta */ }
+                if (con) ok(); else revisarIp();
+                cerrar(visto(System.currentTimeMillis()));
+                if (rev) miroYa(ini);
+                dormir(con ? 5000 : 60000);
+            }
+        }
+
+        /** Devuelve true si llegó a conectarse con la tele. */
+        private boolean sesion() throws Exception {
+            SharedPreferences p = prefs(TeleServicio.this);
+            String ip = ip(), reg = cfg.optString("reg");
+            BlockingQueue<String> q = new LinkedBlockingQueue<>();
+            WebSocket w = abrir("wss://" + ip + ":3001", q);
+            String m = q.poll(6, TimeUnit.SECONDS);
+            if (!"@abierto".equals(m)) {
+                w.cancel();
+                /* si falló porque cambió el certificado de la tele, no se baja a la conexión sin cifrar: la persona decide en la app */
+                if (ip.equals(p.getString("cert", ""))) return false;
+                q = new LinkedBlockingQueue<>();
+                w = abrir("ws://" + ip + ":3000", q);
+                m = q.poll(6, TimeUnit.SECONDS);
+                if (!"@abierto".equals(m)) { w.cancel(); return false; }
+            }
+            ws = w;
             try {
-                SharedPreferences p = prefs(this);
-                String ip = p.getString("r_ip", "");
-                long now = System.currentTimeMillis(), ini = sondeoIni;
-                boolean revision = enSondeo(now) && rSondeo != ini;
-                if (!ip.isEmpty() && (enVentana(now) || revision || esPlat(p.getString("r_app", "")))) {
-                    String[] st = rokuEstado(clienteTele(this, ip, 8060, 5, 0), ip);
-                    if (st != null) okRol("r_ip"); else revisarIp("r_ip");
-                    if (st == null) cerrarR(p.getLong("r_visto", now));
-                    else if (st[0].isEmpty()) cerrarR(now);
-                    else registrarR(st[0]);
-                    if (revision) { rSondeo = ini; avisarBucle(); }
-                } else cerrarR(p.getLong("r_visto", now));
-                Procesador.procesar(this);
-                dormir(60000);
-            } catch (InterruptedException e) { return; } catch (Exception e) {
-                try { dormir(60000); } catch (InterruptedException x) { return; }
+                w.send(new JSONObject().put("type", "register").put("id", "r").put("payload", new JSONObject(reg)).toString());
+                long fin = System.currentTimeMillis() + 20000;
+                boolean ok = false;
+                while (System.currentTimeMillis() < fin && !ok) {
+                    m = q.poll(2, TimeUnit.SECONDS);
+                    if (m == null) continue;
+                    if (m.startsWith("@")) return true;
+                    JSONObject j = new JSONObject(m);
+                    if ("r".equals(j.optString("id"))) {
+                        if ("registered".equals(j.optString("type"))) ok = true;
+                        else if ("error".equals(j.optString("type"))) {
+                            /* la tele ya no reconoce el permiso: hay que conectarla de nuevo desde la app */
+                            p.edit().putString("error", j.optString("error")).putString(k("error"), j.optString("error")).apply();
+                            seguir = false;
+                            return true;
+                        }
+                    }
+                }
+                if (!ok) return true;
+                p.edit().remove(k("error")).apply();
+                String uri = "ssap://com.webos.applicationManager/getForegroundAppInfo";
+                w.send(new JSONObject().put("type", "subscribe").put("id", "fg").put("uri", uri).toString());
+                w.send(new JSONObject().put("type", "subscribe").put("id", "md").put("uri", "ssap://com.webos.media/getForegroundAppInfo").toString());
+                int sinResp = 0, n = 0;
+                boolean fgVisto = false;
+                while (vivo && seguir) {
+                    long t = System.currentTimeMillis();
+                    /* fuera de horario sigo conectado solo mientras haya una plataforma abierta; en la revisión, hasta ver qué app está */
+                    boolean fuera = soloPlat(t) && !esPlat(app());
+                    if (fuera && (fgVisto || t >= sondeoHasta)) return true;
+                    if (!paso() && lejos()) return true;
+                    m = q.poll(fuera ? Math.max(1, Math.min(60, (sondeoHasta - t) / 1000 + 1)) : 60, TimeUnit.SECONDS);
+                    if (m == null) {
+                        if (fuera) continue;
+                        if (++sinResp >= 2) return true;
+                        w.send(new JSONObject().put("type", "request").put("id", "hb" + (++n)).put("uri", uri).toString());
+                        continue;
+                    }
+                    if (m.startsWith("@")) return true;
+                    sinResp = 0;
+                    JSONObject j = new JSONObject(m);
+                    JSONObject pl = j.optJSONObject("payload");
+                    if (pl == null) continue;
+                    if ("md".equals(j.optString("id"))) medios(pl);
+                    else if (pl.has("appId")) { registrar(pl.optString("appId")); fgVisto = true; }
+                }
+                return true;
+            } finally {
+                w.cancel();
+                ws = null;
+            }
+        }
+
+        /** Estado del reproductor de la tele: si algún video está "playing". */
+        private void medios(JSONObject pl) {
+            synchronized (TeleServicio.this) {
+                SharedPreferences p = prefs(TeleServicio.this);
+                long now = System.currentTimeMillis();
+                JSONArray a = pl.optJSONArray("foregroundAppInfo");
+                boolean play = false;
+                if (a != null) for (int i = 0; i < a.length(); i++) {
+                    JSONObject o = a.optJSONObject(i);
+                    if (o != null && "playing".equalsIgnoreCase(o.optString("playState"))) play = true;
+                }
+                String raw = pl.toString();
+                SharedPreferences.Editor e = p.edit().putString(k("md"), raw.length() > 300 ? raw.substring(0, 300) : raw);
+                if (a != null) e.putBoolean(k("md_ok"), true);
+                reproduce = play;
+                if (!p.getString(k("app"), "").isEmpty()) {
+                    long rd = p.getLong(k("rep_desde"), 0);
+                    e.putLong(k("visto"), now);
+                    /* si lo encontró la revisión recién, ya se estaba reproduciendo desde antes (la hora estimada) */
+                    if (play && rd == 0) e.putLong(k("rep_desde"), now - abierta < 20000 ? Math.min(now, p.getLong(k("desde"), now)) : now);
+                    else if (!play && rd > 0) {
+                        e.putLong(k("rep"), p.getLong(k("rep"), 0) + now - rd).putLong(k("rep_desde"), 0);
+                        if (now - rd >= 60000) e.putString(k("tramos"), tramo(p.getString(k("tramos"), "[]"), rd, now));
+                    }
+                }
+                e.apply();
+                refrescarNoti();
+            }
+        }
+    }
+
+    /* ===== Samsung: no informa la reproducción; se consulta cada minuto qué app está en pantalla ===== */
+    final class TvSam extends Tv {
+        TvSam(JSONObject t) { super(t); }
+
+        @Override void bucle() throws InterruptedException {
+            while (vivo && seguir) {
+                try {
+                    long now = System.currentTimeMillis(), ini = sondeoIni;
+                    boolean rev = enRevision(now);
+                    if (atento(now)) {
+                        String ip = ip(), vis = null;
+                        boolean alguna = false;
+                        JSONArray ids = cfg.optJSONArray("ids");
+                        for (int i = 0; ids != null && i < ids.length() && vivo && seguir; i++) {
+                            JSONArray x = ids.getJSONArray(i);
+                            try (Response r = clienteTele(TeleServicio.this, ip, 8001, 5, 0).newCall(new Request.Builder().url("http://" + ip + ":8001/api/v2/applications/" + x.getString(1)).build()).execute()) {
+                                alguna = true;
+                                if (r.code() == 200 && r.body() != null && new JSONObject(r.body().string()).optBoolean("visible", false)) { vis = x.getString(0); break; }
+                            } catch (Exception e) { /* tele apagada o sin red */ if (!alguna) break; }
+                        }
+                        if (alguna) ok(); else revisarIp();
+                        if (!alguna) cerrar(visto(now));
+                        else if (vis == null) cerrar(now);
+                        else registrar(vis);
+                        if (rev) miroYa(ini);
+                    } else cerrar(visto(now));
+                    Procesador.procesar(TeleServicio.this);
+                    dormir(60000);
+                } catch (InterruptedException e) { throw e; } catch (Exception e) { dormir(60000); }
+            }
+        }
+    }
+
+    /* ===== Google TV / Android TV: la tele avisa qué app está en pantalla (no si reproduce) ===== */
+    final class TvGoogle extends Tv {
+        TvGoogle(JSONObject t) { super(t); }
+
+        @Override boolean puede() {
+            SharedPreferences p = prefs(TeleServicio.this);
+            return super.puede() && b64(p.getString("g_key", "")) != null && b64(p.getString("g_cert", "")) != null;
+        }
+
+        @Override void bucle() throws InterruptedException {
+            while (vivo && seguir) {
+                try {
+                    final SharedPreferences p = prefs(TeleServicio.this);
+                    long now = System.currentTimeMillis();
+                    final long ini = sondeoIni;
+                    boolean rev = enRevision(now);
+                    if (!atento(now)) {
+                        cerrar(visto(now));
+                        Procesador.procesar(TeleServicio.this);
+                        dormir(60000);
+                        continue;
+                    }
+                    byte[] key = b64(p.getString("g_key", "")), cert = b64(p.getString("g_cert", ""));
+                    long espera = 30000;
+                    try {
+                        GoogleTv.escuchar(ip(), key, cert, huellas(TeleServicio.this), new GoogleTv.Oyente() {
+                            public void app(String pk) {
+                                p.edit().putString(k("ult"), pk).remove(k("error")).apply();
+                                if (GoogleTv.esSistema(pk)) cerrar(System.currentTimeMillis()); else registrar(pk);
+                                if (enSondeo(System.currentTimeMillis())) miroYa(ini);
+                            }
+                            public void encendida(boolean si) {
+                                if (!si) { cerrar(System.currentTimeMillis()); miroYa(ini); }
+                            }
+                            public void vivo() { tocar(); ok(); }
+                            public boolean seguir() {
+                                long t = System.currentTimeMillis();
+                                return vivo && seguir && (paso() || !lejos()) && (paso() || enVentana(t) || esPlat(TvGoogle.this.app()) || (enSondeo(t) && miro != ini));
+                            }
+                            public void equipo(String marca, String modelo) { p.edit().putString(k("equipo"), (marca + " " + modelo).trim()).apply(); }
+                        });
+                    } catch (GoogleTv.NoEmparejada e) {
+                        /* la tele se reseteó o borró el permiso: hay que volver a emparejar desde la app */
+                        p.edit().putString(k("error"), "emparejar").apply();
+                        espera = 10 * 60000L;
+                    } catch (Exception e) { /* tele apagada o fuera del Wi-Fi */ revisarIp(); }
+                    if (rev) miroYa(ini);
+                    cerrar(visto(System.currentTimeMillis()));
+                    Procesador.procesar(TeleServicio.this);
+                    dormir(espera);
+                } catch (InterruptedException e) { throw e; } catch (Exception e) { dormir(60000); }
+            }
+        }
+
+        private void tocar() {
+            synchronized (TeleServicio.this) {
+                SharedPreferences p = prefs(TeleServicio.this);
+                if (!p.getString(k("app"), "").isEmpty()) p.edit().putLong(k("visto"), System.currentTimeMillis()).apply();
+            }
+        }
+    }
+
+    /* ===== Roku (Noblex Roku TV, sticks Roku): se consulta cada minuto la app activa (ECP, puerto 8060) ===== */
+    final class TvRoku extends Tv {
+        TvRoku(JSONObject t) { super(t); }
+
+        @Override void bucle() throws InterruptedException {
+            while (vivo && seguir) {
+                try {
+                    long now = System.currentTimeMillis(), ini = sondeoIni;
+                    boolean rev = enRevision(now);
+                    if (atento(now)) {
+                        String[] st = rokuEstado(clienteTele(TeleServicio.this, ip(), 8060, 5, 0), ip());
+                        if (st != null) ok(); else revisarIp();
+                        if (st == null) cerrar(visto(now));
+                        else if (st[0].isEmpty()) cerrar(now);
+                        else registrar(st[0]);
+                        if (rev) miroYa(ini);
+                    } else cerrar(visto(now));
+                    Procesador.procesar(TeleServicio.this);
+                    dormir(60000);
+                } catch (InterruptedException e) { throw e; } catch (Exception e) { dormir(60000); }
             }
         }
     }
@@ -1024,33 +1341,5 @@ public class TeleServicio extends Service {
             if (app.equalsIgnoreCase("Roku") || b.contains("<screensaver")) app = "";
             return new String[] { app, "" };
         } catch (Exception e) { return null; }
-    }
-
-    private synchronized void registrarR(String app) {
-        SharedPreferences p = prefs(this);
-        long now = System.currentTimeMillis();
-        p.edit().putLong("contacto", now).apply();
-        String act = p.getString("r_app", "");
-        if (app.equals(act)) { p.edit().putLong("r_visto", now).apply(); refrescarNoti(); return; }
-        cerrarR(now);
-        if (!enVentana(now) && !esPlat(app)) { refrescarNoti(); return; }
-        p.edit().putString("r_app", app).putLong("r_desde", act.isEmpty() && enSondeo(now) ? estimado(now) : now).putLong("r_visto", now).apply();
-        if (esPlat(app)) { tomarLocks(); avisarBucle(); }
-        refrescarNoti();
-    }
-
-    private synchronized void cerrarR(long hasta) {
-        SharedPreferences p = prefs(this);
-        String act = p.getString("r_app", "");
-        if (act.isEmpty()) return;
-        long desde = p.getLong("r_desde", hasta);
-        SharedPreferences.Editor e = p.edit().remove("r_app").remove("r_desde").remove("r_visto");
-        if (hasta - desde >= 60000) {
-            try {
-                e.putString("sesiones", Procesador.agregarSesion(p, new JSONObject().put("app", act).put("desde", desde).put("hasta", hasta).put("tv", "roku")).toString());
-            } catch (Exception x) { }
-        }
-        e.apply();
-        refrescarNoti();
     }
 }

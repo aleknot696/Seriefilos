@@ -66,7 +66,7 @@ public class Pregunta extends BroadcastReceiver {
             }
         }
         // también lo que ya resolvió el seguimiento y la app todavía no aplicó
-        String vivo = p.getString("act_app", "") + "|" + p.getString("s_app", "");
+        String vivo = TeleServicio.abiertas(p);
         for (int k = 0; ap != null && k < ap.length(); k++) {
             JSONArray x = ap.getJSONArray(k);
             if (svc.equals(x.optString(1))) try { if (Pattern.compile(x.getString(0), Pattern.CASE_INSENSITIVE).matcher(vivo).find()) return true; } catch (Exception e) { }
@@ -77,7 +77,7 @@ public class Pregunta extends BroadcastReceiver {
     static void preguntar(Context c) throws Exception {
         SharedPreferences p = TeleServicio.prefs(c);
         /* sin seguimiento de LG o Samsung activo pregunta la app (su propio aviso diario): si no, llegarían dos preguntas por serie */
-        if (!p.getBoolean("activo", false) || (p.getString("ip", "").isEmpty() && p.getString("sam_ip", "").isEmpty())) return;
+        if (!p.getBoolean("activo", false) || !TeleServicio.hayTipo(c, "lg", "samsung")) return;
         JSONObject D = new JSONObject(p.getString("datos", "{}"));
         JSONArray S = D.optJSONArray("series");
         if (S == null) return;

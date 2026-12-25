@@ -26,6 +26,8 @@ import okhttp3.Request;
 import okhttp3.Response;
 import okhttp3.WebSocket;
 import okhttp3.WebSocketListener;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 /**
  * Habla con los televisores de la red de casa (Samsung, LG, Google TV y Roku): los busca, abre conexiones
@@ -264,29 +266,6 @@ public class TelesPlugin extends Plugin {
         call.resolve();
     }
 
-    /** Al cambiar la tele de un rol, olvido sus identificadores viejos; si la app los sabe, los guardo para encontrarla si cambia de dirección. */
-    private void rolIp(String r, String ip, PluginCall call) {
-        android.content.SharedPreferences p = TeleServicio.prefs(getContext());
-        android.content.SharedPreferences.Editor e = p.edit();
-        if (!ip.equals(p.getString(r, ""))) e.remove(r + "_uu").remove(r + "_ok").remove(r + "_apr").remove(r + "_scan");
-        String uu = call.getString("uu", "");
-        if (uu != null && uu.length() > 2 && !ip.isEmpty()) e.putString(r + "_uu", uu);
-        e.apply();
-    }
-
-    @PluginMethod
-    public void regIniciar(PluginCall call) {
-        rolIp("ip", call.getString("ip", ""), call);
-        TeleServicio.prefs(getContext()).edit().putString("ip", call.getString("ip", "")).putString("reg", call.getString("reg", "")).apply();
-        android.content.Intent i = new android.content.Intent(getContext(), TeleServicio.class);
-        try {
-            androidx.core.content.ContextCompat.startForegroundService(getContext(), i);
-            call.resolve();
-        } catch (Exception e) {
-            call.reject(String.valueOf(e));
-        }
-    }
-
     @PluginMethod
     public void regParar(PluginCall call) {
         TeleServicio.prefs(getContext()).edit().putBoolean("activo", false).apply();
@@ -294,45 +273,87 @@ public class TelesPlugin extends Plugin {
         call.resolve();
     }
 
+    /**
+     * La lista de teles para el seguimiento (las de tu casa en uso y las de paso). Lo que pasó sin la app (volviste a casa,
+     * venció una de paso, se activó una recordada) y la app todavía no leyó manda sobre lo que dice la lista nueva.
+     * "lejos" solo viene cuando la persona lo decide (empieza una de paso estando afuera, o toca "Ya volví").
+     */
+    @PluginMethod
+    public void regTeles(PluginCall call) {
+        Context c = getContext();
+        android.content.SharedPreferences p = TeleServicio.prefs(c);
+        try {
+            JSONArray L = new JSONArray(call.getString("lista", "[]")), viejo = TeleServicio.lista(c);
+            JSONArray ev = new JSONArray(p.getString("eventos", "[]"));
+            boolean volvio = false, recordo = false;
+            for (int i = 0; i < L.length(); i++) {
+                JSONObject t = L.getJSONObject(i);
+                String id = t.optString("id");
+                /* los identificadores que aprendió el servicio no se pierden si la app no los tiene */
+                JSONArray uu = t.optJSONArray("uu");
+                for (int k = 0; (uu == null || uu.length() == 0) && k < viejo.length(); k++) {
+                    JSONObject v = viejo.optJSONObject(k);
+                    if (v != null && id.equals(v.optString("id")) && v.optJSONArray("uu") != null) t.put("uu", v.optJSONArray("uu"));
+                }
+                for (int k = 0; k < ev.length(); k++) {
+                    JSONObject e = ev.optJSONObject(k);
+                    if (e == null || !id.equals(e.optString("id"))) continue;
+                    String tp = e.optString("tipo");
+                    if ("volvi".equals(tp) || "vencio".equals(tp)) t.put("act", 0);
+                    else if ("recordada".equals(tp)) { t.put("act", 1).put("hasta", 0); if (!e.optString("ip").isEmpty()) t.put("ip", e.optString("ip")); }
+                }
+            }
+            for (int k = 0; k < ev.length(); k++) {
+                JSONObject e = ev.optJSONObject(k);
+                if (e == null) continue;
+                if ("volvi".equals(e.optString("tipo"))) volvio = true;
+                if ("recordada".equals(e.optString("tipo"))) recordo = true;
+            }
+            android.content.SharedPreferences.Editor ed = p.edit();
+            synchronized (TeleServicio.class) { ed.putString("teles", L.toString()); }
+            if (call.getData().has("lejos") && !volvio && !recordo) ed.putBoolean("lejos", Boolean.TRUE.equals(call.getBoolean("lejos", false)));
+            boolean hay = L.length() > 0;
+            if (hay) ed.putBoolean("activo", true);
+            ed.apply();
+            TeleServicio s = TeleServicio.inst;
+            if (s != null) { if (hay) s.despertar(); else c.stopService(new android.content.Intent(c, TeleServicio.class)); }
+            else if (hay) androidx.core.content.ContextCompat.startForegroundService(c, new android.content.Intent(c, TeleServicio.class));
+            call.resolve();
+        } catch (Exception e) { call.reject(String.valueOf(e)); }
+    }
+
     @PluginMethod
     public void regLeer(PluginCall call) {
         android.content.SharedPreferences p = TeleServicio.prefs(getContext());
         JSObject r = new JSObject();
+        JSONArray L = TeleServicio.lista(getContext()), vivos = new JSONArray();
+        for (int i = 0; i < L.length(); i++) {
+            JSONObject t = L.optJSONObject(i);
+            if (t == null) continue;
+            String k = "t." + t.optString("id") + ".";
+            try {
+                vivos.put(new JSONObject().put("id", t.optString("id")).put("tipo", t.optString("tipo")).put("ip", t.optString("ip"))
+                    .put("act", t.optInt("act", 1)).put("paso", t.optInt("paso")).put("uu", t.optJSONArray("uu") != null ? t.optJSONArray("uu") : new JSONArray())
+                    .put("app", p.getString(k + "app", "")).put("desde", p.getLong(k + "desde", 0)).put("visto", p.getLong(k + "visto", 0))
+                    .put("rep", p.getLong(k + "rep", 0)).put("repDesde", p.getLong(k + "rep_desde", 0)).put("mdOk", p.getBoolean(k + "md_ok", false))
+                    .put("ok", p.getLong(k + "ok", 0)).put("error", p.getString(k + "error", "")).put("ult", p.getString(k + "ult", "")).put("equipo", p.getString(k + "equipo", "")));
+            } catch (Exception e) { }
+        }
         r.put("activo", p.getBoolean("activo", false));
         r.put("contacto", p.getLong("contacto", 0));
         r.put("sesiones", p.getString("sesiones", "[]"));
-        r.put("app", p.getString("act_app", ""));
-        r.put("desde", p.getLong("act_desde", 0));
-        r.put("visto", p.getLong("act_visto", 0));
+        r.put("vivos", vivos.toString());
+        r.put("lejos", p.getBoolean("lejos", false));
         r.put("error", p.getString("error", ""));
         r.put("cert", p.getString("cert", ""));
-        r.put("samIp", p.getString("sam_ip", ""));
-        r.put("lgIp", p.getString("ip", ""));
-        r.put("sApp", p.getString("s_app", ""));
-        r.put("sDesde", p.getLong("s_desde", 0));
-        r.put("rep", p.getLong("act_rep", 0));
-        r.put("repDesde", p.getLong("rep_desde", 0));
-        r.put("md", p.getString("md", ""));
-        r.put("mdOk", p.getBoolean("md_ok", false));
-        r.put("gIp", p.getString("g_ip", ""));
-        r.put("gApp", p.getString("g_app", ""));
-        r.put("gDesde", p.getLong("g_desde", 0));
-        r.put("gUlt", p.getString("g_ult", ""));
-        r.put("gError", p.getString("g_error", ""));
-        r.put("gEquipo", p.getString("g_equipo", ""));
-        r.put("rIp", p.getString("r_ip", ""));
-        r.put("rApp", p.getString("r_app", ""));
-        r.put("rDesde", p.getLong("r_desde", 0));
-        /* teles que cambiaron de dirección (se leen una vez) */
+        /* teles que cambiaron de dirección y lo que pasó con las de paso sin la app (se leen una vez) */
         r.put("cambios", p.getString("cambios", "[]"));
-        p.edit().remove("cambios").apply();
+        r.put("eventos", p.getString("eventos", "[]"));
+        p.edit().remove("cambios").remove("eventos").apply();
         r.put("corre", TeleServicio.inst != null);
         TeleServicio si = TeleServicio.inst;
         r.put("vent", si != null && si.ventanaAhora());
         r.put("revision", si != null ? si.proxRevision() : 0);
-        r.put("sVisto", p.getLong("s_visto", 0));
-        r.put("gVisto", p.getLong("g_visto", 0));
-        r.put("rVisto", p.getLong("r_visto", 0));
         TeleServicio.arrancar(getContext());
         call.resolve(r);
     }
@@ -342,20 +363,6 @@ public class TelesPlugin extends Plugin {
         TeleServicio.prefs(getContext()).edit().putString("ventanas", call.getString("v", "[]")).apply();
         TeleServicio s = TeleServicio.inst;
         if (s != null) s.despertar();
-        call.resolve();
-    }
-
-    @PluginMethod
-    public void regSamsung(PluginCall call) {
-        String ip = call.getString("ip", "");
-        rolIp("sam_ip", ip, call);
-        android.content.SharedPreferences.Editor e = TeleServicio.prefs(getContext()).edit();
-        if (ip.isEmpty()) e.remove("sam_ip").remove("sam_ids"); else e.putString("sam_ip", ip).putString("sam_ids", call.getString("ids", "[]"));
-        e.apply();
-        if (!ip.isEmpty()) {
-            try { androidx.core.content.ContextCompat.startForegroundService(getContext(), new android.content.Intent(getContext(), TeleServicio.class)); }
-            catch (Exception x) { call.reject(String.valueOf(x)); return; }
-        }
         call.resolve();
     }
 
@@ -454,36 +461,6 @@ public class TelesPlugin extends Plugin {
         GoogleTv.Pareo p = pareoG;
         pareoG = null;
         if (p != null) p.cerrar();
-        call.resolve();
-    }
-
-    /** Usa (o deja de usar) la Google TV para el seguimiento automático. */
-    @PluginMethod
-    public void regGoogle(PluginCall call) {
-        String ip = call.getString("ip", "");
-        rolIp("g_ip", ip, call);
-        android.content.SharedPreferences.Editor e = TeleServicio.prefs(getContext()).edit();
-        if (ip.isEmpty()) e.remove("g_ip").remove("g_error"); else e.putString("g_ip", ip).remove("g_error");
-        e.apply();
-        if (!ip.isEmpty()) {
-            try { androidx.core.content.ContextCompat.startForegroundService(getContext(), new android.content.Intent(getContext(), TeleServicio.class)); }
-            catch (Exception x) { call.reject(String.valueOf(x)); return; }
-        }
-        call.resolve();
-    }
-
-    /** Usa (o deja de usar) la Roku para el seguimiento automático. */
-    @PluginMethod
-    public void regRoku(PluginCall call) {
-        String ip = call.getString("ip", "");
-        rolIp("r_ip", ip, call);
-        android.content.SharedPreferences.Editor e = TeleServicio.prefs(getContext()).edit();
-        if (ip.isEmpty()) e.remove("r_ip"); else e.putString("r_ip", ip);
-        e.apply();
-        if (!ip.isEmpty()) {
-            try { androidx.core.content.ContextCompat.startForegroundService(getContext(), new android.content.Intent(getContext(), TeleServicio.class)); }
-            catch (Exception x) { call.reject(String.valueOf(x)); return; }
-        }
         call.resolve();
     }
 
