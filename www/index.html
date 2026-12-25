@@ -398,6 +398,7 @@ const resumenUrl=x=>'https://www.youtube.com/results?search_query='+encodeURICom
 function irPedido(){widPend();try{if(TL()&&TL().ir)TL().ir().then(r=>{const v=r&&r.ir||'';if(!v||obEs())return;
   const ir=h=>{if(location.hash==='#'+h)route();else location.hash=h};
   if(v==='hoy'){hoyAbrir();return}
+  if(v==='tele'){S.aj='tele';S.info=null;S.det=null;ir('ajustes');setTimeout(()=>{scrollTo(0,0);regLeer()},300);return}
   if(v==='vuelven'){S.qr=false;ir('vuelven')}
   else if(v==='descubrir'){S.info=null;ir('descubrir')}
   else if(/^info\/t\d+$/.test(v))ir(v);
@@ -619,7 +620,7 @@ const NOTI=[
  ['PLATAFORMAS Y PLAN',[['plan','Qué activar y cuándo','Cuando estás por terminar una plataforma y qué sigue.'],['bajas','Cuándo darte de baja','El día justo para que no te cobren de nuevo.'],['cortes','Se corta con cosas pendientes','Si dejaste de pagar y te falta ver algo.'],['promos','Fin de una promo','El mes en que vuelve al precio normal.'],['anual','Renovación del plan anual','Una semana antes de que te cobren otro año.']]],
  ['PELÍCULAS',[['pelis','Películas','Cuando llegan a una plataforma y cuándo verlas.']]],
  ['DEPORTES',[['depPart','Partidos y carreras','De los deportes y equipos que seguís.'],['depTemp','Temporadas','Cuándo arranca y termina, y cambios de derechos.']]],
- ['TU TELE',[['hab','Antes de tu horario de series','Un rato antes de que te sientes a ver.'],['teleMarc','Episodios marcados por la tele','Lo que la tele anotó, y si tengo una duda.'],['telePreg','Si la tele no registró una serie','Por si la viste en otro lado.'],['rev','Revisión semanal del seguimiento','Los domingos, para corregir si algo no coincide.']]]];
+ ['TU TELE',[['teleVer','Cuando empezás a mirar','Un aviso de unos segundos arriba de la pantalla, sin sonido: “Viendo Apple TV”.'],['hab','Antes de tu horario de series','Un rato antes de que te sientes a ver.'],['teleMarc','Episodios marcados por la tele','Lo que la tele anotó, y si tengo una duda.'],['telePreg','Si la tele no registró una serie','Por si la viste en otro lado.'],['rev','Revisión semanal del seguimiento','Los domingos, para corregir si algo no coincide.']]]];
 const notiVis=g=>g==='DEPORTES'?!!(D.dep||[]).length:g==='TU TELE'?!!(TL()&&(D.teleReg||D.teleSam||D.teleGtv||D.teleRoku)):true;
 const notiVal=k=>k==='diario'?!!PL().aviso:k==='depPart'?(D.depAviso||'ambos')!=='no'&&notiOn(k):k==='hab'?D.habAviso!==false&&notiOn(k):notiOn(k);
 let notTimer;function scheduleNotifs(){if(S.prueba)return;regDatosEnviar();if(!LN)return;clearTimeout(notTimer);notTimer=setTimeout(async()=>{try{
@@ -1425,7 +1426,7 @@ async function tvVer(ip){const sv0=(D.teles||{})[ip],tv=S.tv.tvs.find(t=>t.ip===
 const hhmm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 const tvNoPlat=a=>/^com\.webos\.app\.(home|homeconnect|launcher|livetv|hdmi|inputcommon|discovery|tvhotkey|channelsetting|softwareupdate)|^com\.webos\.app\.|^$/.test(a);
 const tvNom=a=>{const v=svcFromNet(a);return v?svcName(v):/launcher/.test(a)?'Inicio de la tele':tvNoPlat(a)?(/home|launcher/.test(a)?'Inicio de la tele':/livetv/.test(a)?'TV en vivo':/hdmi/.test(a)?'Entrada HDMI':'Otra app'):(/^[\w-]+(\.[\w-]+)+$/.test(a)?'Otra app':a)};
-async function regLeer(){if(!TL()||!TL().regLeer)return;try{const r=await TL().regLeer();let L=[];try{L=JSON.parse(r.sesiones||'[]')}catch(e){}S.reg={lgIp:r.lgIp,activo:r.activo,contacto:r.contacto,L,app:r.app,desde:r.desde,visto:r.visto,error:r.error,cert:r.cert||'',rep:+r.rep||0,repDesde:+r.repDesde||0,md:r.md||'',mdOk:!!r.mdOk,samIp:r.samIp||'',sApp:r.sApp||'',sDesde:+r.sDesde||0,gIp:r.gIp||'',gApp:r.gApp||'',gDesde:+r.gDesde||0,gError:r.gError||'',rIp:r.rIp||'',rApp:r.rApp||'',rDesde:+r.rDesde||0,corre:r.corre!==false,vent:r.vent!==false,sVisto:+r.sVisto||0,gVisto:+r.gVisto||0,rVisto:+r.rVisto||0};if(S.reg.activo&&!S.reg.corre&&!S.regReint&&!S.regAuto){S.regReint=S.regAuto=1;setTimeout(()=>{regLeer().then(()=>{S.regReint=0;S.regAuto=0;if(S.route==='ajustes')render()})},2500)}try{JSON.parse(r.cambios||'[]').forEach(c=>tvMover(c.viejo,c.nuevo,true))}catch(e){}if(S.route==='ajustes')render();await regProcesar();regVentEnviar()}catch(e){}}
+async function regLeer(){if(!TL()||!TL().regLeer)return;try{const r=await TL().regLeer();let L=[];try{L=JSON.parse(r.sesiones||'[]')}catch(e){}S.reg={lgIp:r.lgIp,activo:r.activo,contacto:r.contacto,L,app:r.app,desde:r.desde,visto:r.visto,error:r.error,cert:r.cert||'',rep:+r.rep||0,repDesde:+r.repDesde||0,md:r.md||'',mdOk:!!r.mdOk,samIp:r.samIp||'',sApp:r.sApp||'',sDesde:+r.sDesde||0,gIp:r.gIp||'',gApp:r.gApp||'',gDesde:+r.gDesde||0,gError:r.gError||'',rIp:r.rIp||'',rApp:r.rApp||'',rDesde:+r.rDesde||0,corre:r.corre!==false,vent:r.vent!==false,rev:+r.revision||0,sVisto:+r.sVisto||0,gVisto:+r.gVisto||0,rVisto:+r.rVisto||0};if(S.reg.activo&&!S.reg.corre&&!S.regReint&&!S.regAuto){S.regReint=S.regAuto=1;setTimeout(()=>{regLeer().then(()=>{S.regReint=0;S.regAuto=0;if(S.route==='ajustes')render()})},2500)}try{JSON.parse(r.cambios||'[]').forEach(c=>tvMover(c.viejo,c.nuevo,true))}catch(e){}if(S.route==='ajustes')render();await regProcesar();regVentEnviar()}catch(e){}}
 async function regIniciar(ip,auto){const M=(D.teles||{})[ip];if(!M)return;
   if(!M.reg){if(auto)return;const tv={ip,marca:'LG'};S.tv=S.tv||{tvs:[],log:[],res:{}};S.tv.busy=ip;render();try{S.tv.res[ip]=await lgVer(tv,M);if(/class="ok"/.test(S.tv.res[ip]||''))S.tvVivo[ip]={t:Date.now(),ok:true};save()}catch(e){S.tv.res[ip]='<span class="bad">'+esc(tvErr(e,tv))+'</span>';S.tv.busy='';render();return}S.tv.busy=''}
   try{await TL().regIniciar({ip,reg:M.reg,uu:tvUU(ip)});D.teleReg=ip;save();scheduleNotifs();if(!auto)toast('Listo: marcado automático activo')}catch(e){S.tvRaw=String(e.message||e);toast('No pude activar el marcado automático')}
@@ -1465,7 +1466,7 @@ function vRegistro(){const R=S.reg;if(!TL()||!TL().regLeer)return '';const lg=Ob
     (R.activo&&!R.corre?'<div class="alert" style="margin:8px 0 0"><p><b>Está encendido, pero Android lo cerró.</b> '+(S.regReint?'Lo estoy volviendo a abrir…':'No pude volver a abrirlo solo. Tocá el botón; si se repite, revisá que la batería de Mirá+ esté en "Sin restricciones".')+'</p>'+(S.regReint?'':'<div class="acts"><button class="btn sm" data-act="regreabrir">Volver a encenderlo</button></div>')+'</div>':'')+
     '<p class="mut" style="margin:4px 0 0;font-size:13px">Mientras está activo, el celular queda atento a la tele y anota qué plataforma estuvo abierta y cuánto tiempo; con eso marco solo los episodios que viste. Usá la tele normal. Gasta un poco de batería; lo pausás cuando quieras.</p>'+
     '<div class="acts">'+(R.activo?'<button class="btn ghost sm" data-act="regparar">Pausar el marcado</button>':ip?'<button class="btn sm" data-regini="'+esc(ip)+'">Activar el marcado</button>':'')+'</div>'+
-    '<p style="margin:12px 0 0;font-size:13px">'+(habHoras()?'Tu horario de series: <b>'+esc(habTxt())+'</b>. Estoy atento todas las noches de 20 a 3 h, desde 2 horas antes de tu horario y en los partidos de los deportes que seguís; el resto del día descanso.':'Todavía estoy aprendiendo tu horario de series (necesito unos 4 días con algo visto). Mientras tanto estoy atento todo el día.')+'</p>'+
+    '<p style="margin:12px 0 0;font-size:13px">'+(habHoras()?'Tu horario de series: <b>'+esc(habTxt())+'</b>. Estoy atento todas las noches de 20 a 3 h, desde 2 horas antes de tu horario y en los partidos de los deportes que seguís; el resto del día reviso la tele cada 10 minutos por si la prendés.':'Todavía estoy aprendiendo tu horario de series (necesito unos 4 días con algo visto). Mientras tanto estoy atento todo el día.')+'</p>'+
     (habHoras()?'<p class="mut" style="margin:6px 0 0;font-size:12px">El aviso antes de tu horario lo prendés o apagás en Ajustes › Notificaciones.</p>':'')+
     (R.cert?'<p class="bad" style="margin:6px 0 0;font-size:14px">Cambió el certificado de seguridad de la tele '+esc(R.cert)+'. Si la reseteaste o la actualizaste es normal: tocá Probar en esa tele para confiar en el nuevo. Si no, revisá quién más está en tu Wi-Fi.</p>':R.error?'<p class="bad" style="margin:6px 0 0;font-size:14px">Se perdió la conexión con la tele. Tocá Probar para volver a conectarla y después Activar.</p>':'')+
     '</div>'+((R.activo||R.samIp||R.gIp||R.rIp)?vNotifTip(true):'');
@@ -1515,7 +1516,7 @@ function vivoLista(){const R=S.reg||{},now=Date.now(),O=[],fresco=(v,lim)=>!v||n
 function vVivo(){const R=S.reg;if(!R||!R.activo||!R.corre||!(D.teleReg||D.teleSam||D.teleGtv||D.teleRoku))return '<div id="vivo"></div>';
   const lat=(c,t,on)=>'<span class="vlab" style="color:'+c+'"><i class="'+(on?'vlat':'')+'" style="background:'+c+'"></i>'+t+'</span>';
   let h='<div class="card vivo" id="vivo"><h2>Ahora en la tele</h2>';
-  if(!R.vent){const ya=D.regYa>Date.now();h+='<p style="margin:6px 0 0">'+lat('#71717a','DESCANSANDO',false)+'</p><p class="mut" style="margin:6px 0 0;font-size:14px">Ahora estoy fuera de tu horario de tele, así que no la estoy mirando. Vuelvo a las 20 h o cuando se acerque tu horario.</p><div class="acts"><button class="btn sm" data-act="regya">Escuchar ahora (1 hora)</button></div>';return h+'</div>'}
+  if(!R.vent){const rv=R.rev||0;h+='<p style="margin:6px 0 0">'+lat('#a1a1aa','REVISO CADA 10 MIN',false)+'</p><p class="mut" style="margin:6px 0 0;font-size:14px">Estás fuera de tu horario de tele, así que no la escucho todo el tiempo: la reviso cada 10 minutos. Si encuentro una plataforma abierta, desde ahí escucho completo y sumo también el rato desde la revisión anterior.</p>'+(rv?'<p class="mut" style="margin:6px 0 0;font-size:13px">Próxima revisión: '+hhmm(Math.max(rv,Date.now()))+' (si el celular está quieto, Android puede atrasarla un poco).</p>':'')+'<div class="acts"><button class="btn sm" data-act="regya">Escuchar ahora (1 hora)</button></div>';return h+'</div>'}
   const O=vivoLista(),now=Date.now();
   if(!O.length){h+='<p style="margin:6px 0 0">'+lat('#71717a','ESCUCHANDO',false)+'</p><p style="margin:6px 0 0;font-size:14.5px;color:#d4d4d8">Ninguna plataforma abierta en tus teles. Abrí una y aparece acá en unos segundos.</p>'+(D.regYa>now?'<p class="mut" style="margin:6px 0 0;font-size:13px">Escuchando fuera de horario hasta las '+hhmm(D.regYa)+'.</p>':'');return h+'</div>'}
   O.forEach((o,i)=>{const sv=svcFromNet(o.app),nom=tvNom(o.app),ini=esc((nom.match(/[A-Za-zÁ-ú0-9+]/g)||['?']).slice(0,2).join('')),pausa=o.lg&&!o.repDesde;
@@ -1537,7 +1538,7 @@ function vivoTick(){const now=Date.now(),v=e=>(+e.dataset.base||0)+(+e.dataset.r
   document.querySelectorAll('#vivo .vcap').forEach(e=>{e.textContent=Math.floor(v(e)%(+e.dataset.dur)/6e4)});
   document.querySelectorAll('#vivo .vfill2').forEach(e=>{const d=+e.dataset.dur;e.style.width=(v(e)%d/d*100)+'%'})}
 async function vivoLeer(){if(!TL()||!TL().regLeer||!S.reg)return;try{const r=await TL().regLeer();try{JSON.parse(r.cambios||'[]').forEach(c=>tvMover(c.viejo,c.nuevo,true))}catch(e){}
-  Object.assign(S.reg,{activo:r.activo,contacto:r.contacto,app:r.app,desde:r.desde,visto:r.visto,rep:+r.rep||0,repDesde:+r.repDesde||0,mdOk:!!r.mdOk,sApp:r.sApp||'',sDesde:+r.sDesde||0,gApp:r.gApp||'',gDesde:+r.gDesde||0,rApp:r.rApp||'',rDesde:+r.rDesde||0,corre:r.corre!==false,vent:r.vent!==false,sVisto:+r.sVisto||0,gVisto:+r.gVisto||0,rVisto:+r.rVisto||0});
+  Object.assign(S.reg,{activo:r.activo,contacto:r.contacto,app:r.app,desde:r.desde,visto:r.visto,rep:+r.rep||0,repDesde:+r.repDesde||0,mdOk:!!r.mdOk,sApp:r.sApp||'',sDesde:+r.sDesde||0,gApp:r.gApp||'',gDesde:+r.gDesde||0,rApp:r.rApp||'',rDesde:+r.rDesde||0,corre:r.corre!==false,vent:r.vent!==false,rev:+r.revision||0,sVisto:+r.sVisto||0,gVisto:+r.gVisto||0,rVisto:+r.rVisto||0});
   const e=document.getElementById('vivo');if(e&&S.route==='ajustes'&&S.aj==='tele')e.outerHTML=vVivo()}catch(e){}}
 let VIVO_N=0;setInterval(()=>{if(S.route!=='ajustes'||S.aj!=='tele'||document.hidden)return;vivoTick();if(++VIVO_N%5===0)vivoLeer()},1000);
 function vTeles(){if(!TL())return '';
@@ -1681,7 +1682,7 @@ async function regProcesar(){if(!TL()||!TL().regTomar||!Object.keys(catS()).leng
     else D.regPreg.push({id:uid(),svc:r.svc,min:r.min,t:r.t,T:r.T,sam:r.sam,tv:r.tv,ev:r.ev?{n:r.ev}:undefined,peli:r.peli||undefined})}
   save();render();if(cambio)scheduleNotifs();regDatosEnviar()}
 let RDT=0;function regDatosEnviar(){clearTimeout(RDT);RDT=setTimeout(regDatosYa,1500)}
-async function regDatosYa(){if(S.prueba)return;if(!TL()||!TL().regDatos||!(D.teleReg||D.teleSam))return;const C=catS();if(!Object.keys(C).length)return;
+async function regDatosYa(){if(S.prueba)return;if(!TL()||!TL().regDatos||!(D.teleReg||D.teleSam||D.teleGtv||D.teleRoku))return;const C=catS();if(!Object.keys(C).length)return;
   if(D.regHasta==null){D.regHasta=Date.now();save()}
   const series=[],AH=ahoraList().L.concat(...arrDudas().map(d=>d.C));for(const w of D.watch.filter(w=>!w.visto&&w.tvm&&w.svc&&(w.ahora||AH.some(z=>z.id===w.id)))){let eps=[],mas=false,sigue=false,err=false;try{const E=await epLoad(w.tvm),v=new Set(w.vistos||[]),P=aired(E).filter(e=>!v.has(e.id)),d=durW(w);eps=P.slice(0,20).map(e=>[e.id,+e.r||d,'T'+e.s+'·E'+e.n]);mas=P.length>20;sigue=!!enEmision(E)}catch(e){err=true}
     series.push({id:w.id,t:w.t,svc:w.svc,eps,mas,sigue,err:err||undefined,resto:(D.regResto||{})[w.id]||0})}
@@ -1689,7 +1690,7 @@ async function regDatosYa(){if(S.prueba)return;if(!TL()||!TL().regDatos||!(D.tel
     const a=Date.parse(e.ini)-REG('evAntes')*6e4,b=Date.parse(e.fin)+REG('evDespues')*6e4;if(b<now-2*864e5||a>now+14*864e5)return;ev.push([a,b,e.n,sv])});
   const apps=netMap().filter(([r,id])=>C[id]).map(([r,id])=>[r.source,id]),nombres={};Object.keys(C).forEach(k=>nombres[k]=svcName(k));
   const EPx=pelAsig(planCalc()).E,pelis=pelTrue().filter(x=>!x.vista&&x.svc).map(x=>({id:x.tmdb,svc:(EPx[x.tmdb]&&EPx[x.tmdb].svc)||x.svc,t:x.t,dur:x.dur||110,ahora:!!(EPx[x.tmdb]&&EPx[x.tmdb].k==='ya')}));
-  try{const PP=PL();await TL().regDatos({datos:JSON.stringify({aviso:PP.cfg&&PP.aviso?horaAviso():'',noti:{preg:notiOn('telePreg'),marc:notiOn('teleMarc')},corte:REG('corte'),tramoMin:REG('tramoMin'),samMin:REG('samMin'),epFrac:REG('epFrac'),samTol:REG('samTol'),restoMax:REG('restoMax'),desde:D.regHasta,apps,nombres,series,ev,pelis})})}
+  try{const PP=PL();await TL().regDatos({datos:JSON.stringify({aviso:PP.cfg&&PP.aviso?horaAviso():'',noti:{preg:notiOn('telePreg'),marc:notiOn('teleMarc'),ver:notiOn('teleVer')},corte:REG('corte'),tramoMin:REG('tramoMin'),samMin:REG('samMin'),epFrac:REG('epFrac'),samTol:REG('samTol'),restoMax:REG('restoMax'),desde:D.regHasta,apps,nombres,series,ev,pelis})})}
   catch(e){if(/sin aplicar/.test(e.message||''))regProcesar()}}
 const SAMIDS_=()=>((CAT&&CAT.samsung)||[]).concat(SAMIDS0);
 async function regAsignar(w,min,t,sam,tv){let E=null;try{E=await epLoad(w.tvm)}catch(e){}if(!E)return false;
@@ -1744,22 +1745,38 @@ async function regFin(id){const h=(D.regHechos||[]).find(z=>z.id===id);if(!h)ret
 /* ===== Horario habitual de series: se aprende de lo que la tele reprodujo y se contó como serie ===== */
 function habSumar(T){D.hab=D.hab||{};(T||[]).forEach(([a,b])=>{for(let t=a;t<b;){const d=new Date(t),f=new Date(d);f.setMinutes(60,0,0);const fin=Math.min(b,f.getTime()),k=ymd(d),h=d.getHours();
   const A=D.hab[k]=D.hab[k]||Array(24).fill(0);A[h]+=Math.round((fin-t)/6e4);t=fin}});
-  Object.keys(D.hab).forEach(k=>{if(entreD(k,today())>30)delete D.hab[k]})}
-function habHoras(){const H=D.hab||{},ds=Object.keys(H).filter(k=>entreD(k,today())<=21&&H[k].some(m=>m>=10));if(ds.length<4)return null;
+  Object.keys(D.hab).forEach(k=>{if(entreD(k,today())>40)delete D.hab[k]})}
+/* feriados nacionales de Argentina: fijos, los de Pascua (Carnaval, Jueves y Viernes Santo) y los trasladables al lunes (Ley 27.399) */
+const FERIA={};function feriados(y){if(FERIA[y])return FERIA[y];const F=new Set(['01-01','03-24','04-02','05-01','05-25','06-20','07-09','12-08','12-25'].map(x=>y+'-'+x)),
+  a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),
+  mes=Math.floor((h+l-7*m+114)/31),dia=(h+l-7*m+114)%31+1,P=new Date(y,mes-1,dia),mas=n=>{const x=new Date(P);x.setDate(x.getDate()+n);F.add(ymd(x))};[-48,-47,-3,-2].forEach(mas);
+  [[6,17],[8,17],[10,12],[11,20]].forEach(([mm,dd])=>{const x=new Date(y,mm-1,dd),w=x.getDay();if(w===2||w===3)x.setDate(dd-(w-1));else if(w===4||w===5)x.setDate(dd+(8-w));F.add(ymd(x))});
+  return FERIA[y]=F}
+const habFinde=k=>{const d=dObj(k),w=d.getDay();return w===0||w===6||feriados(d.getFullYear()).has(k)};
+/* lo aprendido de un tipo de día: de lunes a viernes (últimas 3 semanas) o fines de semana y feriados (últimas 5 semanas) */
+function habPerfil(fin){const H=D.hab||{},ds=Object.keys(H).filter(k=>entreD(k,today())<=(fin?35:21)&&habFinde(k)===fin&&H[k].some(m=>m>=10));if(ds.length<(fin?2:3))return null;
+  const c=Array(24).fill(0);ds.forEach(k=>H[k].forEach((m,h)=>{if(m>=10)c[h]++}));const r=c.map(n=>n>=2&&n/ds.length>=0.2);return r.some(Boolean)?r:null}
+/* todos los días juntos (como antes): sirve mientras falta aprender alguno de los dos */
+function habTodo(){const H=D.hab||{},ds=Object.keys(H).filter(k=>entreD(k,today())<=21&&H[k].some(m=>m>=10));if(ds.length<4)return null;
   const c=Array(24).fill(0);ds.forEach(k=>H[k].forEach((m,h)=>{if(m>=10)c[h]++}));return c.map(n=>n>=2&&n/ds.length>=0.2)}
-const habEs=t=>{const h=habHoras();return !!h&&h[new Date(t).getHours()]};
-function habTxt(){const h=habHoras();if(!h)return '';const B=[];for(let i=0;i<24;i++)if(h[i]&&!h[(i+23)%24]){let j=i;while(h[(j+1)%24]&&j-i<23)j++;B.push(String(i).padStart(2,'0')+' a '+String((j+1)%24).padStart(2,'0')+' h')}return B.join(' y ')}
+/* el horario de ese día (hoy si no se dice cuál) */
+function habHoras(k){return habPerfil(habFinde(k||today()))||habTodo()}
+const habEs=t=>{const h=habHoras(ymd(new Date(t)));return !!h&&h[new Date(t).getHours()]};
+const habFmt=h=>{const B=[];for(let i=0;i<24;i++)if(h[i]&&!h[(i+23)%24]){let j=i;while(h[(j+1)%24]&&j-i<23)j++;B.push(String(i).padStart(2,'0')+' a '+String((j+1)%24).padStart(2,'0')+' h')}return B.join(' y ')};
+function habTxt(){const a=habPerfil(false),b=habPerfil(true),c=habTodo();if(!a&&!b)return c?habFmt(c):'';
+  const sa=a||c,sb=b||c;if(sa&&sb&&habFmt(sa)===habFmt(sb))return habFmt(sa)+', todos los días';
+  return (sa?'de lunes a viernes '+habFmt(sa):'')+(sa&&sb?'; ':'')+(sb?'fines de semana y feriados '+habFmt(sb):'')+(!a||!b?' (el de '+(!a?'la semana':'los fines de semana')+' todavía lo estoy aprendiendo)':'')}
 /* ventanas para el registro: horario habitual (+margen) y eventos de los deportes que seguís, los próximos 8 días */
-function regVentanas(){const h=habHoras();if(!h)return [];const V=[],d0=new Date();d0.setHours(0,0,0,0);
-  /* todas las noches de 20 a 3 h, y desde 2 horas antes de cada hora de tu horario: así no se pierde cuando empezás más temprano */
-  for(let d=-1;d<8;d++){const n=new Date(d0);n.setDate(n.getDate()+d);n.setHours(20,0,0,0);V.push([n.getTime(),n.getTime()+7*36e5]);for(let i=0;i<24;i++)if(h[i]){const a=new Date(d0);a.setDate(a.getDate()+d);a.setHours(i,0,0,0);V.push([a.getTime()-120*6e4,a.getTime()+120*6e4])}}
+function regVentanas(){if(!habHoras()&&!habPerfil(false)&&!habPerfil(true))return [];const V=[],d0=new Date();d0.setHours(0,0,0,0);
+  /* todas las noches de 20 a 3 h, y desde 2 horas antes de cada hora de tu horario de ese día (semana o fin de semana): así no se pierde cuando empezás más temprano */
+  for(let d=-1;d<8;d++){const n=new Date(d0);n.setDate(n.getDate()+d);n.setHours(20,0,0,0);V.push([n.getTime(),n.getTime()+7*36e5]);const h=habHoras(ymd(n));if(h)for(let i=0;i<24;i++)if(h[i]){const a=new Date(d0);a.setDate(a.getDate()+d);a.setHours(i,0,0,0);V.push([a.getTime()-120*6e4,a.getTime()+120*6e4])}}
   eventos().forEach(e=>{if(!(D.dep||[]).includes(e.dep))return;const a=Date.parse(e.ini),b=Date.parse(e.fin);if(b>Date.now()-864e5&&a<Date.now()+8*864e5)V.push([a-20*6e4,b+40*6e4])});
   if(D.regYa>Date.now())V.push([Date.now()-6e4,D.regYa]);
   V.sort((x,y)=>x[0]-y[0]);const M=[];V.forEach(v=>{const l=M[M.length-1];if(l&&v[0]<=l[1])l[1]=Math.max(l[1],v[1]);else M.push(v.slice())});return M.filter(v=>v[1]>Date.now())}
 function regVentEnviar(){if(TL()&&TL().regVentanas)TL().regVentanas({v:JSON.stringify(regVentanas())}).catch(()=>{})}
 function habNotifs(now){const out=[];if(D.habAviso===false||!habHoras())return out;const A=D.watch.filter(w=>w.ahora&&!w.visto);if(!A.length)return out;
-  const h=habHoras(),ini=[];for(let i=0;i<24;i++)if(h[i]&&!h[(i+23)%24])ini.push(i);if(!ini.length)return out;const t=A.map(w=>w.t).join(' y ');
-  for(let d=0;d<3;d++){const a=new Date();a.setDate(a.getDate()+d);a.setHours(ini[0],0,0,0);const at=new Date(a.getTime()-30*6e4);if(at.getTime()>now+6e4)out.push({id:hid('hab'+ymd(a)),title:'En un rato: '+t,body:'Es tu horario de series. Prendé la tele y la app va anotando lo que ves.',isExactNotification:false,schedule:{at:at,allowWhileIdle:true}})}
+  const t=A.map(w=>w.t).join(' y ');
+  for(let d=0;d<3;d++){const a=new Date();a.setDate(a.getDate()+d);const h=habHoras(ymd(a)),ini=[];if(!h)continue;for(let i=0;i<24;i++)if(h[i]&&!h[(i+23)%24])ini.push(i);if(!ini.length)continue;a.setHours(ini[0],0,0,0);const at=new Date(a.getTime()-30*6e4);if(at.getTime()>now+6e4)out.push({id:hid('hab'+ymd(a)),title:'En un rato: '+t,body:'Es tu horario de series. Prendé la tele y la app va anotando lo que ves.',isExactNotification:false,schedule:{at:at,allowWhileIdle:true}})}
   return out}
 /* ===== Bajas: cuándo darse de baja de cada plataforma que rotás, y cómo ===== */
 const VIAS=[['directo','En la plataforma'],['tienda','Google Play o App Store'],['meli','Mercado Libre (Meli+)'],['tercero','Celular, cable o Flow']];
@@ -2923,7 +2940,7 @@ function vNotis(){const P=PL(),fixed=TL()&&TL().notifAjustes&&(D.teleReg||D.tele
     if(k==='cortes'&&notiOn(k))x+=notiExtra('<label>Días antes<input inputmode="numeric" data-cfg="aviso" value="'+esc(D.aviso)+'"></label>');
     if(k==='depPart'&&notiVal(k))x+='<div class="notiex"><div class="chips" style="flex-wrap:wrap">'+[['ambos','El mismo día y 30 min antes'],['dia','Solo el mismo día']].map(([m,t2])=>'<button class="chip" data-depav="'+m+'" aria-pressed="'+((D.depAviso||'ambos')===m)+'">'+t2+'</button>').join('')+'</div></div>';
     return x}).join('')+'</div>'});
-  if(fixed)h+='<div class="ajlab">FIJA</div><div class="card"><p style="margin:0;font-size:14px"><b>Seguimiento automático</b></p><p class="mut" style="margin:4px 0 0;font-size:13px">Android obliga a mostrarla mientras el celular está atento a la tele. Podés ocultarla: en la pantalla que se abre, apagá “Seguimiento automático”. El marcado sigue igual.</p><div class="acts"><button class="btn ghost sm" data-act="notifaj">Ocultarla</button></div></div>';
+  if(fixed)h+='<div class="ajlab">FIJA</div><div class="card"><p style="margin:0;font-size:14px"><b>Seguimiento automático</b></p><p class="mut" style="margin:4px 0 0;font-size:13px">Android obliga a mostrarla mientras el celular está atento a la tele. Cuando mirás algo muestra la plataforma, si está en play o en pausa y el reloj. Podés ocultarla: en la pantalla que se abre, apagá “Seguimiento automático”. El marcado sigue igual.</p><div class="acts"><button class="btn ghost sm" data-act="notifaj">Ocultarla</button></div></div>';
   if(LN&&D.notifOk)h+='<div class="acts" style="margin:14px 6px 0"><button class="btn ghost sm" data-act="notifs">Revisar permiso del celular</button></div>';
   return h}
 function letraTxt(){const v=D.letra||'auto';return v==='auto'?'Como el celular ('+Math.round(Math.min(ZMAX,ZSIS)*100)+'%)':({'1':'Normal','1.15':'Grande','1.3':'Muy grande','1.45':'Enorme'})[v]||'Normal'}

@@ -329,6 +329,7 @@ public class TelesPlugin extends Plugin {
         r.put("corre", TeleServicio.inst != null);
         TeleServicio si = TeleServicio.inst;
         r.put("vent", si != null && si.ventanaAhora());
+        r.put("revision", si != null ? si.proxRevision() : 0);
         r.put("sVisto", p.getLong("s_visto", 0));
         r.put("gVisto", p.getLong("g_visto", 0));
         r.put("rVisto", p.getLong("r_visto", 0));

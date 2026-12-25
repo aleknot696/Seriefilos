@@ -97,12 +97,12 @@ public class Procesador {
                 long sh = s.getLong("hasta");
                 if (sh <= hasta) continue;
                 String tv = s.optString("tv", "");
-                /* Samsung, Google TV y Roku: solo se sabe el tiempo con la app abierta */
-                boolean sam = !tv.isEmpty();
+                /* Samsung, Google TV y Roku (y las LG que no avisan si el video está en play): solo se sabe el tiempo con la app abierta */
+                boolean otra = !tv.isEmpty(), sam = otra || !s.has("rep");
                 // todavía se puede unir con lo que sigue: esperar
                 if (now - sh <= corte) break;
-                String vivo = "google".equals(tv) ? gApp : "roku".equals(tv) ? rApp : sam ? sApp : actApp;
-                long vDesde = "google".equals(tv) ? gDesde : "roku".equals(tv) ? rDesde : sam ? sDesde : actDesde;
+                String vivo = "google".equals(tv) ? gApp : "roku".equals(tv) ? rApp : otra ? sApp : actApp;
+                long vDesde = "google".equals(tv) ? gDesde : "roku".equals(tv) ? rDesde : otra ? sDesde : actDesde;
                 if (!vivo.isEmpty() && vivo.equals(s.optString("app")) && vDesde - sh <= corte && i == ultimoIndice(ses, s.optString("tv", ""))) break;
                 maxH = Math.max(maxH, sh);
                 String svc = "";
@@ -191,6 +191,28 @@ public class Procesador {
         JSONArray P = D.optJSONArray("pelis"), q = new JSONArray();
         for (int i = 0; P != null && i < P.length(); i++) if (P.getJSONObject(i).optLong("id") != id) q.put(P.get(i));
         D.put("pelis", q);
+    }
+
+    /** Para la notificación del seguimiento cuando hay varias series posibles. */
+    static final String VARIAS = "\u0001varias";
+
+    /** A qué se va a sumar lo que estás mirando en esa plataforma: la serie (o la película), VARIAS si hay que preguntar, "" si no hay nada. */
+    static String queAnoto(JSONObject D, String svc) {
+        try {
+            JSONObject w = unica(D, svc);
+            if (w != null) return w.optString("t");
+            int n = 0;
+            JSONArray S = D.optJSONArray("series");
+            for (int i = 0; S != null && i < S.length(); i++) {
+                JSONObject x = S.getJSONObject(i);
+                JSONArray e = x.optJSONArray("eps");
+                if (svc.equals(x.optString("svc")) && ((e != null && e.length() > 0) || x.optBoolean("err", false))) n++;
+            }
+            if (n > 1) return VARIAS;
+            JSONObject p = peliDe(D, svc);
+            if (p != null) return p.optString("t");
+        } catch (Exception e) { }
+        return "";
     }
 
     /** La única serie de esa plataforma con algo por ver; si hay varias (o ninguna) hay que preguntar. */
