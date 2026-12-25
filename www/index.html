@@ -50,6 +50,8 @@ input,select{font-size:16px;border:1px solid var(--line);border-radius:10px;padd
 .price{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .sep{border-top:1px dashed var(--line);margin-top:10px;padding-top:10px}
 .tvbox{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:12px;background:rgba(255,255,255,.03)}.tvbox .acts{margin-top:10px}.tvbox .tvnota{margin:6px 0 0;font-size:13px}
+.tvglab{display:flex;justify-content:space-between;align-items:baseline;margin:20px 2px 0}.tvglab span{font-weight:600;letter-spacing:0;font-size:12px}
+.tvvac{border:1.5px dashed var(--line);border-radius:14px;padding:16px 14px;margin-top:12px;text-align:center}.tvvac svg{color:var(--mut)}.tvvac p{margin:6px 0 0;font-size:13.5px;color:var(--mut);line-height:1.45}.tvvac .acts{justify-content:center;margin-top:12px}
 .row{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
 .row:first-of-type{border-top:0}.row>span{flex:1}
 .row input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--btn)}
@@ -1312,7 +1314,7 @@ function tvErr(e,tv){const m=String(e&&e.message||e);
   return m}
 async function redLocalOk(){if(!TL().redLocal)return true;try{let r=await TL().redLocal({});if(!r||r.ok!==false)return true;if(!r.pedido)return false;
   for(let i=0;i<30;i++){await new Promise(z=>setTimeout(z,500));r=await TL().redLocal({pedir:false});if(r.ok)return true}}catch(e){return true}return false}
-async function tvBuscar(){S.tv={busy:'buscar',tvs:[],log:[],res:{}};render();
+async function tvBuscar(paso){S.tv={busy:'buscar',tvs:[],log:[],res:{},modoPaso:!!paso};render();
   if(!await redLocalOk()){S.tv.busy='';S.tv.log.push('Para encontrar la tele necesito el permiso de “Dispositivos cercanos” (red local). Tocá Buscar de nuevo y aceptalo.');render();return}
   try{const r=await TL().buscar({ms:4000}),g={};
     (r.tvs||[]).forEach(t=>{const x=g[t.ip]=g[t.ip]||{ip:t.ip,txt:'',uu:[]};x.txt+=' '+t.server+' '+t.st+' '+t.location;if(t.uu&&!x.uu.includes(t.uu))x.uu.push(t.uu)});
@@ -1425,7 +1427,7 @@ function tvAlternar(ip){const m=(D.teles||{})[ip];if(!m)return;if(tvUsada(m)&&!m
 /* de paso: 3 días, una semana o hasta que vuelvas (dias=0) */
 async function tvPaso(ip,dias){const m=(D.teles||{})[ip];if(!m)return;if(m.marca==='LG'&&!m.reg){if(!await lgEmparejar(ip))return}
   const now=Date.now(),lej=tvLejosAhora(ip)&&tvRegresoOk();m.paso={act:true,desde:now,hasta:dias?now+dias*864e5:0,rec:!!(m.paso&&m.paso.rec)};m.usar=false;delete m.casa;D.regOff=false;
-  if(S.tv&&S.tv.cls)delete S.tv.cls[ip];await regTelesEnviar(lej?{lejos:true}:{});scheduleNotifs();batPedir(true);
+  if(S.tv){if(S.tv.cls)delete S.tv.cls[ip];S.tv.modoPaso=false}await regTelesEnviar(lej?{lejos:true}:{});scheduleNotifs();batPedir(true);
   toast(dias?'Listo: uso '+(m.nombre||m.marca)+' hasta el '+fDM(ymd(new Date(m.paso.hasta))):tvRegresoOk()?'Listo: la uso hasta que vuelvas a casa':'Listo: la uso hasta que toques «Ya volví»')}
 /* es de tu casa: una más, o reemplaza a otra (la vieja se saca) */
 async function tvCasa(ip,reemplaza){const m=(D.teles||{})[ip];if(!m)return;if(reemplaza&&reemplaza!==ip&&D.teles[reemplaza])tvQuitar(reemplaza);await tvUsar(ip)}
@@ -1463,7 +1465,7 @@ async function tvVer(ip){const sv0=(D.teles||{})[ip],tv=S.tv.tvs.find(t=>t.ip===
   if(tv.nombre)M.nombre=tv.nombre;
   try{S.tv.res[ip]=await(tv.marca==='LG'?lgVer(tv,M):tv.marca==='Google TV'?gtvVer(tv,M):tv.marca==='Roku'?rokuVer(tv,M):samVer(tv,M));if(/class="ok"/.test(S.tv.res[ip]||''))S.tvVivo[ip]={t:Date.now(),ok:true};save();
     /* la primera tele es de tu casa; las siguientes, se pregunta si es de tu casa o de paso */
-    if(!M.id)M.id=uid();if(tvOk(ip)&&tvSinClasificar(M)&&TL().regTeles){if(!tvFijasUsadas(ip).length||obEs())tvUsar(ip,true);else{S.tv.cls=S.tv.cls||{};S.tv.cls[ip]=1}}}
+    if(!M.id)M.id=uid();if(tvOk(ip)&&tvSinClasificar(M)&&TL().regTeles){if(S.tv.modoPaso){S.tv.cls=S.tv.cls||{};S.tv.cls[ip]=2}else if(!tvFijasUsadas(ip).length||obEs())tvUsar(ip,true);else{S.tv.cls=S.tv.cls||{};S.tv.cls[ip]=1}}}
   catch(e){S.tvRaw=String(e&&e.message||e).slice(0,600);if(/certificado de la tele cambi/i.test(S.tvRaw))(S.tvCambio=S.tvCambio||{})[ip]=1;S.tv.res[ip]='<span class="bad">'+esc(tvErr(e,tv))+'</span>'}
   S.tv.busy='';render()}
 /* marcado automático: un servicio del celular anota qué app está en pantalla */
@@ -1533,17 +1535,23 @@ function tvVivoProbar(){if(!TL()||!TL().puerto)return;Object.entries(D.teles||{}
 const tvGrupo=ip=>{const m=(D.teles||{})[ip];if(!m||tvSinClasificar(m))return 'nueva';if(m.paso)return m.paso.act?'paso':'reciente';return 'casa'};
 const TVGRUPO={casa:'TU CASA',nueva:'ENCONTRADAS',paso:'DE PASO',reciente:'DE PASO, RECIENTES'};
 /* la pregunta al conectar una tele nueva: de tu casa o de paso, hasta cuándo, y si reemplaza a otra */
-function tvClsHTML(ip){const T=S.tv,m=(D.teles||{})[ip];if(!m||!tvOk(ip))return '';const paso=1,st=(T.cls&&T.cls[ip])||(tvSinClasificar(m)&&tvFijasUsadas(ip).length?1:0);if(!st)return '';const b=(v,txt,pri)=>'<button class="btn '+(pri?'':'ghost ')+'sm" data-tvcls="'+esc(ip)+'|'+v+'">'+txt+'</button>';
+function tvClsHTML(ip){const T=S.tv,m=(D.teles||{})[ip];if(!m||!tvOk(ip))return '';const st=(T.cls&&T.cls[ip])||(tvSinClasificar(m)?(T.modoPaso?2:tvFijasUsadas(ip).length?1:0):0);if(!st)return '';const b=(v,txt,pri)=>'<button class="btn '+(pri?'':'ghost ')+'sm" data-tvcls="'+esc(ip)+'|'+v+'">'+txt+'</button>';
   if(st===1){const lej=tvLejosAhora(ip);return '<div class="tvcls"><p style="margin:8px 0 0;font-size:14px"><b>¿Esta tele es de tu casa o de paso?</b></p><p class="mut" style="margin:4px 0 0;font-size:13px">'+(lej?'Las teles de tu casa no responden: parece que estás en otro lado. ':'')+'Una de paso (de viaje, en otra casa) marca episodios igual, pero no cambia tu horario ni le saca el lugar a las de tu casa.</p><div class="acts">'+(lej?b('paso','De paso',1)+b('casa','Es de mi casa'):b('casa','Es de mi casa',1)+b('paso','De paso'))+'</div></div>'}
   if(st===2){const reg=tvRegresoOk();return '<div class="tvcls"><p style="margin:8px 0 0;font-size:14px"><b>¿Hasta cuándo la uso?</b></p>'+(reg?'':'<p class="mut" style="margin:4px 0 0;font-size:13px">Con “Hasta que vuelva” la uso hasta que toques «Ya volví»: todavía no sé reconocer solas las teles de tu casa.</p>')+'<div class="acts">'+b('d3','3 días',1)+b('d7','Una semana')+b('d0','Hasta que vuelva a casa')+b('no','Cancelar')+'</div></div>'}
   if(st===3){const F=tvFijasUsadas(ip).filter(([k,x])=>x.marca===m.marca);return '<div class="tvcls"><p style="margin:8px 0 0;font-size:14px"><b>¿Es una tele más o reemplaza a otra?</b></p><div class="acts">'+b('mas','Es una más',1)+F.map(([k,x])=>b('r:'+k,'Reemplaza a '+esc(x.nombre||x.marca))).join('')+'</div></div>'}
   return ''}
-function tvLista(ob){const T=S.tv=S.tv||{tvs:[],log:[],res:{}};setTimeout(tvVivoProbar,0);const LT=T.tvs.slice();if(T.busy!=='buscar')Object.entries(D.teles||{}).forEach(([ip,m])=>{if(!LT.some(t=>t.ip===ip))LT.push({ip,marca:m.marca,nombre:m.nombre||m.marca})});
-  const ORD=['casa','nueva','paso','reciente'],grupos=ob?['todo']:ORD.filter(g=>LT.some(t=>tvGrupo(t.ip)===g)),varios=grupos.length>1||grupos.some(g=>g==='paso'||g==='reciente'),R=S.reg||{};
+function tvLista(ob){const T=S.tv=S.tv||{tvs:[],log:[],res:{}};setTimeout(tvVivoProbar,0);const LT=T.tvs.slice();Object.entries(D.teles||{}).forEach(([ip,m])=>{if(!LT.some(t=>t.ip===ip))LT.push({ip,marca:m.marca,nombre:m.nombre||m.marca})});
+  /* con alguna tele ya conectada, "Tu casa" y "De paso" se ven siempre; "Encontradas" y "Recientes", solo si hay alguna */
+  const hayG=!ob&&TL().regTeles&&Object.keys(D.teles||{}).some(tvOk),ORD=T.modoPaso?['casa','paso','nueva','reciente']:['casa','nueva','paso','reciente'],
+    grupos=hayG?ORD.filter(g=>g==='casa'||g==='paso'||LT.some(t=>tvGrupo(t.ip)===g)):['todo'],varios=hayG,R=S.reg||{},
+    cuenta=g=>{const n=LT.filter(t=>tvGrupo(t.ip)===g).length;return n?(n===1?'1 tele':n+' teles'):'ninguna'},
+    vacio=g=>g!=='paso'||LT.some(t=>tvGrupo(t.ip)==='paso')?'':'<div class="tvvac"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="7" width="14" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M10 11v5M14 11v5M8 20v1M16 20v1"/></svg>'+
+      '<p>'+(T.modoPaso&&LT.some(t=>tvGrupo(t.ip)==='nueva')?'Elegí abajo la tele que querés usar de paso y tocá Conectar.':'Cuando mires en otro lado (de viaje, en otra casa), conectá esa tele acá. Marca episodios igual, pero no cambia tu horario ni le saca el lugar a las de tu casa.')+'</p>'+
+      '<div class="acts"><button class="btn sm" data-act="tvbuscarpaso"'+(T.busy?' disabled':'')+'>'+(T.busy==='buscar'&&T.modoPaso?'Buscando…':'Buscar una tele de paso')+'</button></div></div>';
   return '<div class="acts"><button class="btn'+(LT.length?' ghost':'')+'" data-act="tvbuscar"'+(T.busy?' disabled':'')+'>'+(T.busy==='buscar'?'Buscando…':LT.length?'Buscar de nuevo':'Buscar mi tele')+'</button></div>'+
-    grupos.map(g=>(varios?'<div class="ajlab" style="margin-top:14px">'+TVGRUPO[g]+'</div>':'')+
+    grupos.map(g=>(varios?'<div class="ajlab tvglab">'+TVGRUPO[g]+(g==='casa'||g==='paso'?'<span>'+cuenta(g)+'</span>':'')+'</div>':'')+vacio(g)+
     (g==='paso'&&R.lejos?'<p class="mut" style="margin:4px 0 0;font-size:13px">Estás fuera de casa: no busco las teles de tu casa hasta que vuelvas.</p><div class="acts"><button class="btn ghost sm" data-act="tvvolvi">Ya volví</button></div>':'')+
-    LT.filter(t=>ob||tvGrupo(t.ip)===g).map(t=>{const viv=S.tvVivo[t.ip],ok=tvOk(t.ip),sam=t.marca==='Samsung',gtv=t.marca==='Google TV',rok=t.marca==='Roku',uso=tvEnUso(t.ip),M=(D.teles||{})[t.ip]||{},P=M.paso,cls=!ob&&TL().regTeles?tvClsHTML(t.ip):'';
+    LT.filter(t=>g==='todo'||tvGrupo(t.ip)===g).map(t=>{const viv=S.tvVivo[t.ip],ok=tvOk(t.ip),sam=t.marca==='Samsung',gtv=t.marca==='Google TV',rok=t.marca==='Roku',uso=tvEnUso(t.ip),M=(D.teles||{})[t.ip]||{},P=M.paso,cls=!ob&&TL().regTeles?tvClsHTML(t.ip):'';
       const bts=(T.pin===t.ip||cls?'':'<button class="btn '+(ok?'ghost ':'')+'sm" data-tvver="'+esc(t.ip)+'"'+(T.busy?' disabled':'')+'>'+(T.busy===t.ip?'Conectando…':ok?'Probar conexión':'Conectar')+'</button>')+
       (!ob&&!cls&&ok&&TL().regTeles&&tvFija(M)?'<button class="btn ghost sm" data-tvusar="'+esc(t.ip)+'">'+(M.usar&&!D.regOff?'Dejar de usarla':'Usarla para marcar')+'</button><button class="btn ghost sm" data-tvpasar="'+esc(t.ip)+'">Es de paso</button>':'')+
       (!ob&&!cls&&ok&&TL().regTeles&&P&&P.act?'<button class="btn ghost sm" data-tvfin="'+esc(t.ip)+'">Terminar</button>':'')+
@@ -3319,7 +3327,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     if(v==='paso'){C[ip]=2;render()}
     else if(v==='casa'){if(tvFijasUsadas(ip).some(([k,x])=>x.marca===m.marca)){C[ip]=3;render()}else tvCasa(ip)}
     else if(v==='mas')tvCasa(ip);else if(v.startsWith('r:'))tvCasa(ip,v.slice(2));
-    else if(/^d\d$/.test(v))tvPaso(ip,+v.slice(1));else if(v==='no'){delete C[ip];render()}
+    else if(/^d\d$/.test(v))tvPaso(ip,+v.slice(1));else if(v==='no'){delete C[ip];T.modoPaso=false;render()}
     return}
   if(d.regpok!=null){D.regPel=(D.regPel||[]).filter(z=>z.id!==d.regpok);save();render();return}
   if(d.regpdes!=null){const h=(D.regPel||[]).find(z=>z.id===d.regpdes);if(h){const x=pelEn(h.pid);if(x)delete x.vista;D.regPel=D.regPel.filter(z=>z!==h);save();render();regDatosEnviar()}return}
@@ -3493,7 +3501,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     case 'addplat':S.addPlat=true;render();setTimeout(()=>{const e=document.querySelector('[data-ns]');if(e)e.scrollIntoView({block:'center',behavior:'smooth'})},80);break;
     case 'widfondo':D.widFondo=d.v;save();render();widNativo();toast('Listo: el widget se actualiza en un momento');break;
     
-    case 'tvbuscar':tvBuscar();break;
+    case 'tvbuscar':tvBuscar();break;case 'tvbuscarpaso':tvBuscar(true);break;
      case 'ajvolver':S.aj=null;render();scrollTo(0,0);break;
      case 'depeqok':S.depEq=null;render();scheduleNotifs();toast('Listo: te aviso de esos partidos');break;
      case 'gtvcod':gtvCodigo();break;
