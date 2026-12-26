@@ -21,6 +21,9 @@
      "margen": 1,
      "pruebaCorta": 1
     }
+   },
+   "alta": {
+    "url": "https://tv.apple.com/"
    }
   },
   "crunchyroll": {
@@ -43,6 +46,9 @@
      "margen": 1,
      "pruebaCorta": 1
     }
+   },
+   "alta": {
+    "url": "https://www.crunchyroll.com/premium"
    }
   },
   "disney": {
@@ -70,6 +76,9 @@
     "meli": {
      "incl": 1
     }
+   },
+   "alta": {
+    "url": "https://www.disneyplus.com/es-ar"
    }
   },
   "hbo": {
@@ -101,6 +110,9 @@
      "pct": 30,
      "url": "https://www.mercadolibre.com.ar/suscripciones/max"
     }
+   },
+   "alta": {
+    "url": "https://www.hbomax.com/"
    }
   },
   "netflix": {
@@ -123,6 +135,9 @@
    "baja": {
     "nota": "Netflix tiene “Pausar por 1 mes” en Cuenta → Cancelar membresía: seguís viendo hasta la fecha de cobro y no te cobra el mes siguiente. Para rotar es más cómodo que cancelar.",
     "url": "https://www.netflix.com/cancelplan"
+   },
+   "alta": {
+    "url": "https://www.netflix.com/signup"
    }
   },
   "paramount": {
@@ -149,6 +164,9 @@
     "meli": {
      "pct": 30
     }
+   },
+   "alta": {
+    "url": "https://www.paramountplus.com/"
    }
   },
   "prime": {
@@ -163,6 +181,9 @@
    "baja": {
     "nota": "Al cancelar Prime elegí terminar al final del período. Si tocás “Finalizar mis beneficios”, se corta en el momento. Si no lo usaste en el período, Amazon puede devolverte el mes.",
     "url": "https://www.primevideo.com/settings"
+   },
+   "alta": {
+    "url": "https://www.primevideo.com/"
    }
   }
  },
