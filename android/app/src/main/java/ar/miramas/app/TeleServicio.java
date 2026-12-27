@@ -512,7 +512,7 @@ public class TeleServicio extends Service {
         } else if (hayPaso()) txt = "Escuchando la tele de paso: anoto lo que veas";
         else if (lejos()) txt = "Estás fuera de casa: vuelvo a escuchar tus teles cuando vuelvas";
         else if (enVentana(now)) txt = "Escuchando la tele: anoto lo que veas";
-        else txt = "Fuera de tu horario: reviso la tele cada 10 minutos";
+        else txt = "Fuera de tu horario";  // revisa la tele cada 10 minutos (SONDEO)
         String clave = canal + "|" + tit + "|" + txt + "|" + ic + "|" + cuando;
         if (!forzar && clave.equals(ultClave)) return null;
         ultClave = clave;
