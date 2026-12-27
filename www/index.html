@@ -405,6 +405,7 @@ const resumenUrl=x=>'https://www.youtube.com/results?search_query='+encodeURICom
 function irPedido(){widPend();try{if(TL()&&TL().ir)TL().ir().then(r=>{const v=r&&r.ir||'';if(!v||obEs())return;
   const ir=h=>{if(location.hash==='#'+h)route();else location.hash=h};
   if(v==='hoy'){hoyAbrir();return}
+  if(v==='inicio'){ir('inicio');return}
   if(v==='tele'){S.aj='tele';S.info=null;S.det=null;ir('ajustes');setTimeout(()=>{scrollTo(0,0);regLeer()},300);return}
   if(v==='vuelven'){S.qr=false;ir('vuelven')}
   else if(v==='descubrir'){S.info=null;ir('descubrir')}
@@ -507,7 +508,12 @@ function renRevisar(){const hoy=today();let ch=false;
 const renPend=x=>!!(x&&x.renDesde&&x.rot&&!x.baja&&!x.pausa);
 function renTxt(x){const N=esc(subInfo(x).n),d=x.renDesde;return '<b>'+(x.renPrueba?'Tu prueba gratis de '+N+' terminó el '+fDM(d):d===today()?'Hoy le tocaba renovarse a '+N:N+' se renovaba el '+fDM(d))+'.</b> ¿Se renovó o pudiste darla de baja?'}
 const renBtns=i=>'<button class="btn sm" data-act="renok" data-i="'+i+'">Se renovó</button><button class="btn ghost sm" data-act="renbaja" data-i="'+i+'">Pude darla de baja</button>';
-function subVencidas(){let ch=renRevisar();D.watch.forEach(w=>{if(w.extra&&today()>w.extra){delete w.extra;ch=true}});D.subs.forEach(x=>{if(x.rot&&x.baja&&x.alta&&today()>subCorte(x)){promoPerder(x);x.pausa=true;delete x.alta;delete x.baja;delete x.bajaSF;delete x.hasta;delete x.retHecha;ch=true}});if(ch)save()}
+/* plataforma que rotás con día de cobro pero sin fecha de alta: el día de la baja queda anotado el primer día que toca (si no, sería "hoy" todos los días) */
+function bajaAnclar(){let ch=false;const hoy=today();
+  D.subs.forEach(x=>{if(x.alta||x.baja||x.pausa||!x.rot||!x.renueva||x.prueba){if(x.bjDesde){delete x.bjDesde;ch=true}return}
+    if(x.bjDesde&&x.bjDesde.c>=hoy&&x.bjDesde.c===proxRenov(x,hoy))return;let b=null;try{b=bajaInfo(x)}catch(e){}
+    if(b&&b.m<=1&&b.f===hoy){x.bjDesde={f:hoy,c:b.corte};ch=true}else if(x.bjDesde){delete x.bjDesde;ch=true}});return ch}
+function subVencidas(){let ch=renRevisar();try{if(bajaAnclar())ch=true}catch(e){}D.watch.forEach(w=>{if(w.extra&&today()>w.extra){delete w.extra;ch=true}});D.subs.forEach(x=>{if(x.rot&&x.baja&&x.alta&&today()>subCorte(x)){promoPerder(x);x.pausa=true;delete x.alta;delete x.baja;delete x.bajaSF;delete x.hasta;delete x.retHecha;ch=true}});if(ch)save()}
 /* Descubrir: + agrega solo cuando elegís una opción; ✓ la saca (con Deshacer) */
 function addBtn(k,id,n){const w=D.watch.find(z=>k==='d'?z.tvm===id:z.tmdb===id),en=w&&!w.prov?w:null,pend=w&&w.prov&&S.donde===w.id;
   if(en||(k==='d'&&D.series.some(z=>z.tvm===id)))return en&&en.visto?'<button class="add" disabled aria-label="'+esc(n)+' ya la viste">'+ico('check',16)+'</button>':'<button class="add on" data-dquitar="'+k+id+'" aria-label="Sacar '+esc(n)+' de tu lista">'+ico('check',16)+'</button>';
@@ -610,57 +616,66 @@ const NAT=(()=>{const C=window.Capacitor;if(!C||!C.isNativePlatform||!C.isNative
 const hid=s=>{let h=7;for(const c of s)h=(h*31+c.charCodeAt(0))|0;return Math.abs(h)%2000000000+1};
 function notifPlan(){const out=[],now=Date.now(),at=(f,h)=>{const d=dObj(f);d.setHours(h||10,0,0,0);return d};
   const add=(key,f,title,body,extra)=>{const d=at(f);if(d.getTime()>now+60000)out.push({id:hid(key),title,body,extra,isExactNotification:false,schedule:{at:d,allowWhileIdle:true}})};
+  /* las de bajas y cobros van a la hora de tus avisos */
+  const atH=f=>{const hm=horaAviso().split(':').map(Number),d=dObj(f);d.setHours(hm[0],hm[1],0,0);return d},addH=(key,f,title,body,extra)=>{const d=atH(f);if(d.getTime()>now+60000)out.push({id:hid(key),title,body,extra,isExactNotification:false,schedule:{at:d,allowWhileIdle:true}})};
+  try{if(bajaAnclar())setTimeout(save,0)}catch(e){}
   D.series.forEach(x=>{const P=x.prox;if(!P||!P.f)return;const nueva=!+x.ult&&!P.peli,t=P.peli?'La película de '+x.t+' ('+(P.t||'')+')':nueva?x.t:'Temporada '+(P.temp||+x.ult+1)+' de '+x.t;const plan=serPlan(x).replace(/<[^>]+>/g,'');
     const rec=+x.ult>=1&&!P.peli,semanal=P.fin&&P.fin>P.f;
-    if(!notiOn('estrenos'))return;const f1=addD(P.f,0,-(+D.avisoEstreno||7));if(!(P.fv&&entreD(P.fv,f1)<4))add('se1'+x.id+P.f,addD(P.f,0,-(+D.avisoEstreno||7)),t+(nueva||P.peli?' se estrena el ':' sale el ')+fDM(P.f),plan+(rec?' ¿Te acordás cómo terminó? Tocá para ver un resumen de la temporada '+x.ult+'.':''),rec?{url:resumenUrl(x)}:undefined);
+    if(!notiOn('estrenos'))return;const f1=addD(P.f,0,-(+D.avisoEstreno||7));if(!(P.fv&&entreD(P.fv,f1)<4))add('se1'+x.id+P.f,addD(P.f,0,-(+D.avisoEstreno||7)),t+(nueva||P.peli?' se estrena el ':' sale el ')+fDM(P.f),plan+(rec?' ¿Te acordás cómo terminó? Tocá para ver un resumen de la temporada '+x.ult+'.':''),rec?{url:resumenUrl(x)}:{hash:'vuelven'});
     if(semanal&&!P.peli){let pp=null;try{pp=PL().cfg?planCalc().pasos.find(q=>q.estr&&q.estr.id===x.id):null}catch(e){}const ya=D.subs.some(z=>z.svc===x.svc&&!z.rot&&!z.pausa)||(pp&&pp.start<P.fin);
-      add('sef'+x.id+P.fin,P.fin,t+': ¡ya salió completa!',ya?'Ya salieron todos los capítulos.':'Es el momento de verla de corrido: activá '+svcName(x.svc)+' y aprovechá el mes entero.')}
-    else add('se0'+x.id+P.f,P.f,t+(nueva||P.peli?': ¡se estrena hoy!':': ¡sale hoy!'),semanal?'Sale de a un capítulo por semana: '+plan:plan)});
+      add('sef'+x.id+P.fin,P.fin,t+': ¡ya salió completa!',ya?'Ya salieron todos los capítulos.':'Es el momento de verla de corrido: activá '+svcName(x.svc)+' y aprovechá el mes entero.',{hash:'vuelven'})}
+    else add('se0'+x.id+P.f,P.f,t+(nueva||P.peli?': ¡se estrena hoy!':': ¡sale hoy!'),semanal?'Sale de a un capítulo por semana: '+plan:plan,{hash:'vuelven'})});
   {const hm=horaAviso().split(':').map(Number),hAt=f=>{const d=dObj(f);d.setHours(hm[0],hm[1],0,0);return d};
-    D.subs.forEach(x=>{if(!x.rot||x.baja||x.pausa||!notiOn('bajas'))return;const nm=subInfo(x).n,q=(f,b)=>{let d=hAt(f);if(d.getTime()<=now+60000)d=hAt(addD(today(),0,1));if(f>=today()||renPend(x))out.push({id:hid('rq'+nm+(x.renDesde||f)),title:nm+': ¿se renovó o pudiste darla de baja?',body:b+' Contame en Mirá+ así sigo bien con las fechas.',extra:{hash:'inicio'},isExactNotification:false,schedule:{at:d,allowWhileIdle:true}})};
-      if(renPend(x))q(today(),x.renPrueba?'Terminó tu prueba gratis.':'Le tocaba renovarse el '+fDM(x.renDesde)+'.');
-      else if(x.prueba)q(addD(x.prueba,0,1),'Terminó tu prueba gratis.');
-      else if(x.alta&&!subComp(x)&&subCorte(x))q(subCorte(x),'Hoy le tocaba renovarse.')})}
+    /* "¿Se renovó o pudiste darla de baja?": el día del cobro y el siguiente; después la pregunta queda solo arriba en Inicio */
+    D.subs.forEach(x=>{if(!x.rot||x.baja||x.pausa||!notiOn('bajas'))return;const nm=subInfo(x).n,rp=renPend(x),pr=rp?!!x.renPrueba:!!x.prueba;
+      const f0=rp?(x.renPrueba?addD(x.renDesde,0,1):x.renDesde):x.prueba?addD(x.prueba,0,1):x.alta&&!subComp(x)?subCorte(x):'';if(!f0)return;
+      [f0,addD(f0,0,1)].forEach((g,i)=>{const d=hAt(g);if(d.getTime()>now+60000)out.push({id:hid('rq'+nm+f0+i),title:nm+': ¿se renovó o pudiste darla de baja?',body:(pr?'Terminó tu prueba gratis.':(i?'Ayer':'Hoy')+' le tocaba renovarse.')+' Contame en Mirá+ así sigo bien con las fechas.',extra:{hash:'inicio'},isExactNotification:false,schedule:{at:d,allowWhileIdle:true}})})})}
   D.subs.forEach(x=>{const f=subCorte(x),nm=subInfo(x).n;
     /* con el descuento que aceptaste: avisar para darse de baja antes de que cobren el precio completo */
-    if(retActivo(x)&&notiOn('bajas')){const af=addD(x.hasta,0,-1);add('rb'+nm+x.hasta,addD(af,0,-2),'Date de baja de '+nm+' antes del '+fDM(af),'Termina el descuento que aceptaste: el '+fDM(x.hasta)+' te cobrarían '+fmt(subFin(x))+'. Probá: capaz te ofrecen otro.');add('rb0'+nm+x.hasta,af,'Hoy date de baja de '+nm,'Mañana te cobrarían '+fmt(subFin(x))+'. Si te ofrecen otro descuento, cargalo en Mirá+.')}
+    if(retActivo(x)&&notiOn('bajas')){const af=addD(x.hasta,0,-1),u=bajaUrl(x),ex=u?{url:u}:{hash:'inicio'},ir=u?' Tocá para ir a la página de baja.':'';addH('rb'+nm+x.hasta,addD(af,0,-2),'Date de baja de '+nm+' antes del '+fDM(af),'Termina el descuento que aceptaste: el '+fDM(x.hasta)+' te cobrarían '+fmt(subFin(x))+'. Probá: capaz te ofrecen otro.'+ir,ex);addH('rb0'+nm+x.hasta,af,'Hoy date de baja de '+nm,'Mañana te cobrarían '+fmt(subFin(x))+'. Si te ofrecen otro descuento, cargalo en Mirá+.'+ir,ex)}
     if(notiOn('cortes')&&x.baja&&f&&!(x.bajaSF&&!x.hasta)&&!retActivo(x)){const pw=pend(x.svc);if(pw.length){const tl=pw.slice(0,3).map(w=>w.t).join(', ');
-      add('c7'+nm+f,addD(f,0,-(+D.aviso||7)),nm+' se corta el '+fDM(f),'Te falta ver: '+tl+'.');add('c2'+nm+f,addD(f,0,-2),nm+' se corta en 2 días','Te falta: '+tl+'. Si no llegás, reactivala antes del '+fDM(f)+'.')}}
-    if(x.promo&&!x.baja&&notiOn('promos')&&!(()=>{try{const b=bajaInfo(x);return b&&b.corte&&b.corte.slice(0,7)<=addM(promoFin(x),1)}catch(e){return false}})()){const fk=promoFin(x);add('p'+nm+fk,fk+'-01',x.promo.ret?'Termina tu descuento de '+nm:'Termina tu promo de '+nm,'Desde '+lab(addM(fk,1))+' vuelve a '+fmt(subFin(x))+' por mes.'+(x.promo.ret?' Si te toca darte de baja, probá: capaz te lo ofrecen otra vez.':''))}});
+      add('c7'+nm+f,addD(f,0,-(+D.aviso||7)),nm+' se corta el '+fDM(f),'Te falta ver: '+tl+'.',{hash:'inicio'});add('c2'+nm+f,addD(f,0,-2),nm+' se corta en 2 días','Te falta: '+tl+'. Si no llegás, reactivala antes del '+fDM(f)+'.',{hash:'inicio'})}}
+    if(x.promo&&!x.baja&&notiOn('promos')&&!(()=>{try{const b=bajaInfo(x);return b&&b.corte&&b.corte.slice(0,7)<=addM(promoFin(x),1)}catch(e){return false}})()){const fk=promoFin(x);add('p'+nm+fk,fk+'-01',x.promo.ret?'Termina tu descuento de '+nm:'Termina tu promo de '+nm,'Desde '+lab(addM(fk,1))+' vuelve a '+fmt(subFin(x))+' por mes.'+(x.promo.ret?' Si te toca darte de baja, probá: capaz te lo ofrecen otra vez.':''),{hash:'plataformas'})}});
   {const hm=horaAviso().split(':').map(Number);if(notiOn('bajas'))out.unshift(...bajaNotifs(now,f=>{const d=dObj(f);d.setHours(hm[0],hm[1],0,0);return d}));if(notiOn('depTemp'))out.unshift(...depNotifs(now,f=>{const d=dObj(f);d.setHours(hm[0],hm[1],0,0);return d}))}
   if(notiOn('depPart'))out.unshift(...depEvNotifs(now));if(notiOn('hab'))out.push(...habNotifs(now));
-  try{pelNotifs(add,planCalc());if(notiOn('pelis'))(D.pelLlego||[]).forEach(x=>{if(now-x.ts<10*6e4)out.unshift({id:hid('pl'+x.id),title:'“'+x.t+'” llegó a '+svcName(x.svc),body:'Ya se puede ver en streaming. Mirá en Mi lista › Películas cuándo te conviene verla.',isExactNotification:false,schedule:{at:new Date(now+90000),allowWhileIdle:true}})})}catch(e){}
+  try{pelNotifs(add,planCalc())}catch(e){}
   return planNotifs(now).concat(notiOn('anual')?anualNotifs(now):[],out).sort((a,b)=>+new Date(a.schedule.at)-+new Date(b.schedule.at)).slice(0,60)}
 /* Avisos del plan: a la hora que eligió el usuario */
 function hoyAbrir(){S.hoy=1;S.hoyN={};if(location.hash==='#hoy')render();else location.hash='hoy'}
 function horaAviso(){return PL().resp||'22:00'}
-function anualNotifs(now){const out=[];D.subs.filter(x=>x.anual&&x.anual.vence&&!x.rot).forEach(x=>{const f=addD(x.anual.vence,0,-7),d=new Date(f+'T10:00:00');if(d.getTime()>now+60000)out.push({id:hid('anual'+x.svc+x.anual.vence),title:'Tu plan anual de '+svcName(x.svc)+' se renueva el '+fDM(x.anual.vence),body:'Si no la vas a seguir usando, date de baja antes para que no te cobren otro año.',extra:{url:bajaUrl(x)||''},isExactNotification:false,schedule:{at:d,allowWhileIdle:true}})});return out}
+/* la pregunta de la noche la hace la parte nativa (también sin tele); el seguimiento de la tele, si está andando */
+const natPreg=()=>!!(TL()&&TL().regDatos),teleSigue=()=>!!(D.teleReg||D.teleSam||D.teleGtv||D.teleRoku)&&!D.regOff;
+/* último día en que marcaste algo de esa serie, y el último día con algo visto (o el último cambio en la lista) */
+const ultMarca=w=>{const LS=PL().logSer||{};let u='';Object.keys(LS).forEach(k=>{if(k>u&&(LS[k]||[]).includes(w.id))u=k});return u};
+const ultVisto=w=>{const m=ultMarca(w),v=w.vf||today();return m>v?m:v};
+function anualNotifs(now){const out=[];D.subs.filter(x=>x.anual&&x.anual.vence&&!x.rot).forEach(x=>{const f=addD(x.anual.vence,0,-7),hm=horaAviso().split(':').map(Number),d=dObj(f);d.setHours(hm[0],hm[1],0,0);if(d.getTime()>now+60000)out.push({id:hid('anual'+x.svc+x.anual.vence),title:'Tu plan anual de '+svcName(x.svc)+' se renueva el '+fDM(x.anual.vence),body:'Si no la vas a seguir usando, date de baja antes para que no te cobren otro año.',extra:bajaUrl(x)?{url:bajaUrl(x)}:{hash:'plataformas'},isExactNotification:false,schedule:{at:d,allowWhileIdle:true}})});return out}
 function planNotifs(now){const P=PL(),out=[];if(!P.cfg)return out;const hm=horaAviso().split(':').map(Number);
   const at=f=>{const d=dObj(f);d.setHours(hm[0],hm[1],0,0);return d};
-  const L=ahoraList().L.filter(x=>x.tvm&&restEps(x).n>0);
+  const L=ahoraList().L.filter(x=>x.tvm&&restEps(x).n>0),nat=natPreg(),LS=PL().logSer||{};
   for(let i=0;i<7&&L.length&&P.aviso;i++){const f=addD(today(),0,i),d=at(f);if(d.getTime()<=now+60000)continue;
-    if(D.teleReg||D.teleSam){if(d.getDay()===0&&notiOn('rev')&&revSinConf())out.push({id:hid('rev'+f),title:'¿Vamos bien con el seguimiento?',body:'Revisá en un minuto los episodios de esta semana: si alguno no coincide, lo corregís ahí.',extra:{hash:'revisar'},isExactNotification:false,schedule:{at:d,allowWhileIdle:true}});continue} /* con la tele conectada pregunta el propio seguimiento */
-    if(L.length>3){out.push({id:hid('am'+f),title:'¿Qué estuviste mirando?',body:'Tocá y marcá tus '+L.length+' series en un toque.',extra:{hoy:1},isExactNotification:false,schedule:{at:d,allowWhileIdle:true}});continue}
-    /* una notificación por serie: cada una con sus botones, así no hay dudas de a cuál corresponde */
-    L.forEach(x=>{const nx=x.prog&&x.prog.t?'Ibas por el episodio '+(x.prog.v+1)+'. ':'';
+    if(nat||teleSigue()){if(teleSigue()&&d.getDay()===0&&notiOn('rev')&&revSinConf())out.push({id:hid('rev'+f),title:'¿Vamos bien con el seguimiento?',body:'Revisá en un minuto los episodios de esta semana: si alguno no coincide, lo corregís ahí.',extra:{hash:'revisar'},isExactNotification:false,schedule:{at:d,allowWhileIdle:true}});continue} /* la pregunta de la noche la hace el celular (Pregunta.java): una sola, y "No vi nada" no abre la app */
+    /* sin la parte nativa: una sola por noche, sin lo que ya marcaste ese día ni lo que hace más de una semana que no ves */
+    const Q=L.filter(x=>!(i===0&&(LS[f]||[]).includes(x.id))&&entreD(ultVisto(x),f)<=7);if(!Q.length)continue;
+    if(Q.length>1){out.push({id:hid('am'+f),title:'¿Qué viste hoy?',body:nombres(Q.map(x=>x.t))+'. Tocá para marcar lo que viste.',extra:{hoy:1},isExactNotification:false,schedule:{at:d,allowWhileIdle:true}});continue}
+    Q.forEach(x=>{const nx=x.prog&&x.prog.t?'Ibas por el episodio '+(x.prog.v+1)+'. ':'';
       const quedan=x.tvm?restEps(x).n:0;out.push({id:hid('am'+f+x.id),title:quedan===1?'¿Viste el último capítulo de '+x.t+'?':'¿Viste '+x.t+'?',body:quedan===1?'Si lo viste, la doy por terminada y te pregunto con cuál seguís.':nx+(quedan===2?'Te quedan 2 capítulos. ':'')+'Tocá cuántos episodios viste. Si no viste, ignorala.',actionTypeId:quedan===1?'ver1':quedan===2?'ver2':'ver',group:'diario',extra:{wid:x.id},isExactNotification:false,schedule:{at:d,allowWhileIdle:true}})})}
-  const p=planCalc().pasos,a=p[0],b=p[1];
-  if(notiOn('plan')&&a&&b&&a.ok){const f=addD(a.finish,0,-3),d=at(f);if(d.getTime()>now+60000)out.push({id:hid('pf'+a.svc+a.finish),title:'Terminás lo de '+svcName(a.svc)+' en 3 días',body:'Después sigue '+svcName(b.svc)+': activala el '+fDM(b.start)+(b.ok?' y dala de baja ese mismo día.':'; esa no la des de baja enseguida, necesitás unos '+pl(b.meses,'mes','meses')+'.'),isExactNotification:false,schedule:{at:d,allowWhileIdle:true}})}
-  if(notiOn('plan'))p.slice(0,4).forEach(q=>{if(q.actual||q.activa||q.ren||q.estr||q.start<=today())return;const d=at(q.start);if(d.getTime()>now+60000)out.push({id:hid('pa'+q.svc+q.start),title:'Hoy activá '+svcName(q.svc),body:'Para ver '+nombres(q.it.map(w=>w.t))+'.'+(q.ok?' Date de baja ese mismo día: la seguís viendo hasta el '+fDM(q.fin)+'.':' Necesitás unos '+pl(q.meses,'mes','meses')+': no la des de baja enseguida.'),extra:{hash:'plan'},isExactNotification:false,schedule:{at:d,allowWhileIdle:true}})});
-  if(notiOn('plan'))p.slice(0,3).forEach((q,i)=>{if(i===0&&q.actual||q.ok||q.dos)return;const f=addD(q.start,0,-2),d=at(f);if(d.getTime()>now+60000)out.push({id:hid('pn'+q.svc+q.start),title:'Con un mes de '+svcName(q.svc)+' no te alcanza',body:'Tenés '+pl(q.eps,'episodio')+' pendientes: a tu ritmo necesitás unos '+q.need+' días. Mirá las opciones en el plan.',extra:{hash:'plan'},isExactNotification:false,schedule:{at:d,allowWhileIdle:true}})});
+  const p=planCalc().pasos,a=p[0],b=p[1],at10=f=>{const d=dObj(f);d.setHours(10,0,0,0);return d};
+  if(notiOn('plan')&&a&&b&&a.ok){const f=addD(a.finish,0,-3),d=at10(f);if(d.getTime()>now+60000)out.push({id:hid('pf'+a.svc+a.finish),title:'Terminás lo de '+svcName(a.svc)+' en 3 días',body:b.actual||b.activa||b.ren||b.start<=today()?'Después seguís con '+svcName(b.svc)+', que ya la tenés.':'Después sigue '+svcName(b.svc)+': activala el '+fDM(b.start)+(b.ok?' y dala de baja ese mismo día.':'; esa no la des de baja enseguida, necesitás unos '+pl(b.meses,'mes','meses')+'.'),extra:{hash:'plan'},isExactNotification:false,schedule:{at:d,allowWhileIdle:true}})}
+  if(notiOn('plan'))p.slice(0,4).forEach(q=>{if(q.actual||q.activa||q.ren||q.estr||q.start<=today())return;const d=at10(q.start);if(d.getTime()>now+60000)out.push({id:hid('pa'+q.svc+q.start),title:'Hoy activá '+svcName(q.svc),body:'Para ver '+nombres(q.it.map(w=>w.t))+'.'+(q.ok?' Date de baja ese mismo día: la seguís viendo hasta el '+fDM(q.fin)+'.':' Necesitás unos '+pl(q.meses,'mes','meses')+': no la des de baja enseguida.'),extra:{hash:'plan'},isExactNotification:false,schedule:{at:d,allowWhileIdle:true}})});
+  if(notiOn('plan'))p.slice(0,3).forEach((q,i)=>{if(i===0&&q.actual||q.ok||q.dos)return;const f=addD(q.start,0,-2),d=at10(f);if(d.getTime()>now+60000)out.push({id:hid('pn'+q.svc+q.start),title:'Con un mes de '+svcName(q.svc)+' no te alcanza',body:'Tenés '+pl(q.eps,'episodio')+' pendientes: a tu ritmo necesitás unos '+q.need+' días. Mirá las opciones en el plan.',extra:{hash:'plan'},isExactNotification:false,schedule:{at:d,allowWhileIdle:true}})});
   return out}
 async function alarmaLeer(){if(!NAT||!NAT.ALM)return;try{const r=await NAT.ALM.proxima();if(r&&r.t){const d=new Date(+r.t);S.alarma=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}else S.alarma=null}catch(e){}}
 async function marcarSig(wid,n){const x=D.watch.find(z=>z.id===wid);if(!x||!x.tvm)return;try{const E=await epLoad(x.tvm),v=new Set(x.vistos||[]),nx=aired(E).filter(e=>!v.has(e.id)).slice(0,n);nx.forEach(e=>v.add(e.id));x.vistos=[...v];logVistos(nx.length,x);progUpd(x,E);x.progd=today();const fue=aVuelven(x,E);save();render();scheduleNotifs();if(nx.length&&!fue)toast('Marqué '+pl(nx.length,'episodio')+' de '+x.t)}catch(e){toast('No pude marcarlo: abrí la serie y marcalo a mano')}}
 if(LN)try{LN.registerActionTypes({types:[{id:'ver',actions:[{id:'marcar',title:'Marcar capítulos',foreground:true},{id:'no',title:'No vi nada'}]},{id:'ver2',actions:[{id:'marcar',title:'Marcar capítulos',foreground:true},{id:'no',title:'No vi nada'}]},{id:'ver1',actions:[{id:'si',title:'Sí, lo vi'},{id:'no',title:'No'}]}]});
-  LN.addListener('localNotificationActionPerformed',ev=>{const n=ev.notification||{},ex=n.extra||{},a=ev.actionId;if((ex.wid||ex.hoy)&&a!=='tap')hoyResp();if(ex.wid){S.marcaNotif=a!=='tap';setTimeout(()=>S.marcaNotif=false,8000);if(a==='si')marcarSig(ex.wid,1);else if(a==='dos')marcarSig(ex.wid,2);else if(a==='tres')marcarSig(ex.wid,3);else if(a==='tap'||a==='marcar')hoyAbrir()}else if(ex.hoy&&a==='tap')hoyAbrir();else if(ex.url&&a==='tap'){location.hash='inicio';setTimeout(()=>abrirUrl(ex.url),400)}else if(ex.hash&&a==='tap')location.hash=ex.hash})}catch(e){}
+  LN.addListener('localNotificationActionPerformed',ev=>{const n=ev.notification||{},ex=n.extra||{},a=ev.actionId;if((ex.wid||ex.hoy)&&a!=='tap')hoyResp();if(ex.wid){S.marcaNotif=a!=='tap';setTimeout(()=>S.marcaNotif=false,8000);if(a==='si')marcarSig(ex.wid,1);else if(a==='dos')marcarSig(ex.wid,2);else if(a==='tres')marcarSig(ex.wid,3);else if(a==='tap'||a==='marcar')hoyAbrir()}else if(ex.hoy&&a==='tap')hoyAbrir();else if(ex.url&&a==='tap'){location.hash='inicio';setTimeout(()=>abrirUrl(ex.url),400)}else if(a==='tap'){/* cada una abre donde está lo que avisa; si no dice, Inicio */const h=ex.hash||'inicio';if(ex.pvt)S.pvt=ex.pvt;if(location.hash==='#'+h)route();else location.hash=h}})}catch(e){}
 /* ===== todos los avisos de la app, para prenderlos y apagarlos uno por uno en Ajustes > Notificaciones ===== */
 const notiOn=k=>!(D.noti&&D.noti[k]===false);
 const NOTI=[
- ['TUS SERIES',[['diario','Preguntarme qué vi','Todos los días, para marcar los episodios.'],['estrenos','Estrenos de lo que esperás','Unos días antes y el día que sale.'],['novedades','Novedades de Vuelven','Temporada confirmada, fecha de estreno o que la serie terminó.']]],
- ['PLATAFORMAS Y PLAN',[['plan','Qué activar y cuándo','Cuando estás por terminar una plataforma y qué sigue.'],['bajas','Cuándo darte de baja','El día justo para que no te cobren de nuevo.'],['cortes','Se corta con cosas pendientes','Si dejaste de pagar y te falta ver algo.'],['promos','Fin de una promo','El mes en que vuelve al precio normal.'],['anual','Renovación del plan anual','Una semana antes de que te cobren otro año.']]],
- ['PELÍCULAS',[['pelis','Películas','Cuando llegan a una plataforma y cuándo verlas.']]],
+ ['TUS SERIES',[['diario','Preguntarme qué vi','Una vez por noche, con todo lo que estás viendo.'],['estrenos','Estrenos de lo que esperás','Unos días antes y el día que sale.'],['novedades','Novedades de Vuelven','Temporada confirmada, fecha de estreno o que la serie terminó.']]],
+ ['PLATAFORMAS Y PLAN',[['plan','Qué activar y cuándo','Cuando estás por terminar una plataforma y qué sigue.'],['bajas','Cuándo darte de baja','El día que toca, un recordatorio y el último día antes del cobro.'],['cortes','Se corta con cosas pendientes','Si dejaste de pagar y te falta ver algo.'],['promos','Fin de una promo','El mes en que vuelve al precio normal.'],['anual','Renovación del plan anual','Una semana antes de que te cobren otro año.']]],
+ ['PELÍCULAS',[['pelis','Películas','El día que tenés la plataforma para verlas.']]],
  ['DEPORTES',[['depPart','Partidos y carreras','De los deportes y equipos que seguís.'],['depTemp','Temporadas','Cuándo arranca y termina, y cambios de derechos.']]],
- ['TU TELE',[['teleVer','Cuando empezás a mirar','Un aviso de unos segundos arriba de la pantalla, sin sonido: “Viendo Apple TV”.'],['hab','Antes de tu horario de series','Un rato antes de que te sientes a ver.'],['teleMarc','Episodios marcados por la tele','Lo que la tele anotó, y si tengo una duda.'],['telePreg','Si la tele no registró una serie','Por si la viste en otro lado.'],['rev','Revisión semanal del seguimiento','Los domingos, para corregir si algo no coincide.']]]];
+ ['TU TELE',[['teleVer','Cuando empezás a mirar','Un aviso de unos segundos arriba de la pantalla, sin sonido: “Viendo Apple TV”.'],['hab','Antes de tu horario de series','Una hora antes de que te sientes a ver.'],['teleMarc','Episodios marcados por la tele','Lo que la tele anotó, y si tengo una duda.'],['telePreg','Si la tele no registró una serie','Por si la viste en otro lado.'],['rev','Revisión semanal del seguimiento','Los domingos, para corregir si algo no coincide.']]]];
 const notiVis=g=>g==='DEPORTES'?!!(D.dep||[]).length:g==='TU TELE'?!!(TL()&&(D.teleReg||D.teleSam||D.teleGtv||D.teleRoku)):true;
 const notiVal=k=>k==='diario'?!!PL().aviso:k==='depPart'?(D.depAviso||'ambos')!=='no'&&notiOn(k):k==='hab'?D.habAviso!==false&&notiOn(k):notiOn(k);
 let notTimer;function scheduleNotifs(){if(S.prueba)return;regDatosEnviar();if(!LN)return;clearTimeout(notTimer);notTimer=setTimeout(async()=>{try{
@@ -700,8 +715,8 @@ function vHoy(pd){const L=ahoraList().L.filter(x=>x.tvm&&restEps(x).n>0),N=S.hoy
     '<div class="acts"><button class="btn" data-act="hoyok">Listo</button><button class="btn ghost" data-act="hoyno">No vi nada</button></div></div>'}
 /* el aviso diario que no se contestó (deslizado o ignorado) queda pendiente en Inicio */
 function hoyPend(){const P=PL();if(!P.cfg||!P.aviso||!D.notifOk||S.hoy)return null;
-  /* con la tele conectada ese aviso no se manda (pregunta la tele, solo por lo que no registró), y si ya está la tarjeta de pausa no se repite */
-  if(D.teleReg||D.teleSam||vPausa())return null;const now=Date.now();if(!D.hoyResp){D.hoyResp=now;save();return null}
+  /* con el seguimiento de la tele andando se pregunta solo por lo que la tele no registró, y si ya está la tarjeta de pausa no se repite */
+  if(teleSigue()||vPausa())return null;const now=Date.now();if(!D.hoyResp){D.hoyResp=now;save();return null}
   const hm=horaAviso().split(':').map(Number),at=f=>{const d=dObj(f);d.setHours(hm[0],hm[1],0,0);return d.getTime()};
   let f=today();if(at(f)>now)f=addD(f,0,-1);const ult=at(f);if(ult<=D.hoyResp)return null;
   let f0=f;for(let i=0;i<30;i++){const g=addD(f0,0,-1);if(at(g)<=D.hoyResp)break;f0=g}
@@ -840,7 +855,7 @@ function vQuietas(){return quietas().slice(0,1).map(w=>'<div class="alert alp">'
 function terminada(x,avisar,dejo){if(!x||!PL().cfg)return;const eraAhora=x.ahora||ahoraList().L.some(w=>w.id===x.id);if(!eraAhora)return;
   x.ahora=false;const ya=D.despues&&D.watch.find(w=>w.id===D.despues&&!w.visto&&w!==x);if(ya){D.despues=null;ya.ahora=true;setTimeout(()=>{save();render();toast('Ahora seguís con '+ya.t+', como elegiste')},50);return}
   setTimeout(()=>{if(!sigueOps().length)return;D.sigue={t:x.t.replace(/\s*\(T\d+\)$/,''),f:today(),dejo:!!dejo};save();render();
-    if(avisar&&LN)LN.schedule({notifications:[{id:hid('sigue'+x.id),title:'Terminaste '+D.sigue.t+'. ¿Con cuál seguís?',body:'Tocá para elegir: te digo cuál conviene según tus plataformas.',extra:{hash:'inicio'},schedule:{at:new Date(Date.now()+3000)}}]}).catch(()=>{})},50)}
+    },50)}
 function sigueOps(){const A=new Set(D.watch.filter(w=>w.ahora&&!w.visto).map(w=>w.id)),rec=ahoraList(),r0=rec.auto&&rec.L[0];
   const W=D.watch.filter(w=>!w.visto&&!A.has(w.id)&&w.svc&&(restEps(w).n||w.tipo==='Película')).sort((a,b)=>(r0&&b.id===r0.id)-(r0&&a.id===r0.id)||(a.ord!=null?a.ord:1e9)-(b.ord!=null?b.ord:1e9)).map(w=>({w,rec:r0&&w.id===r0.id}));
   const V=vGrupos(D.series).salio.filter(x=>!x.prox.peli).map(x=>({s:x}));return W.slice(0,4).concat(V.slice(0,2))}
@@ -1034,11 +1049,10 @@ async function novCargar(force){if(!TMDB_OK||novBusy)return;if(NOV.d===today()&&
   /* lo nuevo, más lo de los últimos 30 días que ya tenías y todavía no se estrenó */
   const K=new Set(nu.map(z=>z.k)),viejos=NOV.it.filter(z=>!K.has(z.k)&&z.pub>=desde&&!(z.est&&z.est<=hoy)).map(z=>Object.assign(z,{mio:M[z.tp+':'+z.id]?1:0}));
   const primera=!NOV.d,L=nu.concat(viejos).sort((a,b)=>a.pub<b.pub?1:a.pub>b.pub?-1:b.mio-a.mio);
-  /* aviso: solo lo tuyo, tráiler de los últimos 2 días y una sola vez */
-  const av=primera?[]:L.filter(z=>z.mio&&!NOV.av[z.k]&&z.pub>=addD(hoy,0,-2));L.forEach(z=>{if(z.mio)NOV.av[z.k]=z.pub});
+  /* lo tuyo queda marcado como visto en Novedades (los tráilers se ven ahí, con la app abierta: no van como notificación) */
+  L.forEach(z=>{if(z.mio)NOV.av[z.k]=z.pub});
   Object.keys(NOV.av).forEach(k=>{if(NOV.av[k]<desde)delete NOV.av[k]});
-  NOV={d:hoy,it:L.slice(0,80),av:NOV.av};novGuardar();novBusy=false;if(S.route==='novedades')render();
-  if(av.length&&LN&&notiOn('novedades'))try{const pr=await LN.checkPermissions();if(pr.display==='granted')await LN.schedule({notifications:av.slice(0,3).map(z=>({id:hid('nvtr'+z.k),title:(z.teaser?'Teaser nuevo: ':'Tráiler nuevo: ')+z.n,body:(z.es&&!z.esp?'En español latino. ':z.es?'En español. ':'Subtitulado. ')+'Tocá para verlo.',extra:{hash:'novedades'}}))})}catch(e){}}
+  NOV={d:hoy,it:L.slice(0,80),av:NOV.av};novGuardar();novBusy=false;if(S.route==='novedades')render();}
 const hace=f=>{const d=entreD(f,today());return d<=0?'hoy':d===1?'ayer':'hace '+d+' días'};
 const MESC=['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT','NOV','DIC'];
 function vNov(){if(S.info)return vInfo();if(!TMDB_OK)return '<h1>Novedades</h1><p class="mut">Las novedades necesitan la conexión con TMDB.</p>';
@@ -1335,10 +1349,10 @@ function depAlerts(){const out=[],hoy=today();
   return out}
 function depNotifs(now,at){const out=[],ok=d=>d.getTime()>now+6e4;
   (D.dep||[]).forEach(id=>{const s=depBy(id);if(!s||!depSvcOps(s).length)return;const ps=depSvcOps(s).map(o=>svcName(o.svc));
-    depYs(s).forEach(t=>{const k=s.id+'-'+t.y;if(D.depAns&&D.depAns[k])return;const d=at(addD(t.d,0,-30));if(ok(d))out.push({id:hid('dq'+k),title:'¿Vas a ver '+s.n+' '+t.y+'?',body:'Arranca el '+fDM(t.d)+' en '+nombres(ps)+'. Contame en la app y armo el plan.',isExactNotification:false,schedule:{at:d,allowWhileIdle:true}})})});
-  depVent().forEach(w=>{const k=w.svc+w.desde,d1=at(addD(w.desde,0,-2));if(ok(d1))out.push({id:hid('ds'+k),title:'Arranca '+nombres(w.ns)+' el '+fDx(w.desde),body:'Activá '+wNom(w)+' antes de la primera fecha.',isExactNotification:false,schedule:{at:d1,allowWhileIdle:true}});
-    const d2=at(addD(w.hasta,0,1));if(ok(d2))out.push({id:hid('de'+k),title:'Terminó '+nombres(w.ns),body:'Si no tenés nada más para ver en '+svcName(w.svc)+', dala de baja.',isExactNotification:false,schedule:{at:d2,allowWhileIdle:true}})});
-  (D.dep||[]).forEach(id=>{const s=depBy(id);if(!s||!s.cambio||!s.cambio.desde)return;const d=at(addD(s.cambio.desde+'-01',0,-30));if(ok(d))out.push({id:hid('dc'+id+s.cambio.desde),title:'Cambian los derechos de '+s.n,body:s.cambio.txt,isExactNotification:false,schedule:{at:d,allowWhileIdle:true}})});
+    depYs(s).forEach(t=>{const k=s.id+'-'+t.y;if(D.depAns&&D.depAns[k])return;const d=at(addD(t.d,0,-30));if(ok(d))out.push({id:hid('dq'+k),title:'¿Vas a ver '+s.n+' '+t.y+'?',extra:{hash:'inicio'},body:'Arranca el '+fDM(t.d)+' en '+nombres(ps)+'. Contame en la app y armo el plan.',isExactNotification:false,schedule:{at:d,allowWhileIdle:true}})})});
+  depVent().forEach(w=>{const k=w.svc+w.desde,d1=at(addD(w.desde,0,-2));if(ok(d1))out.push({id:hid('ds'+k),title:'Arranca '+nombres(w.ns)+' el '+fDx(w.desde),extra:{hash:'inicio'},body:'Activá '+wNom(w)+' antes de la primera fecha.',isExactNotification:false,schedule:{at:d1,allowWhileIdle:true}});
+    const d2=at(addD(w.hasta,0,1));if(ok(d2))out.push({id:hid('de'+k),title:'Terminó '+nombres(w.ns),extra:{hash:'inicio'},body:'Si no tenés nada más para ver en '+svcName(w.svc)+', dala de baja.',isExactNotification:false,schedule:{at:d2,allowWhileIdle:true}})});
+  (D.dep||[]).forEach(id=>{const s=depBy(id);if(!s||!s.cambio||!s.cambio.desde)return;const d=at(addD(s.cambio.desde+'-01',0,-30));if(ok(d))out.push({id:hid('dc'+id+s.cambio.desde),title:'Cambian los derechos de '+s.n,extra:{hash:'inicio'},body:s.cambio.txt,isExactNotification:false,schedule:{at:d,allowWhileIdle:true}})});
   return out}
 function depAgregarSub(){const nu=[];(D.dep||[]).forEach(id=>{const s=depBy(id);if(!s)return;depSvcOps(s).forEach(o=>{if(D.subs.some(x=>x.svc===o.svc))return;const plan=o.plan||planBarato(o.svc);D.subs.push({svc:o.svc,plan,rot:true,pausa:true});nu.push(svcName(o.svc))})});
   if(nu.length&&S.route!=='ob')setTimeout(()=>toast('Sumé '+nombres(nu)+' a tus plataformas, en pausa. Si ya la pagás, activala en Plataformas'),300)}
@@ -1770,13 +1784,13 @@ function vDepEqSel(id){const s=depBy(id),q=(D.depEq||{})[id]||[],T=[...new Set(e
   return '<div class="sep" style="margin-top:10px"><p style="margin:0 0 8px;font-size:14px"><b>'+esc(s.n)+'</b>: tocá tus equipos</p><div class="chips" style="flex-wrap:wrap">'+
     '<button class="chip" data-depeqv="*" aria-pressed="'+q.includes('*')+'">Todos los partidos</button>'+T.map(t=>'<button class="chip" data-depeqv="'+esc(t)+'" aria-pressed="'+q.includes(t)+'">'+esc(t)+'</button>').join('')+
     '</div><div class="acts"><button class="btn sm" data-act="depeqok">Listo</button></div></div>'}
-/* avisos: el día del evento (o la noche anterior si es temprano) y 30 minutos antes */
+/* avisos: el día del evento (o la noche anterior si es temprano) y una hora antes (Android puede demorar las notificaciones: va con la hora del partido) */
 function depEvNotifs(now){const modo=D.depAviso||'ambos';if(modo==='no')return [];const out=[],ok=d=>d.getTime()>now+6e4;
   evMios(now,now+7*864e5).slice(0,12).forEach(e=>{const t=Date.parse(e.ini),w=evDonde(e),nom=evNom(e),donde=w?(w.ok?' en '+w.nom:'. Activá '+w.nom+' antes'):'';
     if(e.sinHora){const a=new Date(t);a.setHours(9,30,0,0);if(ok(a))out.push({id:hid('dv'+e.id),title:'Hoy: '+nom,body:depBy(e.dep).n+donde+'. Fijate el horario en la app de la plataforma.',isExactNotification:false,schedule:{at:a,allowWhileIdle:true}});return}
     const d=new Date(t),tem=d.getHours()<11,a=new Date(t);if(tem){a.setDate(a.getDate()-1);a.setHours(21,0,0,0)}else a.setHours(9,30,0,0);
     if(ok(a))out.push({id:hid('dv'+e.id),title:(tem?'Mañana ':'Hoy ')+hhmm(t)+': '+nom,body:depBy(e.dep).n+donde+'.',isExactNotification:false,schedule:{at:a,allowWhileIdle:true}});
-    const b=new Date(t-30*6e4);if(modo==='ambos'&&ok(b))out.push({id:hid('dp'+e.id),title:'Empieza en 30 min: '+nom,body:depBy(e.dep).n+(w?(w.ok?' · '+w.nom:' · activá '+w.nom):''),isExactNotification:false,schedule:{at:b,allowWhileIdle:true}})});
+    const b=new Date(t-60*6e4);if(modo==='ambos'&&ok(b))out.push({id:hid('dp'+e.id),title:'Empieza a las '+hhmm(t)+': '+nom,body:depBy(e.dep).n+(w?(w.ok?' · '+w.nom:' · activá '+w.nom):''),isExactNotification:false,schedule:{at:b,allowWhileIdle:true}})});
   return out}
 
 const fHora=t=>{const d=new Date(t),hoy=new Date();hoy.setHours(0,0,0,0);const dia=d>=hoy?'hoy':d>=hoy-864e5?'ayer':['el domingo','el lunes','el martes','el miércoles','el jueves','el viernes','el sábado'][d.getDay()];return dia+' a las '+hhmm(t)};
@@ -1785,7 +1799,8 @@ const fHora=t=>{const d=new Date(t),hoy=new Date();hoy.setHours(0,0,0,0);const d
 async function regProcesar(){if(!TL()||!TL().regTomar||!Object.keys(catS()).length)return;let L=[];try{L=JSON.parse((await TL().regTomar()).res||'[]')}catch(e){return}
   if(!L.length){regDatosEnviar();return}
   D.regPreg=D.regPreg||[];D.regResto=D.regResto||{};let cambio=false;
-  for(const r of L){if(r.tipo==='peli'){const x=pelEn(r.pid);if(x&&!x.vista){x.vista=true;x.vistaF=today();cambio=true;if(!r.manual)D.regPel=(D.regPel||[]).concat({id:uid(),pid:r.pid,min:r.min,t:r.t,sam:r.sam,tv:r.tv,tid:r.tid});if(!r.manual&&!r.paso)habSumar(r.T||[])}continue}
+  for(const r of L){if(r.manual||r.tipo==='resp')D.hoyResp=Math.max(+D.hoyResp||0,+r.t||Date.now());if(r.tipo==='resp')continue;
+    if(r.tipo==='peli'){const x=pelEn(r.pid);if(x&&!x.vista){x.vista=true;x.vistaF=today();cambio=true;if(!r.manual)D.regPel=(D.regPel||[]).concat({id:uid(),pid:r.pid,min:r.min,t:r.t,sam:r.sam,tv:r.tv,tid:r.tid});if(!r.manual&&!r.paso)habSumar(r.T||[])}continue}
     if(r.tipo==='hecho'){const w=D.watch.find(z=>z.id===r.wid);if(!w)continue;const v=new Set(w.vistos||[]);(r.eps||[]).forEach(e=>v.add(e));w.vistos=[...v];D.regResto[w.id]=r.resto||0;if(!r.manual&&!r.paso)habSumar(r.T||[]);
       let fin=false;
       if(r.eps&&r.eps.length){logVistos(r.eps.length,w);w.progd=today();cambio=true;try{const E=await epLoad(w.tvm);progUpd(w,E);
@@ -1795,10 +1810,11 @@ async function regProcesar(){if(!TL()||!TL().regTomar||!Object.keys(catS()).leng
     else D.regPreg.push({id:uid(),svc:r.svc,min:r.min,t:r.t,T:r.T,sam:r.sam,tv:r.tv,tid:r.tid,paso:r.paso||undefined,ev:r.ev?{n:r.ev}:undefined,peli:r.peli||undefined})}
   save();render();if(cambio)scheduleNotifs();regDatosEnviar()}
 let RDT=0;function regDatosEnviar(){clearTimeout(RDT);RDT=setTimeout(regDatosYa,1500)}
-async function regDatosYa(){if(S.prueba)return;if(!TL()||!TL().regDatos||!(D.teleReg||D.teleSam||D.teleGtv||D.teleRoku))return;const C=catS();if(!Object.keys(C).length)return;
-  if(D.regHasta==null){D.regHasta=Date.now();save()}
-  const series=[],AH=ahoraList().L.concat(...arrDudas().map(d=>d.C));for(const w of D.watch.filter(w=>!w.visto&&w.tvm&&w.svc&&(w.ahora||AH.some(z=>z.id===w.id)))){let eps=[],mas=false,sigue=false,err=false;try{const E=await epLoad(w.tvm),v=new Set(w.vistos||[]),P=aired(E).filter(e=>!v.has(e.id)),d=durW(w);eps=P.slice(0,20).map(e=>[e.id,+e.r||d,'T'+e.s+'·E'+e.n]);mas=P.length>20;sigue=!!enEmision(E)}catch(e){err=true}
-    series.push({id:w.id,t:w.t,svc:w.svc,eps,mas,sigue,err:err||undefined,resto:(D.regResto||{})[w.id]||0})}
+async function regDatosYa(){if(S.prueba)return;if(!TL()||!TL().regDatos)return;const C=catS();if(!Object.keys(C).length)return;
+  /* también sin tele: con estos datos el celular hace la pregunta de la noche */
+  if(D.regHasta==null&&(D.teleReg||D.teleSam||D.teleGtv||D.teleRoku)){D.regHasta=Date.now();save()}
+  const series=[],AH0=ahoraList().L,AH=AH0.concat(...arrDudas().map(d=>d.C)),AHi=new Set(AH0.map(z=>z.id));for(const w of D.watch.filter(w=>!w.visto&&w.tvm&&w.svc&&(w.ahora||AH.some(z=>z.id===w.id)))){let eps=[],mas=false,sigue=false,err=false;try{const E=await epLoad(w.tvm),v=new Set(w.vistos||[]),P=aired(E).filter(e=>!v.has(e.id)),d=durW(w);eps=P.slice(0,20).map(e=>[e.id,+e.r||d,'T'+e.s+'·E'+e.n]);mas=P.length>20;sigue=!!enEmision(E)}catch(e){err=true}
+    series.push({id:w.id,t:w.t,svc:w.svc,eps,mas,sigue,err:err||undefined,resto:(D.regResto||{})[w.id]||0,ahora:AHi.has(w.id),ul:ultMarca(w),uv:ultVisto(w)})}
   const now=Date.now(),ev=[];eventos().forEach(e=>{if(!(D.dep||[]).includes(e.dep))return;const s=depBy(e.dep);if(!s)return;const sv=depOps(s).map(o=>o.svc).filter(Boolean);if(!sv.length)return;
     const a=Date.parse(e.ini)-REG('evAntes')*6e4,b=Date.parse(e.fin)+REG('evDespues')*6e4;if(b<now-2*864e5||a>now+14*864e5)return;ev.push([a,b,e.n,sv])});
   const apps=netMap().filter(([r,id])=>C[id]).map(([r,id])=>[r.source,id]),nombres={};Object.keys(C).forEach(k=>nombres[k]=svcName(k));
@@ -1899,7 +1915,7 @@ function regVentanas(){if(!habHoras()&&!habPerfil(false)&&!habPerfil(true))retur
 function regVentEnviar(){if(TL()&&TL().regVentanas)TL().regVentanas({v:JSON.stringify(regVentanas())}).catch(()=>{})}
 function habNotifs(now){const out=[];if(D.habAviso===false||!habHoras())return out;const A=D.watch.filter(w=>w.ahora&&!w.visto);if(!A.length)return out;
   const t=A.map(w=>w.t).join(' y ');
-  for(let d=0;d<3;d++){const a=new Date();a.setDate(a.getDate()+d);const h=habHoras(ymd(a)),ini=[];if(!h)continue;for(let i=0;i<24;i++)if(h[i]&&!h[(i+23)%24])ini.push(i);if(!ini.length)continue;a.setHours(ini[0],0,0,0);const at=new Date(a.getTime()-30*6e4);if(at.getTime()>now+6e4)out.push({id:hid('hab'+ymd(a)),title:'En un rato: '+t,body:'Es tu horario de series. Prendé la tele y la app va anotando lo que ves.',isExactNotification:false,schedule:{at:at,allowWhileIdle:true}})}
+  for(let d=0;d<3;d++){const a=new Date();a.setDate(a.getDate()+d);const h=habHoras(ymd(a)),ini=[];if(!h)continue;for(let i=0;i<24;i++)if(h[i]&&!h[(i+23)%24])ini.push(i);if(!ini.length)continue;a.setHours(ini[0],0,0,0);const at=new Date(a.getTime()-60*6e4);if(at.getTime()>now+6e4)out.push({id:hid('hab'+ymd(a)),title:'A las '+String(ini[0]).padStart(2,'0')+':00: '+t,body:'Es tu horario de series. Prendé la tele y la app va anotando lo que ves.',isExactNotification:false,schedule:{at:at,allowWhileIdle:true}})}
   return out}
 /* ===== Bajas: cuándo darse de baja de cada plataforma que rotás, y cómo ===== */
 const VIAS=[['directo','En la plataforma'],['tienda','Google Play o App Store'],['meli','Mercado Libre (Meli+)'],['tercero','Celular, cable o Flow']];
@@ -1914,7 +1930,7 @@ function bajaInfo(x){if(!x.rot||x.pausa||x.baja||renPend(x))return null;const ho
   /* si hace falta más de un mes: dejarla renovar y darse de baja el día siguiente al último cobro (por si cobran tarde ese día) */
   if(x.alta){const c=addD(x.alta,m-1,0),f=m>1?addD(c,0,1):c;return{f,k:p?'plan':'nada',m,corte:addD(c,1,0),cobro:m>1?c:''}}
   const R=proxRenov(x,hoy);if(!R)return null;
-  if(m<=1)return{f:hoy,k:p?'plan':'nada',m,corte:R};
+  if(m<=1){const A=x.bjDesde;return{f:A&&A.c===R&&A.f<=hoy?A.f:hoy,k:p?'plan':'nada',m,corte:R}}
   const d0=dObj(R),c=ymd(diaMes(d0.getFullYear(),d0.getMonth()+m-2,+x.renueva)),f=addD(c,0,1);return{f,k:'plan',m,corte:proxRenov(x,f),cobro:c}}
 /* reglas de cada plataforma para darse de baja (centros de ayuda, dic 2026): margen = días antes del cobro en que hay que cancelar; pruebaCorta = cancelar la prueba gratis corta el acceso en el momento */
 const BAJA_R={hbo:{margen:1},appletv:{margen:1,pruebaCorta:1},crunchyroll:{margen:1,pruebaCorta:1},paramount:{margen:1}};
@@ -2025,13 +2041,17 @@ function bajaAlerts(){const out=[],hoy=today(),av=+D.aviso||7;
   D.subs.forEach(x=>{const b=bajaInfo(x);if(!b)return;const d=entreD(hoy,b.f);if(d>Math.min(av,3)||hoy>=b.corte)return;const c=bajaComo(x,b);
     out.push('<div class="alert"><p>'+bajaTxt(x,b)+(c?'<br><small class="mut">'+esc(c)+'</small>':'')+'</p>'+(b.f<=hoy?retMemo(x):'')+'<div class="acts">'+bajaBtn(x)+'<button class="btn sm" data-act="subbaja" data-i="'+D.subs.indexOf(x)+'">Ya me di de baja</button>'+(b.f<=hoy?retBtn(x):'')+'</div></div>')});
   return out}
+/* Bajas: un aviso el día que toca, un recordatorio al día siguiente y el último día antes del cobro (a la hora de tus avisos, con fechas fijas).
+   Si el margen de la plataforma no deja esperar hasta el día del plan, se avisa antes: un solo aviso, el último día. */
 function bajaNotifs(now,at){const out=[],ok=d=>d.getTime()>now+6e4,av=+D.aviso||7;
   D.subs.forEach(x=>{const b=bajaInfo(x);if(!b)return;const N=subInfo(x).n,c=x.via==='tercero'?' Se hace con tu proveedor.':x.via==='meli'?' Se hace en Mercado Libre.':'';
-    const u=bajaUrl(x),L=bajaLim(x,b),add=(k,f,t,body)=>{if(f>L)return;const d=at(f);if(ok(d))out.push({id:hid('bj'+k+x.svc+b.f),title:t,body:body+(u&&k!=='a'?' Tocá para ir a la página de baja.':''),extra:u&&k!=='a'?{url:u}:undefined,isExactNotification:false,schedule:{at:d,allowWhileIdle:true}})};
-    const pre=Math.min(av,3);if(pre>0&&entreD(today(),b.f)>pre)add('a',addD(b.f,0,-pre),'En '+pl(pre,'día')+' date de baja de '+N,(b.k==='prueba'?'Tu prueba gratis termina el '+fDM(b.corte)+'.':'Así no te cobran el '+fDM(b.corte)+'.')+c);
-    add('h',b.f,'Hoy date de baja de '+N,(b.k==='prueba'?'Tu prueba gratis termina el '+fDM(b.corte)+'.':'Así no te cobran el '+fDM(b.corte)+'.')+c+' Después marcalo en la app.');
-    add('1',addD(b.f,0,1),'¿Te diste de baja de '+N+'?','Si no, hacelo a más tardar el '+fDM(L)+'. Marcalo en la app y dejo de avisarte.');
-    add('2',addD(b.f,0,2),'Recordatorio: baja de '+N,'Te cobran de nuevo el '+fDM(b.corte)+'. Si ya la diste de baja, marcalo en la app.')});
+    const u=bajaUrl(x),L=bajaLim(x,b),f=b.f<=L?b.f:L,pr=b.k==='prueba',ex=u?{url:u}:{hash:'inicio'},ir=u?' Tocá para ir a la página de baja.':'',
+      add=(k,g,t,body,e)=>{if(g>L)return;const d=at(g);if(ok(d))out.push({id:hid('bj'+k+x.svc+b.f),title:t,body,extra:e||ex,isExactNotification:false,schedule:{at:d,allowWhileIdle:true}})},
+      cobra=pr?'Tu prueba gratis termina el '+fDM(b.corte)+'.':'Así no te cobran el '+fDM(b.corte)+'.';
+    const pre=Math.min(av,3);if(pre>0&&entreD(today(),f)>pre)add('a',addD(f,0,-pre),'En '+pl(pre,'día')+' date de baja de '+N,cobra+c,{hash:'inicio'});
+    add('h',f,(f===L?'Último día para darte de baja de ':'Hoy date de baja de ')+N,cobra+c+' Después marcalo en la app.'+ir);
+    if(addD(f,0,1)<L)add('1',addD(f,0,1),'¿Te diste de baja de '+N+'?','Si no, hacelo a más tardar el '+fDM(L)+'. Marcalo en la app y dejo de avisarte.'+ir);
+    if(L>f)add('u',L,'Último día para darte de baja de '+N,(pr?'Tu prueba gratis termina el '+fDM(b.corte):'El '+fDM(b.corte)+' te cobran de nuevo')+': si no la diste de baja, hacelo hoy.'+c+' Si ya la diste de baja, marcalo en la app.'+ir)});
   return out}
 /* cuánto paga por ese medio: lo estimamos y la persona lo puede corregir */
 function viaPrecioHTML(x,i){if(!x.via||x.anual)return '';const est=viaEst(x,subBase(x)),r=viaReg(x),m=viaM(x);
@@ -2142,10 +2162,10 @@ function diasCon(base,fe,extra,r){let pr=0,fr=Math.max(0,extra),d=0;const n=fe.l
   while((pr<n-1e-9||fr>1e-9)&&d<900){const hoyD=addD(base,0,d);let rel=0;for(const f of fe)if(f<=hoyD)rel++;let c=r;const w=Math.min(c,Math.max(0,rel-pr));pr+=w;c-=w;const q=Math.min(c,fr);fr-=q;d++}
   return Math.max(1,d)}
 /* qué hay que hacer en los próximos 7 días según el plan (activar / dar de baja) */
-function planAcc(){if(!PL().cfg)return [];const hoy=today(),L=[];try{planCalc().pasos.forEach(p=>{const rv=reactiva(p);if(rv&&entreD(hoy,rv.c)<=8)L.push('Reactivá '+svcName(p.svc)+' antes del '+fDM(rv.c));if(!p.actual&&!p.activa&&!p.ren&&entreD(hoy,p.start)>=0&&entreD(hoy,p.start)<=7)L.push('Activá '+svcName(p.svc)+' el '+fDM(p.start))});D.subs.forEach(x=>{const b=bajaInfo(x);if(b&&b.f&&entreD(hoy,b.f)<=7)L.push('Date de baja de '+svcName(x.svc)+' el '+fDM(b.f<hoy?hoy:b.f))})}catch(e){}return L.sort()}
+function planAcc(){if(!PL().cfg)return [];const hoy=today(),L=[];try{planCalc().pasos.forEach(p=>{const rv=reactiva(p);if(rv&&entreD(hoy,rv.c)<=8)L.push('Reactivá '+svcName(p.svc)+' antes del '+fDM(rv.c));if(!p.actual&&!p.activa&&!p.ren&&entreD(hoy,p.start)>=0&&entreD(hoy,p.start)<=7)L.push('Activá '+svcName(p.svc)+' el '+fDM(p.start))});D.subs.forEach(x=>{const b=bajaInfo(x);if(b&&b.f&&entreD(hoy,b.f)<=7)L.push('Date de baja de '+svcName(x.svc)+(b.f<=hoy?' hoy':' el '+fDM(b.f)))/* atrasada = "hoy" todos los días: no cuenta como cambio del plan */})}catch(e){}return L.sort()}
 /* después de actualizar estrenos de internet: si cambió lo que hay que hacer esta semana, avisar */
 function planVigilar(k0){if(!PL().cfg)return;PCC.k='';const L=planAcc(),k=JSON.stringify(L);if(k===k0)return;const prev=JSON.parse(k0||'[]'),nuevo=L.filter(x=>!prev.includes(x));if(!nuevo.length)return;
-  D.planCambio={f:today(),t:nuevo.join(' · ')};save();if(LN)LN.schedule({notifications:[{id:hid('plancambio'+k),title:'Cambió tu plan',body:nuevo.join(' · ')+'. Tocá para ver por qué.',extra:{hash:'plan'},schedule:{at:new Date(Date.now()+1500)}}]}).catch(()=>{})}
+  D.planCambio={f:today(),t:nuevo.join(' · ')};save()} /* se ve en el plan ("Actualicé tu plan"): pasa con la app abierta, no hace falta notificación */
 /* lo que cuesta tener una plataforma N meses desde una fecha (con la promo solo en los meses que dura) */
 function costoMeses(sv,desde,n){const x=D.subs.find(z=>z.svc===sv);let t=0;for(let m=0;m<n;m++){const k=addM((desde||today()).slice(0,7),m);t+=x?subFinK(x,k):cheapest(sv)}return t}
 function planCalc0(ov){ov=ov||{};const P=PL(),r=rEff(),hoy=today();
@@ -2827,7 +2847,6 @@ function promoPlan(pc){let best=null;(pc.pasos||[]).forEach(p=>{if(p.actual||p.e
 /* cuándo arrancaría esa plataforma si la pongo primera (para saber si llego a la promo) */
 function adelantoInicio(svc){const bk=D.watch.map(w=>[w,w.ord,w.sep,w.pin]);let f='9999';PHIPO++;try{const W=D.watch.filter(w=>!w.visto&&!w.ahora&&w.svc===svc),m=Math.min(0,...D.watch.filter(w=>w.pin&&w.ord!=null).map(w=>w.ord))-W.length-1;W.forEach((w,i)=>{w.ord=m+i;w.pin=1;delete w.sep});const pp=planCalc().pasos.find(x=>x.svc===svc&&!x.estr);if(pp)f=pp.start}finally{bk.forEach(([w,o,sp,pn])=>{if(o!=null)w.ord=o;else delete w.ord;if(sp)w.sep=sp;else delete w.sep;if(pn)w.pin=pn;else delete w.pin});PHIPO--}return f}
 function vPromoPlan(pc){const b=promoPlan(pc);if(!b)return '';const N=esc(svcName(b.p.svc)),q=b.q,desc=q.pct?q.pct+'% de descuento':fmt(+q.m)+' por mes';
-  if(!(D.promoAv||{})[b.k]){D.promoAv=D.promoAv||{};D.promoAv[b.k]=today();setTimeout(save,0);if(typeof LN!=='undefined'&&LN)LN.schedule({notifications:[{id:hid('promo'+b.k),title:svcName(b.p.svc)+': '+desc+(+q.meses>1?' por '+pl(+q.meses,'mes','meses'):''),body:'Te conviene para tu plan: ahorrás '+fmt(b.ex)+' más. Tocá para ver.',extra:{hash:'plan'},schedule:{at:new Date(Date.now()+2000)}}]}).catch(()=>{})}
   return '<div class="card tpromo"><div style="display:flex;gap:8px;align-items:center"><span class="tag amb">Promo nueva</span>'+(q.hasta?'<small class="mut">hasta el '+fDM(q.hasta)+'</small>':'')+'</div><h3 style="margin:6px 0 0">'+N+': '+esc(desc)+(+q.meses>1?' por '+pl(+q.meses,'mes','meses'):'')+'</h3><p style="margin:6px 0 0;font-size:14px">'+
     (b.mover?'Te conviene: si activás '+N+' antes del <b>'+fDM(q.hasta)+'</b> en vez del '+fDM(b.p.start)+', ahorrás <b class="ok">'+fmt(b.ex)+' más</b>.':'Cuando le toque a '+N+' (el '+fDM(b.p.start)+'), activala con esta promo: ahorrás <b class="ok">'+fmt(b.ex)+' más</b>.')+'</p>'+
     '<div class="acts"><button class="btn" data-act="promoplan" data-k="'+esc(b.k)+'">'+(b.mover?'Reacomodar mi plan':'Usar la promo')+'</button><button class="btn ghost" data-act="promono" data-k="'+esc(b.k)+'">No, gracias</button></div></div>'}
@@ -3143,7 +3162,7 @@ function vNotis(){const P=PL(),fixed=TL()&&TL().notifAjustes&&(D.teleReg||D.tele
     if(k==='diario'&&P.aviso)x+=notiExtra('<label>A qué hora<input type="time" data-presp value="'+esc(horaAviso())+'"></label>');
     if(k==='estrenos'&&notiOn(k))x+=notiExtra('<label>Días antes<input inputmode="numeric" data-cfg="avisoEstreno" value="'+esc(D.avisoEstreno)+'"></label>');
     if(k==='cortes'&&notiOn(k))x+=notiExtra('<label>Días antes<input inputmode="numeric" data-cfg="aviso" value="'+esc(D.aviso)+'"></label>');
-    if(k==='depPart'&&notiVal(k))x+='<div class="notiex"><div class="chips" style="flex-wrap:wrap">'+[['ambos','El mismo día y 30 min antes'],['dia','Solo el mismo día']].map(([m,t2])=>'<button class="chip" data-depav="'+m+'" aria-pressed="'+((D.depAviso||'ambos')===m)+'">'+t2+'</button>').join('')+'</div></div>';
+    if(k==='depPart'&&notiVal(k))x+='<div class="notiex"><div class="chips" style="flex-wrap:wrap">'+[['ambos','El mismo día y una hora antes'],['dia','Solo el mismo día']].map(([m,t2])=>'<button class="chip" data-depav="'+m+'" aria-pressed="'+((D.depAviso||'ambos')===m)+'">'+t2+'</button>').join('')+'</div></div>';
     return x}).join('')+'</div>'});
   if(fixed)h+='<div class="ajlab">FIJA</div><div class="card"><p style="margin:0;font-size:14px"><b>Seguimiento automático</b></p><p class="mut" style="margin:4px 0 0;font-size:13px">Android obliga a mostrarla mientras el celular está atento a la tele. Cuando mirás algo muestra la plataforma, si está en play o en pausa y el reloj. Podés ocultarla: en la pantalla que se abre, apagá “Seguimiento automático”. El marcado sigue igual.</p><div class="acts"><button class="btn ghost sm" data-act="notifaj">Ocultarla</button></div></div>';
   if(LN&&D.notifOk)h+='<div class="acts" style="margin:14px 6px 0"><button class="btn ghost sm" data-act="notifs">Revisar permiso del celular</button></div>';
@@ -3298,7 +3317,7 @@ function vDescPel(solo,mias){const tall=(solo?[...mias]:Object.keys(catS())).fil
 async function pelBuscar(q){S.pbusy=true;S.pres=null;render();try{const r=await fetchT(TMDB+'/search/movie?api_key='+TMDB_KEY+'&language=es-AR&region=AR&query='+encodeURIComponent(q));S.pres=r.ok?pmap(await r.json()).slice(0,10):[]}catch(e){S.pres=[];toast('Sin conexión')}S.pbusy=false;render()}
 /* avisos de películas */
 function pelNotifs(add,pc){if(!notiOn('pelis'))return;const hoy=today();
-  const{M}=pelAsig(pc);M.forEach((L,p)=>{if(p.start>hoy)add('pp'+p.svc+p.start,p.start,'Desde hoy tenés '+svcName(p.svc),'Además de tus series, podés ver '+(L.length===1?'“'+L[0].t+'”':L.length+' películas de tu lista')+' sin pagar de más.')})}
+  const{M}=pelAsig(pc);M.forEach((L,p)=>{if(p.start>hoy)add('pp'+p.svc+p.start,p.start,'Desde hoy tenés '+svcName(p.svc),'Además de tus series, podés ver '+(L.length===1?'“'+L[0].t+'”':L.length+' películas de tu lista')+' sin pagar de más.',{hash:'paraver',pvt:'p'})})}
 
 const VIEWS={arr:vArr,inicio:vInicio,plataformas:()=>{const h=vPlataformas();return pSeg('plat')+h},paraver:vParaver,descubrir:()=>{$('#hero').innerHTML='';return S.info?vInfo():vDesc()},novedades:()=>{$('#hero').innerHTML='';return vNov()},ayuda:vAyuda,promos:()=>pSeg('promos')+vPromos(),vuelven:()=>{$('#hero').innerHTML='';return vSeries()},ajustes:vAjustes};
 

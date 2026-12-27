@@ -317,7 +317,9 @@ public class Procesador {
             if (nm == null) return;
             if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel(CANAL, "Episodios marcados por la tele", NotificationManager.IMPORTANCE_LOW));
             int fl = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
-            PendingIntent abrir = PendingIntent.getActivity(c, 3, new Intent(c, MainActivity.class), fl);
+            /* tocarla abre Inicio, donde están las tarjetas de lo que marcó la tele */
+            PendingIntent abrir = PendingIntent.getActivity(c, 3, new Intent(c, MainActivity.class).setAction(Intent.ACTION_VIEW).putExtra("ir", "inicio")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP), fl);
             String tit = preg > 0 && preg == L.size() ? "Tengo una pregunta sobre lo que viste" : "Controlá el seguimiento automático";
             NotificationCompat.InboxStyle st = new NotificationCompat.InboxStyle();
             for (String s : L) st.addLine(s);
