@@ -455,14 +455,6 @@ public class TeleServicio extends Service {
         canalesOk = true;
     }
 
-    /** Si ocultaste la notificación del seguimiento, la de "viendo" también queda oculta. */
-    private boolean oculta(NotificationManager nm) {
-        if (!nm.areNotificationsEnabled()) return true;
-        if (Build.VERSION.SDK_INT < 26) return false;
-        NotificationChannel ch = nm.getNotificationChannel(CANAL);
-        return ch != null && ch.getImportance() == NotificationManager.IMPORTANCE_NONE;
-    }
-
     private static String hora(long t) { return new java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(new java.util.Date(t)); }
 
     /** Lo que está abierto ahora en alguna tele. */
@@ -549,13 +541,13 @@ public class TeleServicio extends Service {
                 .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_DEFERRED)
                 .build();
         }
-        boolean oc = oculta(nm);
         String canal = CANAL, tit = "Seguimiento automático activo", txt;
         int ic = R.drawable.ic_stat_miramas, fondo = 0, tinta = 0;
         long cuando = 0;
         if (v != null) {
             String que = queTxt(Procesador.queAnoto(datos(), v.svc)) + (v.paso ? " · tele de paso" : "");
-            canal = oc ? CANAL : CANAL_VER;
+            /* "Viendo…" va por su propio canal ("Viendo en la tele"): si apagaste solo "Seguimiento automático", esto se sigue viendo */
+            canal = CANAL_VER;
             if (v.info && v.play) {
                 tit = "Viendo " + v.nom;
                 txt = que + " · desde las " + hora(v.desde);
@@ -637,7 +629,7 @@ public class TeleServicio extends Service {
         avisoApp = k;
         avisoVisto = now;
         if (nuevo || now - avisoGuardado > 60000) { p.edit().putString("aviso_k", k).putLong("aviso_t", now).apply(); avisoGuardado = now; }
-        if (!nuevo || oculta(nm)) return;
+        if (!nuevo) return;  // tiene su propio canal ("Cuando empezás a mirar") y su interruptor en la app
         JSONObject no = datos().optJSONObject("noti");
         if (no != null && !no.optBoolean("ver", true)) return;  // apagado en Ajustes > Notificaciones
         String q = Procesador.queAnoto(datos(), v.svc);
