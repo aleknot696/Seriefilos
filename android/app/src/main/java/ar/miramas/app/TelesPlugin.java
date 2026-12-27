@@ -102,6 +102,40 @@ public class TelesPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void wifi(PluginCall call) {
+        /* ¿el celular está conectado a un Wi-Fi (o a una red por cable)? Para buscar la tele hace falta estar en la misma red */
+        JSObject r = new JSObject();
+        boolean on = true, conectado = true;
+        try {
+            WifiManager wm = (WifiManager) getContext().getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            if (wm != null) on = wm.isWifiEnabled();
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager) getContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm != null) {
+                boolean hay = false;
+                for (android.net.Network n : cm.getAllNetworks()) {
+                    android.net.NetworkCapabilities nc = cm.getNetworkCapabilities(n);
+                    if (nc != null && (nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) || nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET))) { hay = true; break; }
+                }
+                conectado = hay;
+            }
+        } catch (Exception e) { conectado = true; }  // si no se puede saber, se busca igual
+        r.put("on", on);
+        r.put("conectado", conectado);
+        call.resolve(r);
+    }
+
+    /** Abre el panel de Wi-Fi de Android (o los ajustes de Wi-Fi en versiones viejas). */
+    @PluginMethod
+    public void abrirWifi(PluginCall call) {
+        try {
+            Intent i = new Intent(Build.VERSION.SDK_INT >= 29 ? android.provider.Settings.Panel.ACTION_WIFI : android.provider.Settings.ACTION_WIFI_SETTINGS);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+            call.resolve();
+        } catch (Exception e) { call.reject(String.valueOf(e)); }
+    }
+
+    @PluginMethod
     public void buscar(PluginCall call) {
         final int ms = call.getInt("ms", 3500);
         new Thread(() -> {
