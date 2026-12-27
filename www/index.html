@@ -90,7 +90,7 @@ s{color:var(--mut);font-weight:400}
 .srch input{flex:1;border:0;background:transparent;padding:0;min-height:42px}
 .srbtn{display:flex;width:100%;margin:0 0 12px;font:inherit;font-size:15px;text-align:left;cursor:pointer;min-height:48px}.srbtn .srt{flex:1;color:var(--ink)}.srbtn .srgo{color:var(--amb);font-size:13.5px;font-weight:700}
 /* encabezado igual en todas las secciones: (volver) + título + bajada */
-.phead{margin:0 0 14px}.phead h1{font:700 32px/1.12 var(--disp);letter-spacing:-.01em;margin:0}.phead p{margin:4px 0 0;color:var(--mut);font-size:14px;line-height:1.4}.phead h1 .tag{font-family:system-ui,-apple-system,sans-serif;margin-left:4px;position:relative;top:-4px}
+.phead{margin:0 0 14px}.phead h1{font:700 32px/1.12 var(--disp);letter-spacing:-.01em;margin:0}.phead h1 .tag{font-family:system-ui,-apple-system,sans-serif;margin-left:4px;position:relative;top:-4px}
 #hero>.phead{max-width:760px;margin:0 auto;padding:16px 16px 10px}.card>h3:first-child{margin-top:0!important}
 .dsrch{margin:0 0 12px;border-color:var(--amb)}
 .nvcar{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -2px;padding:0 2px}.nvcar::-webkit-scrollbar{display:none}
@@ -752,7 +752,7 @@ function vPendientes(urg){if(!D.ob)return '';const u=pendUrg();if(!!urg!==!!u)re
       '<button class="xl" data-act="'+x.act+'"'+(x.x?' data-x="'+x.x+'"':'')+'><i class="ck"></i><span style="flex:1"><b>'+x.t+'</b>'+(x.imp?' <span class="tag amb">Importante</span>':'')+(x.s?'<br><small class="mut">'+x.s+(x.opt?' · opcional':'')+'</small>':'')+'</span><span class="xlv">›</span></button>').join('')+
     (u?'':'<button class="pocul" data-act="pendocul">Ocultar</button>')+'</div>'}
 function vInicio(){subVencidas();regVencidas();const st=subTot(),pag=D.subs.filter(x=>subPaga(x)).length,rotAh=D.subs.filter(x=>!subPaga(x)).reduce((a,x)=>a+subFin(x),0),proAh=D.subs.filter(x=>subPaga(x)&&promoAct(x,nowK())).reduce((a,x)=>a+subFin(x)-subFinK(x),0);
-  gastoGuardar();$('#hero').innerHTML=pHead('Inicio','Lo que gastás este mes y lo que te toca hacer.')+vGasto();gmSwipe();
+  gastoGuardar();$('#hero').innerHTML=pHead('Inicio')+vGasto();gmSwipe();
   const al=alerts(),sg=sugerencia(),nx=D.series.filter(x=>x.prox&&x.prox.f&&dias(x.prox.f)>=0).sort((a,b)=>a.prox.f<b.prox.f?-1:1).slice(0,4);
   let h=vSigue()+vArranque()+vPausa()+vRevisar()+vQuietas()+(S.hoy?vHoy():'')+vPendientes(true)+(!D.notifTip&&(D.teleReg||D.teleSam)?vNotifTip(false):'');
   if(D.intro&&!D.subs.length)h+='<div class="card"><h2>Mirá más, pagá menos</h2><p class="hint" style="margin-top:8px">Cargá tus plataformas, armá tu lista de lo que querés ver y sumá las series que esperan temporada nueva. Mirá+ te dice qué plataforma activar cada mes, cuándo darte de baja sin quedarte a medias y si una promo te conviene.</p><div class="acts"><a class="btn" href="#plataformas">Cargar mis plataformas</a><button class="btn ghost" data-act="introx">Cerrar</button></div></div>';
@@ -913,8 +913,8 @@ function progUpd(x,eps){const a=aired(eps),v=new Set(x.vistos||[]),w=a.filter(e=
 function enEmision(E){const A=aired(E||[]);if(!A.length)return null;const ls=Math.max(...A.map(e=>+e.s||1));return (E||[]).find(e=>e.s===ls&&!(e.f&&e.f<=today()))||null}
 function progTxt(x){const p=x.prog;if(p&&p.t)return p.v>=p.t?(p.nf!=null?'Al día · '+(p.nf?'nuevo capítulo el '+fSem(p.nf):'faltan capítulos por salir'):'Al día · '+pl(p.t,'episodio')):p.v?'T'+p.s+' · '+p.v+' de '+p.t:'Sin empezar · '+pl(p.t,'episodio');if(x.tipo&&x.tipo!=='Serie')return x.tipo;return x.tvm?'Sin empezar':'Sin capítulos cargados'}
 const progBar=x=>x.prog&&x.prog.t?'<div class="bar"><i data-b="'+esc(x.id)+'" style="width:'+Math.round(100*Math.min(1,x.prog.v/x.prog.t))+'%"></i></div>':'';
-function pHead(t,sub){return '<header class="phead"><h1>'+t+'</h1>'+(sub?'<p>'+sub+'</p>':'')+'</header>'}
-function wSeg(t){return pHead('Para ver','Lo que estás viendo, lo que sigue y el plan.')+'<nav class="seg conpv" aria-label="Para ver"><a href="#paraver"'+(t==='lista'?' aria-current="page"':'')+'>Mi lista</a><a href="#plan"'+(t==='plan'?' aria-current="page"':'')+'>Plan</a></nav>'+pvSub(t)}
+function pHead(t){return '<header class="phead"><h1>'+t+'</h1></header>'}
+function wSeg(t){return pHead('Para ver')+'<nav class="seg conpv" aria-label="Para ver"><a href="#paraver"'+(t==='lista'?' aria-current="page"':'')+'>Mi lista</a><a href="#plan"'+(t==='plan'?' aria-current="page"':'')+'>Plan</a></nav>'+pvSub(t)}
 function vParaver(){$('#hero').innerHTML='';if(S.det)return vDet();if(S.info)return vInfo();if(S.ptab==='plan')return vPlan();if(S.pvt==='p')return wSeg('lista')+vPelLista();
   const w=D.watch,pd=w.filter(x=>!x.visto),cs=catS(),sg=sugerencia(),sin=D.subs.filter(x=>x.rot&&subPaga(x)&&!pend(x.svc).length);
   let h=wSeg('lista')+srBoton('s');
@@ -996,7 +996,7 @@ const descProgTxt=()=>'Buscando estrenos… ('+(DESC?DESC.n:0)+' de 14 días)';
 /* redibuja Descubrir sin saltar: queda donde estabas */
 function descPintar(){const y=scrollY;render();scrollTo(0,y)}
 function vDesc(){const mias=new Set(D.subs.filter(x=>x.svc).map(x=>x.svc)),solo=false,pe=S.dt==='p';
-  const dsel='<button type="button" class="back" data-act="descvolver">'+ico('back')+'Mi lista</button>'+pHead('Descubrir '+(pe?'películas':'series'),'Sin lo que ya tenés en tu lista.')+
+  const dsel='<button type="button" class="back" data-act="descvolver">'+ico('back')+'Mi lista</button>'+pHead('Descubrir '+(pe?'películas':'series'))+
     (TMDB_OK?'<label class="srch dsrch">'+ico('search',18)+'<input data-cq value="'+esc(S.cq||'')+'" placeholder="Buscar en todo el catálogo de '+(pe?'películas':'series')+'" aria-label="Buscar en todo el catálogo" autocomplete="off" enterkeyhint="search"></label>':'')+
     '<div id="dqres">'+dqHTML()+'</div>',fch='';
   setTimeout(()=>{const d=$('#dsecs');if(d)d.hidden=!!S.cq},0);
@@ -1062,7 +1062,7 @@ async function novCargar(force){if(!TMDB_OK||novBusy)return;if(NOV.d===today()&&
   NOV={d:hoy,it:L.slice(0,80),av:NOV.av};novGuardar();novBusy=false;if(S.route==='novedades')render();}
 const hace=f=>{const d=entreD(f,today());return d<=0?'hoy':d===1?'ayer':'hace '+d+' días'};
 const MESC=['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT','NOV','DIC'];
-function vNov(){if(S.info)return vInfo();if(!TMDB_OK)return pHead('Novedades','Tráilers nuevos y fechas de estreno.')+'<p class="mut">Las novedades necesitan la conexión con TMDB.</p>';
+function vNov(){if(S.info)return vInfo();if(!TMDB_OK)return pHead('Novedades')+'<p class="mut">Las novedades necesitan la conexión con TMDB.</p>';
   if(NOV.d!==today()&&!novBusy)setTimeout(()=>novCargar(),0);const f=S.nvf||'todo',hoy=today(),M=novMias();
   /* fechas confirmadas de lo que seguís en Vuelven, ordenadas por fecha de estreno */
   const FE=D.series.filter(x=>x.prox&&x.prox.estado==='fecha'&&x.prox.f&&x.prox.f>=hoy&&!x.prox.peli).map(x=>({x,n:x.t,svc:x.svc||'',temp:+x.prox.temp||(+x.ult+1),f:x.prox.f})).sort((a,b)=>a.f<b.f?-1:1);
@@ -1078,7 +1078,7 @@ function vNov(){if(S.info)return vInfo();if(!TMDB_OK)return pHead('Novedades','T
   /* lo más esperado: portada de fondo con la carátula encima */
   const med=z=>'<div class="nvtc" style="background-image:url(\''+esc(fondo(z))+'\')"><a class="nvmini" href="'+yt(z)+'" target="_blank" rel="noopener" aria-label="Ver tráiler de '+esc(z.n)+'">'+ico('play',18)+'</a><a class="nvtl" href="'+fi(z)+'"><span class="nvpo">'+poster(z.img,z.n)+'</span><span class="nvtb"><span class="tag amb">'+etq(z)+'</span><b>'+esc(z.n)+'</b><small>'+que(z)+' · '+hace(z.pub)+'</small></span></a></div>';
   const ch=[['todo','Todo'],['mio','De lo tuyo'],['tr','Tráilers'],['fe','Fechas de estreno']].map(c=>'<button class="chip" data-act="nvf" data-v="'+c[0]+'" aria-pressed="'+(f===c[0])+'">'+c[1]+'</button>').join('');
-  let h=pHead('Novedades','Tráilers nuevos y fechas de estreno.')+'<div class="chips" role="group" aria-label="Qué mostrar">'+ch+'</div>';
+  let h=pHead('Novedades')+'<div class="chips" role="group" aria-label="Qué mostrar">'+ch+'</div>';
   if(novBusy&&!NOV.it.length&&f!=='fe')h+='<p class="mut" style="font-size:14px">Buscando tráilers nuevos…</p><div class="pst sk" style="height:196px;border-radius:14px"></div>';
   const verM=f!=='fe'&&mias.length,verF=(f==='todo'||f==='mio'||f==='fe')&&FE.length,verO=(f==='todo'||f==='tr')&&otras.length;
   if(verM)h+='<section class="dsec"><h2>De tu lista y Vuelven</h2><div class="nvcar" id="nvcar">'+mias.map(hero).join('')+'</div>'+(mias.length>1?'<div class="nvdots" id="nvdots">'+mias.map((z,k)=>'<span'+(k?'':' class="on"')+'></span>').join('')+'</div>':'')+'</section>';
@@ -1342,7 +1342,7 @@ function depRes(){const q=norm(S.depq||''),L=DEPS(),sig=D.dep||[];if(!L.length)r
   return '<div class="chips" style="flex-wrap:wrap">'+R.map(s=>'<button class="chip" data-obdep="'+esc(s.id)+'" aria-pressed="'+sig.includes(s.id)+'">'+esc(s.n)+' <small style="font-weight:500">· '+esc(s.cat||'')+'</small></button>').join('')+'</div>'}
 function vDepGuia(){const sig=(D.dep||[]).map(depBy).filter(Boolean);
   return '<div class="form" style="margin-top:10px"><label class="w">Buscar un deporte o una competencia<input data-depq value="'+esc(S.depq||'')+'" placeholder="NBA, Champions, tenis…" autocomplete="off"></label></div><div id="depres">'+depRes()+'</div>'+sig.map(depCard).join('')}
-function vDepAjustes(){if(!DEPS().length)return '';return '<div class="card" id="depaj">'+vDepGuia()+'</div>'}
+function vDepAjustes(){if(!DEPS().length)return '';return '<div class="card" id="depaj"><p class="hint" style="margin-top:0">Buscá lo que mirás: la app te dice en qué plataforma está, si conviene pagar una, dos o un servicio aparte, y lo suma al plan.</p>'+vDepGuia()+'</div>'}
 /* en el plan */
 function vDeportes(){const W=depVent(),hoy=today(),F=(D.dep||[]).map(depBy).filter(s=>s&&(depTipo(s)==='fuera'||(depElegido(s)||{}).fuera));if(!W.length&&!F.length)return '';
   return '<div class="card"><h2>Deportes</h2>'+W.map(w=>{const act=addD(w.desde,0,-3)<=hoy,x=D.subs.find(z=>z.svc===w.svc),rv=proxRenov(x,w.hasta);
@@ -1686,7 +1686,7 @@ async function vivoLeer(){if(!TL()||!TL().regLeer||!S.reg)return;try{const r=awa
   const e=document.getElementById('vivo');if(e&&S.route==='ajustes'&&S.aj==='tele')e.outerHTML=vVivo()}catch(e){}}
 let VIVO_N=0;setInterval(()=>{if(S.route!=='ajustes'||S.aj!=='tele'||document.hidden)return;vivoTick();if(++VIVO_N%5===0)vivoLeer()},1000);
 function vTeles(){if(!TL())return '';
-  return vVivo()+'<div class="card" id="telaj"><p class="hint" style="margin-top:0">Está en desarrollo: por ahora funciona con LG, Samsung, Google TV (TCL, Philips, RCA, BGH, la mayoría de Noblex y Chromecast) y Roku. Prendé la tele, conectá el celular al mismo Wi-Fi y tocá Buscar mi tele.</p>'+tvLista(false)+'</div>'+vRegistro()}
+  return vVivo()+'<div class="card" id="telaj"><p class="hint" style="margin-top:0">Conectá tu tele y la app marca sola los episodios que vas viendo. Está en desarrollo: por ahora funciona con LG, Samsung, Google TV (TCL, Philips, RCA, BGH, la mayoría de Noblex y Chromecast) y Roku. Prendé la tele, conectá el celular al mismo Wi-Fi y tocá Buscar mi tele.</p>'+tvLista(false)+'</div>'+vRegistro()}
 /* ===== Modo técnico: diagnóstico de teles de cualquier marca (se activa tocando 7 veces la versión en Acerca de) ===== */
 const DGP=[[3000,'LG webOS (ws)'],[3001,'LG webOS (wss)'],[8001,'Samsung Tizen (http)'],[8002,'Samsung Tizen (wss)'],[55000,'Samsung viejo / Panasonic'],[80,'HTTP'],[8080,'HTTP alternativo'],[8060,'Roku'],[8008,'Google Cast / Android TV'],[8009,'Google Cast (tls)'],[6466,'Android TV remoto'],[1925,'Philips (http)'],[1926,'Philips (https)'],[36669,'Hisense VIDAA'],[7676,'Sony / DLNA'],[9197,'Samsung DLNA'],[7000,'AirPlay'],[8000,'Vizio / genérico'],[9000,'Vizio / genérico'],[7345,'Vizio'],[8443,'HTTPS alternativo'],[52235,'Samsung viejo'],[56789,'Panasonic'],[2869,'UPnP Windows/DLNA'],[49152,'UPnP'],[49153,'UPnP'],[49154,'UPnP'],[49155,'UPnP'],[5000,'genérico'],[9080,'genérico'],[9999,'genérico'],[4001,'genérico']];
 const DGAPPS=['Netflix','YouTube','AmazonInstantVideo','PrimeVideo','DisneyPlus','Disney+','com.disney.disneyplus','HBOMax','Max','AppleTV','Paramount+','ParamountPlus','Crunchyroll'];
@@ -2131,7 +2131,7 @@ const AYU2=[['Deportes','En Ajustes buscás lo que mirás: la app te dice en qu�
 
 
 
-function vAyuda(){$('#hero').innerHTML='';return '<a class="back" href="#ajustes">'+ico('back')+'Ajustes</a>'+pHead('Cómo funciona','Mirá+ te ayuda a pagar solo las plataformas que usás: sabe qué estás viendo, cuánto te falta y te dice cuándo activar y cuándo darte de baja.')+
+function vAyuda(){$('#hero').innerHTML='';return '<a class="back" href="#ajustes">'+ico('back')+'Ajustes</a>'+pHead('Cómo funciona')+'<div class="card"><h3 style="margin:0 0 4px;font-size:16px">Mirá+</h3><p style="margin:0;font-size:14px">Te ayuda a pagar solo las plataformas que usás: sabe qué estás viendo, cuánto te falta y te dice cuándo activar y cuándo darte de baja.</p></div>'+
   AYU.concat(AYU2.map(x=>[x[0],x[0],x[1]])).map(a=>'<div class="card"><h3 style="margin:0 0 4px;font-size:16px">'+esc(a[1])+'</h3><p style="margin:0;font-size:14px">'+esc(a[2])+'</p></div>').join('')}
 /* ===== Plan de rotación: una plataforma por vez, un mes cada una ===== */
 const RITMOS=[[1,'1 episodio por día'],[2,'2 por día'],[3/7,'3 por semana'],[4/7,'Solo fines de semana','unos 4 por semana']];
@@ -3116,7 +3116,7 @@ function vBusSer(){const cs=catS();let h='';
   else if(S.sres)h+='<div class="vres">'+(S.sres.length?S.sres.map((z,j)=>'<button class="res" data-sr="'+j+'">'+(z.image&&z.image.medium?'<img src="'+esc(z.image.medium)+'" alt="" loading="lazy">':'<img alt="">')+'<span><b>'+esc(z.name)+'</b>'+(z._es?' <small class="mut">('+esc(z._es)+')</small>':'')+'<br><small class="mut">'+esc([z.premiered&&z.premiered.slice(0,4),(z.webChannel&&z.webChannel.name)||(z.network&&z.network.name)].filter(Boolean).join(' · '))+'</small>'+estTag(z)+'</span></button>').join('')+'<p style="margin:10px 0 0"><button class="btn ghost sm" data-act="sermanual">No está: cargarla a mano</button> <button class="btn ghost sm" data-act="saddclose">Cerrar</button></p>':'<p class="mut">No encontré resultados.</p><button class="btn ghost sm" data-act="sermanual">Cargarla a mano</button>')+'</div>';
   return h}
 function vQR(){if(!QR.L.length&&!QR.busy)setTimeout(qrLoad,0);const n=QR.sel.size;
-  return '<button type="button" class="back" data-act="qrcerrar" style="background:none;border:0;padding:0;font:inherit;cursor:pointer">'+ico('back')+'Vuelven</button>'+pHead('¿Cuáles viste y quedaron esperando?','Buscala o tocá las carátulas de las series que empezaste y esperan temporada nueva. Te aviso si confirman otra, cuándo sale o si la cancelan.')+vBusSer()+(S.ssel||S.sres||S.sbusy?'':'<div class="qrlab">O ELEGILAS ENTRE LAS MÁS VISTAS</div>'+
+  return '<button type="button" class="back" data-act="qrcerrar" style="background:none;border:0;padding:0;font:inherit;cursor:pointer">'+ico('back')+'Vuelven</button>'+pHead('¿Cuáles viste y quedaron esperando?')+'<p class="hint" style="margin-top:0">Buscala o tocá las carátulas de las series que empezaste y esperan temporada nueva. Te aviso si confirman otra, cuándo sale o si la cancelan.</p>'+vBusSer()+(S.ssel||S.sres||S.sbusy?'':'<div class="qrlab">O ELEGILAS ENTRE LAS MÁS VISTAS</div>'+
     '<div class="qrg">'+QR.L.map(z=>'<button type="button" class="qri'+(QR.sel.has(z.id)?' on':'')+'" data-qr="'+z.id+'" aria-pressed="'+QR.sel.has(z.id)+'"><img src="'+esc(z.img)+'" alt="" loading="lazy"><span>'+esc(z.n)+'</span><i><svg viewBox="0 0 24 24" width="62%" height="62%" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i></button>').join('')+'</div>'+
     (QR.busy?'<p class="mut" style="text-align:center">Cargando…</p>':QR.p<QR.tp?'<div class="acts" style="justify-content:center"><button class="btn ghost" data-act="qrmas">Ver más</button></div>':'')+
     '<p class="mut" style="font-size:13px;text-align:center">¿No está? Buscala arriba por el nombre.</p>')+
@@ -3143,7 +3143,7 @@ function vSeries(){$('#hero').innerHTML='';if(S.qr)return vQR();const cs=catS(),
   const G=vGrupos(L),nu=x=>x._nuevo&&Date.now()-x._nuevo<20000;if(G.sin.some(nu))S.vsin=true;if(G.term.some(nu))S.vterm=true;const up=G.fecha[0];let top='';
   if(L.length)top+='<div class="vchips">'+(G.salio.length?'<span class="vchip"><i style="background:var(--ok)"></i>'+pl(G.salio.length,'ya salió','ya salieron')+'</span>':'')+(G.fecha.length?'<span class="vchip"><i style="background:var(--amb)"></i>'+G.fecha.length+' con fecha</span>':'')+(G.conf.length?'<span class="vchip"><i style="background:#5b9cff"></i>'+pl(G.conf.length,'confirmada','confirmadas')+'</span>':'')+'</div>';
   if(up){const d=dias(up.prox.f),P=up.prox;top+='<div class="hero2" style="height:150px;margin-bottom:4px;'+(fondoDe(up)?'background-image:url(\''+esc(fondoDe(up))+'\')':'background-color:'+pcol(up.t))+'"><span class="tag amb">Vuelve primero</span><div class="hb"><div style="flex:1;min-width:0"><h2 style="font-size:22px">'+esc(up.t)+'</h2><p>'+proxLbl(up)+' · '+fDM(P.f)+(P.fin&&P.fin>P.f?' · por capítulos':'')+'</p></div><div class="cd'+(d<=3?' pulso':'')+'"><b>'+d+'</b><small>'+(d===1?'día':'días')+'</small></div></div></div>'}
-  h+=pHead('Vuelven','Las series que esperan temporada nueva.');
+  h+=pHead('Vuelven');
   if(!L.length)h+='<button class="btn qrbtn" data-act="qrabrir">¿Estás esperando temporadas nuevas de tus series?</button><p class="hint" style="margin:10px 0 12px">Cuando terminás de ver una serie y se confirman nuevas temporadas, aparece acá sola. Te aviso cuando vuelve.</p>';
   h+=top;
   const grp=(c,t,A,fn,extra)=>A.length?'<div class="vsec"><i style="background:'+c+'"></i><h2>'+t+'</h2><span>'+A.length+'</span>'+(extra||'')+'</div><div class="card" style="padding:2px 14px">'+A.map(fn).join('')+'</div>':'';
@@ -3175,12 +3175,13 @@ function vNotis(){const P=PL(),fixed=TL()&&TL().notifAjustes&&(D.teleReg||D.tele
     if(k==='depPart'&&notiVal(k))x+='<div class="notiex"><div class="chips" style="flex-wrap:wrap">'+[['ambos','El mismo día y una hora antes'],['dia','Solo el mismo día']].map(([m,t2])=>'<button class="chip" data-depav="'+m+'" aria-pressed="'+((D.depAviso||'ambos')===m)+'">'+t2+'</button>').join('')+'</div></div>';
     return x}).join('')+'</div>'});
   if(fixed)h+='<div class="ajlab">FIJA</div><div class="card"><p style="margin:0;font-size:14px"><b>Seguimiento automático</b></p><p class="mut" style="margin:4px 0 0;font-size:13px">Android obliga a mostrarla mientras el celular está atento a la tele. Cuando mirás algo muestra la plataforma, si está en play o en pausa y el reloj. Podés ocultarla: en la pantalla que se abre, apagá “Seguimiento automático”. El marcado sigue igual.</p><div class="acts"><button class="btn ghost sm" data-act="notifaj">Ocultarla</button></div></div>';
+  h+='<p class="hint" style="margin:14px 6px 0">Prendé solo las que te sirvan. Lo de adentro de la app no cambia.</p>';
   if(LN&&D.notifOk)h+='<div class="acts" style="margin:14px 6px 0"><button class="btn ghost sm" data-act="notifs">Revisar permiso del celular</button></div>';
   return h}
 function letraTxt(){const v=D.letra||'auto';return v==='auto'?'Como el celular ('+Math.round(Math.min(ZMAX,ZSIS)*100)+'%)':({'1':'Normal','1.15':'Grande','1.3':'Muy grande','1.45':'Enorme'})[v]||'Normal'}
 function ajTeleTxt(){const R=S.reg||{},T=D.teles||{},L=Object.keys(T).filter(k=>tvOk(k)).map(k=>T[k].nombre||T[k].marca||'Tele');if(!L.length)return 'Sin conectar';const n=[...new Set(L)];return esc(n.length>1?n.slice(0,-1).join(', ')+' y '+n[n.length-1]:n[0])+(R.activo&&!D.regOff?(tvHayPaso()?' · de paso':' · activo'):' · en pausa')}
 function vAjustes(){$('#hero').innerHTML='';if(S.aj)return vAjSub(S.aj);const P=PL(),nd=+D.avisoEstreno,nc=+D.aviso;
-  return pHead('Ajustes','Tu plan, tu tele, los avisos y la app.')+
+  return pHead('Ajustes')+
     ajGrupo('TU PLAN',[P.cfg&&ajFila('plan','Ritmo y series a la vez',pl(simEff(),'serie')+' a la vez · '+ritmoLbl()),DEPS().length&&ajFila('dep','Deportes',(D.dep||[]).length?'Seguís '+pl((D.dep||[]).length,'deporte o competencia','deportes o competencias'):'Buscá lo que mirás'),ajFila('dolar','Dólar',+D.dolarManual?'A mano: '+fmt(dolar()):'Oficial + '+esc(rec())+'% · hoy '+fmt(dolar()))])+
     (TL()?ajGrupo('TU TELE',[ajFila('tele','Seguimiento automático',ajTeleTxt())]):'')+
     ajGrupo('AVISOS',[ajFila('notif','Notificaciones',(LN&&!D.notifOk?'Falta el permiso · ':'')+notiResumen(),{ir:'avisos'})])+
@@ -3194,19 +3195,16 @@ function vAjSub(k){const vol='<button type="button" class="back" data-act="ajvol
   else if(k==='avisos')h=vNotis();
   else if(k==='widget')h=AJ_WIDGET();
   else if(k==='letra'){const v=D.letra||'auto',O=[['auto','Como el celular',Math.round(Math.min(ZMAX,ZSIS)*100)+'%'],['1','Normal','100%'],['1.15','Grande','115%'],['1.3','Muy grande','130%'],['1.45','Enorme','145%']];
-    h='<div class="card">'+O.map(([k2,t,v2])=>'<button type="button" class="ajrow" data-letra="'+k2+'" role="radio" aria-checked="'+(v===k2)+'"><span class="ajtx"><b>'+t+'</b><small>'+v2+'</small></span><span class="ajradio'+(v===k2?' on':'')+'"></span></button>').join('')+'</div>'}
+    h='<div class="card"><p class="hint" style="margin:0 0 8px">Agranda toda la app pareja (letras, botones y carátulas), así nada se encima.</p>'+O.map(([k2,t,v2])=>'<button type="button" class="ajrow" data-letra="'+k2+'" role="radio" aria-checked="'+(v===k2)+'"><span class="ajtx"><b>'+t+'</b><small>'+v2+'</small></span><span class="ajradio'+(v===k2?' on':'')+'"></span></button>').join('')+'</div>'}
   else if(k==='guia')h=AJ_COMO()+AJ_GUIA();
   else if(k==='datos')h=AJ_DATOS();
   else if(k==='acerca')h=AJ_ACERCA()+(D.tec&&TL()?vDiag():'')+vObPrueba();
-  const T={plan:['Ritmo y series a la vez','Con esto calculo cuánto tardás en ver cada cosa y qué plataforma te conviene.'],dep:['Deportes','Buscá lo que mirás: la app te dice en qué plataforma está, si conviene pagar una, dos o un servicio aparte, y lo suma al plan.'],
-    dolar:['Dólar','Para las plataformas que cobran en dólares uso el dólar oficial más '+esc(rec())+'% de impuestos. Hoy: '+fmt(dolar())+'.'],tele:['Seguimiento automático <span class="tag">En prueba</span>','Conectá tu tele y la app marca sola los episodios que vas viendo.'],
-    avisos:['Notificaciones','Prendé solo las que te sirvan. Lo de adentro de la app no cambia.'],widget:['Widget','Tus estrenos en la pantalla de inicio del celular.'],letra:['Tamaño de letra','Agranda toda la app pareja (letras, botones y carátulas), así nada se encima.'],
-    guia:['Cómo funciona y guía','Qué hace cada sección y la guía inicial.'],datos:['Copia y datos','Guardado en este celular y en tu copia de Google.'],acerca:['Acerca de','Versión, de dónde salen los datos y privacidad.']}[k]||['Ajustes',''];
-  return vol+pHead(T[0],T[1])+(h||'<p class="hint">No hay nada para ajustar acá.</p>')}
+  const T={plan:'Ritmo y series a la vez',dep:'Deportes',dolar:'Dólar',tele:'Seguimiento automático <span class="tag">En prueba</span>',avisos:'Notificaciones',widget:'Widget',letra:'Tamaño de letra',guia:'Cómo funciona y guía',datos:'Copia y datos',acerca:'Acerca de'}[k]||'Ajustes';
+  return vol+pHead(T)+(h||'<p class="hint">No hay nada para ajustar acá.</p>')}
 const AJ_COMO=()=>'<div class="card"><h2>Cómo funciona</h2><p class="hint">Para qué sirve cada sección de la app, explicado en una línea.</p><div class="acts"><a class="btn ghost" href="#ayuda">Ver cómo funciona</a></div></div>';
 const AJ_GUIA=()=>'<div class="card"><h2>Guía de la app</h2><p class="hint">Volvé a ver la animación, la lista de primeros pasos en Inicio y el consejo de cada sección (Mi lista, Plan, Plataformas, Vuelven y Descubrir). No borra nada de lo que ya tenés.</p><div class="acts"><button class="btn ghost" data-act="guiaver">Ver la guía</button></div></div>';
 const AJ_WIDGET=()=>'<div class="card"><p class="hint" style="margin-top:0">Mantené apretada la pantalla de inicio del celular, tocá Widgets y buscá Mirá+: «Próximos estrenos»: los estrenos de todas las plataformas, en carátulas (mediano) o en lista con filtro por plataforma (grande). Con el + la sumás a Vuelven sin abrir la app.</p><div class="chips" role="group" aria-label="Fondo del widget" style="margin-top:10px"><button class="chip" data-act="widfondo" data-v="oscuro" aria-pressed="'+((D.widFondo||'oscuro')==='oscuro')+'">Fondo oscuro</button><button class="chip" data-act="widfondo" data-v="trans" aria-pressed="'+(D.widFondo==='trans')+'">Transparente</button></div></div>';
-const AJ_DOLAR=()=>'<div class="card"><div class="form"><label>Usar otro valor (0 = automático)<input inputmode="numeric" data-cfg="dolarManual" value="'+esc(D.dolarManual||0)+'"></label></div></div>';
+const AJ_DOLAR=()=>'<div class="card"><p class="hint" style="margin-top:0">Para las plataformas que cobran en dólares uso el dólar oficial más '+esc(rec())+'% de impuestos. Hoy: '+fmt(dolar())+'.</p><div class="form"><label>Usar otro valor (0 = automático)<input inputmode="numeric" data-cfg="dolarManual" value="'+esc(D.dolarManual||0)+'"></label></div></div>';
 const AJ_DATOS=()=>'<div class="card"><p class="hint" style="margin-top:0">Todo queda guardado en este celular, y Android lo incluye en la copia de seguridad de tu cuenta de Google: si cambiás de teléfono y restaurás la copia, vuelve solo. Por las dudas, podés exportar una copia a mano.</p><div class="acts"><button class="btn ghost" data-act="exp">Exportar copia</button><label class="btn ghost" style="flex-direction:row;color:var(--ink);font-size:16px">Importar copia<input type="file" accept="application/json,.json,text/plain,application/octet-stream" data-imp hidden></label><button class="btn ghost" data-act="borrar" style="color:var(--bad)">Borrar todo</button></div></div>';
 const AJ_ACERCA=()=>'<div class="card"><p class="hint" style="margin-top:0"><button type="button" data-act="vertap" style="all:unset;cursor:default">Mirá+ '+VERSION+(BUILD.startsWith('__')?'':' (prueba '+BUILD+')')+'</button>. Precios y promos de referencia para Argentina, revisados una vez por mes; pueden variar. Datos de series de TVmaze (CC BY-SA). “Mejor puntuadas”: datos y carátulas de TMDB; esta app usa la API de TMDB pero no está avalada ni certificada por TMDB. Disponibilidad en plataformas: JustWatch. Búsquedas en JustWatch. Mirá+ no está afiliada a ninguna plataforma.</p><a class="btn ghost" href="https://aleknot696.github.io/Seriefilos/privacidad.html" target="_blank" rel="noopener">Política de privacidad</a></div>';
 
@@ -3333,7 +3331,7 @@ async function pelBuscar(q){S.pbusy=true;S.pres=null;render();try{const r=await 
 function pelNotifs(add,pc){if(!notiOn('pelis'))return;const hoy=today();
   const{M}=pelAsig(pc);M.forEach((L,p)=>{if(p.start>hoy&&!paSale(pc.pasos,p))add('pp'+p.svc+p.start,p.start,'Desde hoy tenés '+svcName(p.svc),'Además de tus series, podés ver '+(L.length===1?'“'+L[0].t+'”':L.length+' películas de tu lista')+' sin pagar de más.',{hash:'paraver',pvt:'p'})})}
 
-const VIEWS={arr:vArr,inicio:vInicio,plataformas:()=>pHead('Plataformas','Lo que pagás y cuándo activar o darte de baja.')+vPlataformas(),paraver:vParaver,descubrir:()=>{$('#hero').innerHTML='';return S.info?vInfo():vDesc()},novedades:()=>{$('#hero').innerHTML='';return vNov()},ayuda:vAyuda,vuelven:()=>{$('#hero').innerHTML='';return vSeries()},ajustes:vAjustes};
+const VIEWS={arr:vArr,inicio:vInicio,plataformas:()=>pHead('Plataformas')+vPlataformas(),paraver:vParaver,descubrir:()=>{$('#hero').innerHTML='';return S.info?vInfo():vDesc()},novedades:()=>{$('#hero').innerHTML='';return vNov()},ayuda:vAyuda,vuelven:()=>{$('#hero').innerHTML='';return vSeries()},ajustes:vAjustes};
 
 /* ===== efectos ===== */
 let fxK='',fxT=0;
