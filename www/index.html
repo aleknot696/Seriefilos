@@ -345,7 +345,7 @@ const dias=f=>f?Math.round((dObj(f)-dObj(today()))/864e5):null;
 const fDM=f=>f?+f.slice(8)+'/'+(+f.slice(5,7)):'';
 const fDMY=f=>f?+f.slice(8)+'/'+(+f.slice(5,7))+'/'+f.slice(2,4):'';
 const pl=(n,s,p)=>{if(typeof n==='number'&&!Number.isInteger(n))n=Math.round(n);return n+' '+(n===1?s:(p||s+'s'))};
-function toast(t,acc,fn){const e=$('#toast');e.textContent=t;e.classList.toggle('acc',!!acc);if(acc){const b=document.createElement('button');b.type='button';b.textContent=acc;b.onclick=ev=>{ev.stopPropagation();e.classList.remove('on','acc');fn&&fn()};e.append(b)}e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),acc?5000:2600)}
+function toast(t,acc,fn){const e=$('#toast');e.textContent=t;e.classList.toggle('acc',!!acc);if(acc){const b=document.createElement('button');b.type='button';b.textContent=acc;b.onclick=ev=>{ev.stopPropagation();e.classList.remove('on','acc');fn&&fn()};e.append(b)}e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),acc?Math.max(5000,t.length*70):Math.min(9000,Math.max(2600,t.length*65)))}
 function ask(msg,ok,no){return new Promise(r=>{const m=document.createElement('div');m.className='modal';m.innerHTML='<div role="dialog" aria-modal="true"><p style="margin:0 0 14px">'+esc(msg)+'</p><div class="acts" style="justify-content:flex-end"><button class="btn ghost" data-a="0">'+esc(no||'Cancelar')+'</button><button class="btn" data-a="1">'+esc(ok||'Aceptar')+'</button></div></div>';document.body.append(m);m.querySelector('[data-a="1"]').focus();m.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b&&e.target!==m)return;m.remove();r(!!b&&b.dataset.a==='1')})})}
 
 /* ===== estado ===== */
@@ -907,10 +907,25 @@ function aEspera(x,E){if(!x||x.visto||(x.tipo&&x.tipo!=='Serie')||(x.vistos||[])
   if(D.series.some(z=>z.tvm&&z.tvm===x.tvm)){D.watch=D.watch.filter(w=>w!==x);return true}
   D.series.push({id:uid(),t:x.t,svc:x.svc||'',ult:0,tvm:x.tvm,img:x.img||'',prox:null,deLista:1,_nuevo:Date.now()});D.watch=D.watch.filter(w=>w!==x);
   toast(x.t+' todavía no se estrenó: la pasé a Vuelven');setTimeout(()=>serRefresh(false),1500);return true}
-function progUpd(x,eps){const a=aired(eps),v=new Set(x.vistos||[]),w=a.filter(e=>v.has(e.id)),nx=a.find(e=>!v.has(e.id));
-  x.prog={v:w.length,t:a.length,s:(nx||w[w.length-1]||a[0]||{s:1}).s,fut:eps.length-a.length};const pe=enEmision(eps);if(pe)x.prog.nf=pe.f||'';else delete x.prog.nf}
+function progUpd(x,eps){const a=aired(eps),v=new Set(x.vistos||[]),w=a.filter(e=>v.has(e.id)),nx=a.find(e=>!v.has(e.id)),em0=x.prog&&x.prog.em;
+  x.prog={v:w.length,t:a.length,s:(nx||w[w.length-1]||a[0]||{s:1}).s,fut:eps.length-a.length};const pe=enEmision(eps);
+  /* temporada que está saliendo: las fechas de lo que falta (el plan la trata como estreno: se ve entera apenas sale el último);
+     ya salida entera, sigue como estreno hasta que la empezás */
+  if(pe){x.prog.nf=pe.f||'';x.prog.em={s:pe.s,ff:eps.filter(e=>e.s===pe.s&&!(e.f&&e.f<=today())).map(e=>e.f||'')}}
+  else if(em0&&eps.some(e=>e.s===em0.s&&!v.has(e.id))){const L=eps.filter(e=>e.s===em0.s&&e.f).map(e=>e.f).sort();x.prog.em={s:em0.s,ff:[],fin:L[L.length-1]||''}}}
 /* temporada que se está emitiendo: hay capítulos por salir de la misma temporada que el último que salió */
 function enEmision(E){const A=aired(E||[]);if(!A.length)return null;const ls=Math.max(...A.map(e=>+e.s||1));return (E||[]).find(e=>e.s===ls&&!(e.f&&e.f<=today()))||null}
+/* una serie de Para ver con una temporada que sale de a capítulos (o que salió entera y todavía no empezaste) es un estreno para el plan:
+   la regla es la misma para todos, verla entera lo antes posible. Solo si estás al día hasta esa temporada (si venís atrás, es una serie más) */
+function emiW(w){if(!w||w.visto||w.ahora||w.extra||w.diferir||!w.svc||esFijo(w.svc)||!w.prog)return null;const p=w.prog,hoy=today();let ff,s;
+  if(p.em){ff=p.em.ff||[];s=p.em.s}else if(p.nf!=null&&p.fut>0){ff=[];for(let i=0;i<p.fut;i++)ff.push(p.nf?addD(p.nf,0,7*i):'');s=p.s}else return null;
+  if(s!=null&&p.s!=null&&+p.s!==+s)return null;
+  /* capítulos sin fecha: una semana después del anterior */
+  const fd=[];let u=hoy;ff.slice().sort((a,b)=>(a||'9')<(b||'9')?-1:1).forEach(f=>{const d=f?(f>hoy?f:hoy):addD(u,0,7);fd.push(d);u=d});
+  const ya=Math.max(0,(p.t||0)-(p.v||0)),fe=Array(ya).fill(hoy).concat(fd).sort();if(!fe.length)return null;
+  return{s:+s||1,fe,a:fe[fe.length-1],f0:fe[0],fin:p.em&&p.em.fin||''}}
+/* de dónde sale un estreno del plan: una serie de Vuelven o una de Para ver que está saliendo */
+function estFuente(id){const x=D.series.find(z=>z.id===id);if(x)return x;const w=D.watch.find(z=>z.id===id),m=w&&emiW(w);return m?{id:w.id,t:w.t,svc:w.svc,img:w.img||'',tvm:w.tvm,deW:1,prox:{f:m.f0,fin:m.a,temp:m.s,eps:m.fe.length,fechas:m.fe}}:null}
 function progTxt(x){const p=x.prog;if(p&&p.t)return p.v>=p.t?(p.nf!=null?'Al día · '+(p.nf?'nuevo capítulo el '+fSem(p.nf):'faltan capítulos por salir'):'Al día · '+pl(p.t,'episodio')):p.v?'T'+p.s+' · '+p.v+' de '+p.t:'Sin empezar · '+pl(p.t,'episodio');if(x.tipo&&x.tipo!=='Serie')return x.tipo;return x.tvm?'Sin empezar':'Sin capítulos cargados'}
 const progBar=x=>x.prog&&x.prog.t?'<div class="bar"><i data-b="'+esc(x.id)+'" style="width:'+Math.round(100*Math.min(1,x.prog.v/x.prog.t))+'%"></i></div>':'';
 function pHead(t){return '<header class="phead"><h1>'+t+'</h1></header>'}
@@ -2184,9 +2199,10 @@ function planVigilar(k0){if(!PL().cfg)return;PCC.k='';const L=planAcc(),k=JSON.s
 /* lo que cuesta tener una plataforma N meses desde una fecha (con la promo solo en los meses que dura) */
 function costoMeses(sv,desde,n){const x=D.subs.find(z=>z.svc===sv);let t=0;for(let m=0;m<n;m++){const k=addM((desde||today()).slice(0,7),m);t+=x?subFinK(x,k):cheapest(sv)}return t}
 function planCalc0(ov){ov=ov||{};const P=PL(),r=rEff(),hoy=today();
-  const EST=D.series.filter(x=>x.prox&&x.prox.f&&!x.prox.peli&&x.prox.estado!=='terminada'&&x.svc&&!esFijo(x.svc)&&!D.watch.some(w=>w.tvm&&w.tvm===x.tvm&&!w.visto)).map(x=>{const c=estCal(x),a=c.fe[c.fe.length-1];return{x,a:a<hoy?hoy:a,f0:c.fe[0]<hoy?hoy:c.fe[0],fe:c.fe,sem:c.sem,estim:c.estim,n:x.prox.temp||+x.ult+1,eps:c.fe.length,modo:(ov.modo&&ov.modo[x.id])||x.plan||''}}).filter(e=>entreD(hoy,e.a)<=400).sort((a,b)=>a.a<b.a?-1:1);
+  const EST=D.series.filter(x=>x.prox&&x.prox.f&&!x.prox.peli&&x.prox.estado!=='terminada'&&x.svc&&!esFijo(x.svc)&&!D.watch.some(w=>w.tvm&&w.tvm===x.tvm&&!w.visto)).map(x=>{const c=estCal(x),a=c.fe[c.fe.length-1];return{x,a:a<hoy?hoy:a,f0:c.fe[0]<hoy?hoy:c.fe[0],fe:c.fe,sem:c.sem,estim:c.estim,n:x.prox.temp||+x.ult+1,eps:c.fe.length,modo:(ov.modo&&ov.modo[x.id])||''}}).concat(D.watch.map(w=>{const m=emiW(w);if(!m)return null;const x=estFuente(w.id);return{x,a:m.a<hoy?hoy:m.a,f0:m.f0<hoy?hoy:m.f0,fe:m.fe,sem:m.fe[m.fe.length-1]>m.fe[0],estim:false,n:m.s,eps:m.fe.length,modo:(ov.modo&&ov.modo[x.id])||''}}).filter(Boolean))
+    .filter(e=>entreD(hoy,e.a)<=400).sort((a,b)=>a.a<b.a?-1:1);
   const estIds=new Set(EST.map(e=>e.x.id)),jEst={};
-  const jeOf=w=>(ov.jest&&ov.jest[w.id])||w.juntaEst;const pend2=D.watch.filter(w=>!w.visto&&w.svc&&!w.diferir&&!w.extra&&!(ov.libres&&ov.libres[w.id])&&!(jeOf(w)&&estIds.has(jeOf(w))&&!w.ahora&&(jEst[jeOf(w)]=(jEst[jeOf(w)]||[]).concat(w)))),g={};
+  const jeOf=w=>(ov.jest&&ov.jest[w.id])||w.juntaEst;const pend2=D.watch.filter(w=>!w.visto&&w.svc&&!w.diferir&&!w.extra&&!estIds.has(w.id)&&!(ov.libres&&ov.libres[w.id])&&!(jeOf(w)&&estIds.has(jeOf(w))&&!w.ahora&&(jEst[jeOf(w)]=(jEst[jeOf(w)]||[]).concat(w)))),g={};
   const sepOf=w=>ov.sep&&ov.sep[w.id]!=null?ov.sep[w.id]:w.sep,ordOf=w=>ov.ord&&ov.ord[w.id]!=null?ov.ord[w.id]:w.ord;
   pend2.forEach(w=>{const e=restEps(w);if(!e.n)return;const sp=sepOf(w),k=w.svc+(sp?'#'+sp:'');(g[k]=g[k]||{svc:w.svc,key:k,opt:!!(ov.sep&&ov.sep[w.id]),it:[],eps:0,est:false,ord:1e9,ahora:false});g[k].it.push(w);g[k].eps+=e.n*pesoW(w);g[k].est=g[k].est||e.est;g[k].ord=Math.min(g[k].ord,ordOf(w)!=null?ordOf(w):1e9);g[k].ahora=g[k].ahora||!!w.ahora});
   Object.values(g).forEach(G=>G.it.sort((a,b)=>(ordOf(a)!=null?ordOf(a):1e9)-(ordOf(b)!=null?ordOf(b):1e9)));
@@ -2202,7 +2218,7 @@ function planCalc0(ov){ov=ov||{};const P=PL(),r=rEff(),hoy=today();
     parNeed=new Map(conc.map((G,i)=>[G,(fin[i]!=null?fin[i]:d)+1]))}
   let cur=ini;const price=s=>{const x=D.subs.find(z=>z.svc===s);return x?(x.promo&&x.promo.ret?subFin(x):subFinK(x)):cheapest(s)};
   if(D.espera)Object.keys(D.espera).forEach(k=>{if(D.espera[k]<hoy)delete D.espera[k]});
-  const paso=(G,i)=>{{const es=(ov.esp&&ov.esp[G.key])||(D.espera||{})[G.key];if(es&&es>cur&&!subActual(G.svc))cur=es}const jun=!!(G.estr&&G.estr.jun),/* lejos = lo empezás a ver después de hoy (a la par de los capítulos: cuando sale el primero; esperando que salga entera: cuando sale el último) */lejos0=G.estr&&(jun?G.estr.f:G.estr.a)>hoy,sa1=subActual(G.svc),xr1=D.subs.find(x=>x.svc===G.svc&&x.rot&&!x.pausa&&!x.alta&&x.renueva),
+  const paso=(G,i)=>{{const es=(ov.esp&&ov.esp[G.key])||(D.espera||{})[G.key];if(es&&es>cur&&!subActual(G.svc))cur=es}const jun=!!(G.estr&&G.estr.jun),/* lejos = lo empezás a ver después de hoy (a la par de los capítulos: cuando sale el primero; esperando que salga entera: cuando sale el último) */lejos0=G.estr&&G.estr.a>hoy,sa1=subActual(G.svc),xr1=D.subs.find(x=>x.svc===G.svc&&x.rot&&!x.pausa&&!x.alta&&x.renueva),
       /* otra vuelta que el usuario puso más adelante: si cae después de lo ya pagado, es una activación nueva */fuera=sepK(G)&&cur>(sa1&&subCorte(sa1)?subCorte(sa1):xr1?addD(proxRenov(xr1,hoy),0,-1):cur),lejos=lejos0||fuera,
       sa0=fuera?null:sa1,sa=sa0&&!(lejos&&cur>subCorte(sa0))?sa0:null,/* si lo empezás a ver después de lo que ya pagaste, es una activación nueva (te das de baja al corte y volvés a activar) */xr=!sa&&xr1&&(!lejos||cur<=addD(proxRenov(xr1,hoy),0,-1))?xr1:null,/* si empieza dentro del mes que ya está pago (se renueva más adelante), usa ese mes */R=xr?proxRenov(xr,hoy):'',start=sa?(lejos?cur:sa.alta):R?(lejos?cur:hoy):cur,base=((sa||R)&&!lejos)&&!jun?(i===0&&uno?ini:(sim===1||!(parNeed&&parNeed.has(G)))&&i>0&&cur>hoy?cur:hoy):cur,/* viendo de a una, lo que ya pagás pero no es lo primero se ve después de lo anterior */fin1=sa?subCorte(sa):R?addD(R,0,-1):addD(start,1,-1),an0=sa?sa.alta:R?addD(R,-1,0):start;/* si lo ves en un mes que se renueva más adelante, el corte es el de ese mes */
     let need=parNeed&&parNeed.has(G)?parNeed.get(G):G.estr?diasCon(base,G.estr.fe,G.eps-G.estr.pe,rR):Math.max(1,Math.ceil((G.eps+(i===0&&!uno?Math.min(Fa,G.eps):0))/rR))/* lo de las fijas se ve a la par: comparte el ritmo solo mientras dura esto */;
@@ -2221,7 +2237,7 @@ function planCalc0(ov){ov=ov||{};const P=PL(),r=rEff(),hoy=today();
     /* series juntadas con este estreno (a mano o por el cálculo) */const J=J0||jEst[e.x.id];if(J&&J.length){G.it=G.it.concat(J);G.eps+=J.reduce((a,w)=>a+restEps(w).n*pesoW(w),0);G.junto=J.map(w=>w.t);G.aMano=J.some(w=>w.juntaEst===e.x.id)?1:0}return G};
   const finSi=(G,c)=>addD(c,0,Math.max(1,Math.ceil(G.eps/rR))-1);
   /* estrenos que ves el día que salen: viendo una serie por vez, pausan lo que estés viendo (también lo de hoy) */
-  const BUSY=sim===1?EST.filter(e=>e.modo==='juntas').map(e=>{const G=eG(e),d=Math.max(1,Math.ceil(G.eps/rR)),b0=addD(e.f0,0,d-1);return{a:e.f0,b:b0>e.a?b0:e.a,d,t:e.x.t+' (T'+e.n+')',sv:e.x.svc,id:e.x.id,user:e.x.plan==='juntas'}}):[];
+  const BUSY=sim===1?EST.filter(e=>e.modo==='juntas').map(e=>{const G=eG(e),d=Math.max(1,Math.ceil(G.eps/rR)),b0=addD(e.a,0,d-1);return{a:e.a,b:b0,d,t:e.x.t+' (T'+e.n+')',sv:e.x.svc,id:e.x.id,user:false}}):[];
   const pasos=[],Q=rot.slice(),E=EST.slice();let finAhora=null,held=null;
   if(ov.junta){const j=Q.findIndex(q=>q.svc===ov.junta&&!sepK(q)&&!q.ahora&&!yaPaga(q.svc));if(j>=0)held=Q.splice(j,1)[0]}
   if(ov.ordE)E.sort((x,y)=>(ov.ordE[x.x.id]!=null?ov.ordE[x.x.id]:1e9)-(ov.ordE[y.x.id]!=null?ov.ordE[y.x.id]:1e9)||(x.a<y.a?-1:x.a>y.a?1:0));
@@ -2230,7 +2246,7 @@ function planCalc0(ov){ov=ov||{};const P=PL(),r=rEff(),hoy=today();
     if(ka>=0){const G=Q.splice(ka,1)[0],p=paso(G,i);pasos.push(p);finAhora=finAhora&&finAhora>p.finish?finAhora:p.finish;continue}
     if(e&&e.modo==='juntas'){E.shift();
       /* sale dentro de un mes que ya vas a tener pago de esa plataforma: va en ese mismo paso, sin activar de nuevo */
-      const c0=cur;cur=e.f0;const p=paso(eG(e),i);p.juntas=true;p.modoOpt=!e.x.plan;pasos.push(p);cur=c0;continue}
+      const c0=cur;cur=e.a;const p=paso(eG(e),i);p.juntas=true;p.modoOpt=true;pasos.push(p);cur=c0;continue}
     if(e&&(!G||(ov.ordE&&ov.ordE[e.x.id]!=null?ov.ordE[e.x.id]<G.ord:finSi(G,cur)>=e.a))){E.shift();if(e.a>cur)cur=e.a;{const w=ov.espE&&ov.espE[e.x.id];if(w&&w>cur&&!subActual(e.x.svc))cur=w}const ge=eG(e);
       if(held&&held.svc===e.x.svc){ge.it=ge.it.concat(held.it);ge.eps+=held.eps;ge.junto=held.it.map(w=>w.t);held=null}
       pasos.push(paso(ge,i));continue}
@@ -2255,7 +2271,7 @@ function planCalc0(ov){ov=ov||{};const P=PL(),r=rEff(),hoy=today();
   {const exp=D.watch.filter(w=>w.ahora&&!w.visto),pr0=pasos.find(p=>!p.estr),AA=exp.length?exp:pr0?pr0.it.filter(w=>!w.estr).slice(0,sim):[],ids=new Set(AA.map(w=>w.id));finAhora=null;
     pasos.forEach(p=>{const n=p.it.filter(w=>ids.has(w.id)).reduce((a,w)=>a+(restEps(w).n||0),0);if(!n)return;const b=p.start>hoy?p.start:hoy,f=addD(b,0,Math.max(1,Math.ceil(n/rR))-1);if(!finAhora||f>finAhora)finAhora=f});
     if(uno&&Fa){const f=addD(hoy,0,Math.ceil(Fa/rR)-1);if(!finAhora||f>finAhora)finAhora=f}}
-  const choques=EST.filter(e=>!e.modo&&finAhora&&e.a<=finAhora).map(e=>({id:e.x.id,t:e.x.t,n:e.n,f:e.x.prox.fin&&e.x.prox.fin>e.x.prox.f?e.x.prox.fin:e.x.prox.f,svc:e.x.svc,fin:finAhora}));
+  /* ya no se pregunta cómo ver un estreno: la regla es una sola (entero, lo antes posible sin pagar de más) */const choques=[];
   const span=pasos.length?Math.max(1,Math.ceil(entreD(hoy,pasos[pasos.length-1].finish)/30)):0,juntas=[...new Set(pasos.map(p=>p.svc))].reduce((a,sv)=>a+(pasos.find(p=>p.svc===sv).precio||0),0)*span,rotando=pasos.reduce((a,p)=>a+p.costo,0);
   const chIds=new Set(choques.map(c=>c.id)),choqF=pasos.filter(p=>p.estr&&!p.juntas&&!chIds.has(p.estr.id)&&p.start>addD(p.estr.a,0,3)).map(p=>{const x=D.series.find(z=>z.id===p.estr.id);if(!x||x.plan)return null;const q=pasos.find(q=>!q.estr&&q.start<=p.estr.a&&q.finish>=p.estr.a);return{id:x.id,t:x.t,n:p.estr.n,a:p.estr.a,svc:p.svc,desde:p.start,durante:q?q.svc:''}}).filter(Boolean);
   return{busy:BUSY,r,rR,sim,pasos,fijas,esperan,juntas,rotando,span,choques,choqF,finAhora,prxEst:finAhora?EST.find(e=>e.modo!=='juntas'&&e.a>finAhora)||null:null,antes:uno?{f:ini,t:FA.map(w=>w.t)}:null}};
@@ -2286,32 +2302,37 @@ function ritmoLbl(){return fmtR(rEff())}
 /* ===== plan como línea de tiempo ===== */
 const hdots='<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
 /* lo que el usuario movió a mano queda fijo (📌); el resto lo acomoda la app */
-const pinsDe=()=>D.watch.filter(w=>!w.visto&&w.pin);const ordPropio=()=>pinsDe().length>0;
+const pinsDe=()=>D.watch.filter(w=>!w.visto&&w.pin&&!emiW(w));const ordPropio=()=>pinsDe().length>0;
 const UNDO=()=>D.watch.map(w=>[w.id,w.ord,w.sep,w.pin,w.juntaEst,w.tras,w.ahora]);
 function undoAplicar(L){L.forEach(([id,o,sp,pn,je,tr,ah])=>{const w=D.watch.find(z=>z.id===id);if(!w)return;if(o!=null)w.ord=o;else delete w.ord;if(sp)w.sep=sp;else delete w.sep;if(pn)w.pin=1;else delete w.pin;if(je)w.juntaEst=je;else delete w.juntaEst;if(tr!=null)w.tras=tr;else delete w.tras;if(ah)w.ahora=ah;else if(ah===undefined||ah===false)delete w.ahora})}
+function estrenosMigrar(){let ch=false;D.series.forEach(x=>{if(x.plan==='juntas'||x.plan==='despues'){delete x.plan;ch=true}});
+  D.watch.forEach(w=>{if(w.prog&&w.prog.nf!=null&&!w.prog.em&&w.progd){delete w.progd;ch=true}/* que se actualice hoy y sepa cuándo sale el último */
+    if(emiW(w)&&(w.pin||w.tras!=null||w.juntaEst||w.sep)){delete w.pin;delete w.tras;delete w.ord;delete w.sep;delete w.juntaEst;ch=true}});if(ch)save()}
 function pinMigrar(){if(D.pinV)return;D.pinV=1;const S2=new Set(D.watch.filter(w=>w.sep).map(w=>w.svc));D.watch.forEach(w=>{if(S2.has(w.svc)&&!w.visto)w.pin=1;else delete w.ord})}
 /* días pagos sin ver de un plan y su costo: con eso se elige la mejor combinación */
 /* ¿este paso usa lo que ya está pago de esa plataforma? (entonces ese mes ya está en su costo y no se suma aparte) */
 const pasoUsa=p=>p.usa!=null?!!p.usa:!!((p.actual||p.activa||p.ren)&&p.start<=addD(today(),0,1));
 /* lo ya pagado del período actual de una plataforma que rotás (se cobra igual, la uses o no): lo que se cobró en ese período (con o sin promo), igual que en costoMeses */
 function pagoYa(sv){const x=D.subs.find(z=>z.svc===sv&&z.rot),sa=subActual(sv),R=x&&x.renueva?proxRenov(x,today()):'',fin=sa?subCorte(sa):R?addD(R,0,-1):addD(today(),0,29),k0=(sa&&sa.alta?sa.alta:R?addD(R,-1,0):today()).slice(0,7);return{costo:x?subFinK(x,k0):0,fin,k0}}
+function espEst(arr){let s=0;for(const p of arr)for(const w of p.it){if(!w.estr)continue;const e=w.estrI||p.estr;if(e&&e.a&&p.start>e.a)s+=entreD(e.a,p.start)}return s}
 function planNota(pc){let pagos=0,ocio=0,sunk=0;pc.pasos.forEach(p=>{pagos+=p.meses||1;if(p.ok||p.dos||p.alc){const fin=addD(p.fin,(p.meses||1)-1);ocio+=Math.max(0,entreD(p.finish,fin))}});
   /* lo que ya pagaste este mes se paga igual aunque no lo uses */[...new Set(D.subs.filter(x=>x.rot&&yaPaga(x.svc)).map(x=>x.svc))].forEach(sv=>{if(!pc.pasos.some(p=>p.svc===sv&&pasoUsa(p))){const q=pagoYa(sv);sunk+=q.costo;pagos++;/* días ya pagos que quedan sin usar: pesan doble */ocio+=2*Math.max(0,entreD(today(),q.fin)+1)}});
-  return{costo:Math.round(pc.rotando+sunk),pagos,ocio}}
+  return{costo:Math.round(pc.rotando+sunk),pagos,ocio,esp:espEst(pc.pasos)}}
 let PCC={k:'',v:null},PHIPO=0;
 /* plan automático: el cálculo base y las mejoras (juntar con un estreno, separar una serie) */
 /* plan automático: para cada plataforma reparte las series entre las "ventanas" (lo que ya pagás / cada estreno / otra vuelta)
    y elige la combinación más barata; después, menos días pagos sin usar; después, menos meses. Empates: orden de Mi lista. */
 const mezclaOv=(a,o)=>({...a,...o,ord:{...(a.ord||{}),...(o.ord||{})},sep:{...(a.sep||{}),...(o.sep||{})},jest:{...(a.jest||{}),...(o.jest||{})},modo:{...(a.modo||{}),...(o.modo||{})}});
-const notaMejor=(n,b)=>n.costo<b.costo||(n.costo===b.costo&&n.ocio<=b.ocio-4)||(n.costo===b.costo&&n.ocio<=b.ocio&&n.pagos<b.pagos);
+/* primero la plata; con la misma plata, los estrenos lo antes posible; después, menos días pagos sin usar y menos pagos */
+const notaMejor=(n,b)=>n.costo<b.costo||(n.costo===b.costo&&((n.esp||0)<(b.esp||0)||((n.esp||0)===(b.esp||0)&&(n.ocio<=b.ocio-4||(n.ocio<=b.ocio&&n.pagos<b.pagos)))));
 function asigOv(A){const o={ord:{},sep:{},jest:{}};Object.entries(A||{}).forEach(([id,v])=>{if(v==='sep'){o.sep[id]=1;o.ord[id]=1e8}else if(v&&v!=='main')o.jest[id]=v});return o}
 /* orden de plataformas → orden de cada serie (las separadas quedan al final) */
 function ordSvc(p,A){const o={};p.forEach((sv,i)=>D.watch.filter(w=>w.svc===sv&&!w.visto&&(A||{})[w.id]!=='sep').sort((a,b)=>(a.ord!=null?a.ord:1e9)-(b.ord!=null?b.ord:1e9)).forEach((w,j)=>o[w.id]=i*1000+j));return o}
 function planAuto(ov0,libre,mem){ov0=ov0||{};const ordLibre=!ov0.ord||!Object.keys(ov0.ord).length;const ovDe=(A2,M2,O2)=>mezclaOv(mezclaOv(mezclaOv(ov0,O2?{ord:ordSvc(O2,A2)}:{}),asigOv(A2)),{modo:M2}),ev=(A2,M2,O2)=>{const c=planCalc0(ovDe(A2,M2,O2));return{c,n:planNota(c)}};
   const base=ev({},{},null);
-  const lista=D.watch.filter(w=>!w.visto&&w.svc&&!w.diferir&&!w.extra&&!w.ahora&&!w.pin&&!w.juntaEst&&restEps(w).n);
+  const lista=D.watch.filter(w=>!w.visto&&w.svc&&!w.diferir&&!w.extra&&!w.ahora&&!w.pin&&!w.juntaEst&&restEps(w).n&&!emiW(w));
   /* estrenos que se ven "después" (también los que quedaron dentro de otro paso de la misma plataforma) */
-  const ests=[];base.c.pasos.forEach(p=>p.it.forEach(w=>{const e=w.estr&&(w.estrI||p.estr);if(!e||ests.some(z=>z.estr.id===e.id))return;const x=D.series.find(z=>z.id===e.id);if(x&&x.plan==='juntas'||!x&&p.juntas)return;ests.push({svc:p.svc,estr:e})}));
+  const ests=[];base.c.pasos.forEach(p=>p.it.forEach(w=>{const e=w.estr&&(w.estrI||p.estr);if(!e||ests.some(z=>z.estr.id===e.id))return;const x=estFuente(e.id);if(!x&&p.juntas)return;ests.push({svc:p.svc,estr:e})}));
   /* separar/juntar series y estrenos, para un orden de plataformas dado */
   const asigna=(O1,lim)=>{let A={},M={},b=ev(A,M,O1),n=0;
     [...new Set(lista.map(w=>w.svc))].filter(sv=>libre(sv)&&!esFijo(sv)&&!(D.noOpt||{})[sv]).forEach(sv=>{
@@ -2320,7 +2341,7 @@ function planAuto(ov0,libre,mem){ov0=ov0||{};const ordLibre=!ov0.ord||!Object.ke
       for(let k=1;k<tot&&n<lim;k++){let q=k;const A2={...A};W.forEach(w=>{A2[w.id]=V[q%V.length];q=Math.floor(q/V.length)});if(W.every(w=>A2[w.id]==='sep'))continue;
         n++;const r=ev(A2,M,O1);if(notaMejor(r.n,b.n)){b=r;A=A2}}});
     /* estrenos sin respuesta: ¿verlos cuando salen (aunque se pise con otra plataforma) o después? */
-    ests.forEach(p=>{const x=D.series.find(z=>z.id===p.estr.id);if(!x||x.plan||!libre(p.svc))return;const M2={...M,[x.id]:'juntas'},r=ev(A,M2,O1);if(notaMejor(r.n,b.n)){b=r;M=M2}});
+    ests.forEach(p=>{const x=estFuente(p.estr.id);if(!x||!libre(p.svc))return;const M2={...M,[x.id]:'juntas'},r=ev(A,M2,O1);if(notaMejor(r.n,b.n)){b=r;M=M2}});
     return{b,A,M,O:O1}};
   /* orden de las plataformas: el orden por defecto no siempre es el más barato (cómo caen los meses, promos que vencen, qué se pisa con qué).
      Pruebo órdenes posibles y, para cada uno, cómo conviene separar o juntar; me quedo con el más barato */
@@ -2336,7 +2357,7 @@ function planAuto(ov0,libre,mem){ov0=ov0||{};const ordLibre=!ov0.ord||!Object.ke
   /* no cambiar de idea por diferencias chicas: si el plan anterior sigue valiendo y lo nuevo no ahorra plata ni 4 días, se queda el anterior */
   if(mem&&D.planMem){const PA={},PM={};const ids=new Set(lista.map(w=>w.id)),eids=new Set(ests.map(p=>p.estr.id));
     Object.entries(D.planMem.A||{}).forEach(([id,v])=>{if(ids.has(id)&&(v==='main'||v==='sep'||eids.has(v)))PA[id]=v});Object.entries(D.planMem.M||{}).forEach(([id,v])=>{if(eids.has(id))PM[id]=v});
-    const PO=Array.isArray(D.planMem.O)?D.planMem.O:null;if(JSON.stringify(PA)!==JSON.stringify(A)||JSON.stringify(PM)!==JSON.stringify(M)||JSON.stringify(PO)!==JSON.stringify(O)){const svN=new Set(lista.map(w=>w.svc)),PO2=ordLibre&&PO&&PO.every(sv=>svN.has(sv))?PO:null,pr=ev(PA,PM,PO2);if(!(best.n.costo<pr.n.costo||(best.n.costo===pr.n.costo&&best.n.ocio<=pr.n.ocio-4))){best=pr;A=PA;M=PM;O=PO2}}}
+    const PO=Array.isArray(D.planMem.O)?D.planMem.O:null;if(JSON.stringify(PA)!==JSON.stringify(A)||JSON.stringify(PM)!==JSON.stringify(M)||JSON.stringify(PO)!==JSON.stringify(O)){const svN=new Set(lista.map(w=>w.svc)),PO2=ordLibre&&PO&&PO.every(sv=>svN.has(sv))?PO:null,pr=ev(PA,PM,PO2);if(!(best.n.costo<pr.n.costo||(best.n.costo===pr.n.costo&&(best.n.esp||0)<(pr.n.esp||0))||(best.n.costo===pr.n.costo&&(best.n.esp||0)===(pr.n.esp||0)&&best.n.ocio<=pr.n.ocio-4))){best=pr;A=PA;M=PM;O=PO2}}}
   if(mem){const nm={A,M,O};if(JSON.stringify(nm)!==JSON.stringify({A:(D.planMem||{}).A,M:(D.planMem||{}).M,O:(D.planMem||{}).O})){D.planMem=nm;setTimeout(save,0)}}
   const v=best.c;v.asig=A;v.modoOpt=M;v.ov=ovDe(A,M,O);v.orden=O;const sepT=Object.keys(A).filter(id=>A[id]==='sep').map(id=>(D.watch.find(w=>w.id===id)||{}).t).filter(Boolean),jn=Object.keys(A).filter(id=>A[id]!=='main'&&A[id]!=='sep');
   if(sepT.length||jn.length||Object.keys(M).length){v.opt={tipo:sepT.length?'sep':'junta',t:sepT.join(', '),antes:base.n,ahora:best.n}}return v}
@@ -2345,14 +2366,17 @@ function planSinPins(mostrado){const bk=D.watch.map(w=>[w,w.ord,w.sep,w.pin,w.ju
 function planCalc(){const k=planKey();if(k&&PCC.k===k)return PCC.v;
   const P=pinsDe();if(!P.length){let v=planAuto({},()=>true,!PHIPO);sugEsperas(v);v=planVerificar(planElegir(v));PCC={k,v};if(!PHIPO)planExactoAgendar(k);return v}
   /* con fijaciones: armo el recomendado y meto lo fijado en su lugar (por posición); lo demás sigue el orden recomendado */
-  const rc=planSinPins(true),pid=new Set(P.map(w=>w.id)),R=[];rc.pasos.forEach(p=>p.it.forEach(w=>{if(!w.estr&&!pid.has(w.id)&&!R.includes(w.id))R.push(w.id)}));
-  const PS=P.slice().sort((a,b)=>(a.ord!=null?a.ord:1e9)-(b.ord!=null?b.ord:1e9)),seq=R.slice();
+  const rc=planSinPins(true),pid=new Set(P.map(w=>w.id)),R=[],seq=[];
+  rc.pasos.slice().sort((a,b)=>a.start<b.start?-1:a.start>b.start?1:0).forEach(p=>p.it.forEach(w=>{if(w.estr){if(!seq.includes(w.id))seq.push(w.id)}else if(!pid.has(w.id)&&!R.includes(w.id)){R.push(w.id);seq.push(w.id)}}));
+  const PS=P.slice().sort((a,b)=>(a.ord!=null?a.ord:1e9)-(b.ord!=null?b.ord:1e9));
   const trasHoy=()=>{let j=-1;seq.forEach((id,i)=>{const z=D.watch.find(q=>q.id===id);if(z&&z.ahora&&!z.visto)j=i});return j};
-  PS.forEach(w=>{const i=w.tras!=null?(w.tras===''?trasHoy():seq.indexOf(w.tras)):-2;if(i>=-1)seq.splice(i+1,0,w.id);else seq.splice(Math.min(w.ord!=null&&w.ord>=0?w.ord:seq.length,seq.length),0,w.id)});
-  const ro=rc.ov||{},ov={...ro,ord:{},sep:{},jest:{},modo:{}};seq.forEach((id,i)=>ov.ord[id]=i);R.forEach(id=>{ov.sep[id]=(ro.sep&&ro.sep[id])||0;if(ro.jest&&ro.jest[id])ov.jest[id]=ro.jest[id]});if(ro.modo)Object.keys(ro.modo).forEach(k=>ov.modo[k]=ro.modo[k]);
+  /* detrás de lo que quedó (una serie o un estreno); si eso ya no está, por su posición */
+  PS.forEach(w=>{const i=w.tras==null?-2:w.tras===''?trasHoy():seq.indexOf(w.tras);if(i>=0||w.tras==='')seq.splice(i+1,0,w.id);else seq.splice(Math.min(w.ord!=null&&w.ord>=0?w.ord:seq.length,seq.length),0,w.id)});
+  const ro=rc.ov||{},ov={...ro,ord:{},sep:{},jest:{},modo:{},ordE:{}};seq.forEach((id,i)=>{if(id.indexOf('est:')===0)ov.ordE[id.slice(4)]=i;else ov.ord[id]=i});R.forEach(id=>{ov.sep[id]=(ro.sep&&ro.sep[id])||0;if(ro.jest&&ro.jest[id])ov.jest[id]=ro.jest[id]});if(ro.modo)Object.keys(ro.modo).forEach(k=>ov.modo[k]=ro.modo[k]);
   const pSvc=new Set(P.map(w=>w.svc)),libre=sv=>!pSvc.has(sv);
-  const v=planAuto(ov,libre,!PHIPO);
-  const forma=x=>x.pasos.map(p=>p.svc+(p.estr?'*':'')+':'+p.it.map(w=>w.id).join(',')).sort().join('|');
+  const v=planAuto(ov,libre,false);/* sin tocar la memoria del recomendado: así "Deshacer" vuelve exactamente al plan de antes */
+  /* con las fechas: el mismo plan en otro orden no es el mismo plan */
+  const forma=x=>x.pasos.map(p=>p.start+'|'+p.svc+(p.estr?'*':'')+':'+p.it.map(w=>w.id).join(',')).sort().join('|');
   if(forma(v)===forma(rc)){rc.pins=true;rc.rec=rc;PCC={k,v:rc};return rc}
   v.pins=true;v.rec=rc;sugEsperas(v);planVerificar(v,true);PCC={k,v};return v}
 /* esperar para activar: activar una plataforma unos días más tarde puede hacer que un solo mes alcance para lo que sigue de esa misma plataforma, o para pasar un estreno que la pausa.
@@ -2389,7 +2413,7 @@ function planVerif(pc,opt){
   const P=pc.pasos||[];
   const nm=w=>(w&&w.t)||'?';
   /* 1. cobertura: cada serie pendiente está exactamente una vez, cada estreno a lo sumo una vez */
-  const pend=D.watch.filter(w=>!w.visto&&w.svc&&!w.diferir&&!w.extra&&restEps(w).n>0);
+  const pend=D.watch.filter(w=>!w.visto&&w.svc&&!w.diferir&&!w.extra&&restEps(w).n>0&&!emiW(w));
   const veces={},estV={};
   P.forEach(p=>p.it.forEach(w=>{if(w.estr){const k=w.id;estV[k]=(estV[k]||0)+1}else veces[w.id]=(veces[w.id]||0)+1}));
   const otras=new Set();[...(pc.fijas||[]),...(pc.esperan||[])].forEach(G=>G.it.forEach(w=>otras.add(w.id)));
@@ -2399,6 +2423,7 @@ function planVerif(pc,opt){
   /* estrenos que deberían estar */
   D.series.filter(x=>x.prox&&x.prox.f&&!x.prox.peli&&x.prox.estado!=='terminada'&&x.svc&&!esFijo(x.svc)&&!D.watch.some(w=>w.tvm&&w.tvm===x.tvm&&!w.visto)).forEach(x=>{
     const c=estCal(x),a=c.fe[c.fe.length-1],aa=a<hoy?hoy:a;if(entreD(hoy,aa)<=400)chk(!!estV['est:'+x.id],'cobertura: falta el estreno "'+x.t+'" en el plan')});
+  D.watch.forEach(w=>{const m=emiW(w);if(m&&entreD(hoy,m.a<hoy?hoy:m.a)<=400)chk(!!estV['est:'+w.id],'cobertura: falta "'+w.t+'" (sale de a capítulos) en el plan')});
   /* 2. cada paso: fechas, meses y costo */
   const ok=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'');
   /* desde dónde se cuentan los meses de un paso: el mes que ya estaba pago (renovación o alta) si el paso empieza dentro de él; si no, la fecha de activación */
@@ -2445,9 +2470,9 @@ function planVerif(pc,opt){
   P.forEach((p,i)=>{if(p.unido||!p.start||p.ren)return;const x=D.subs.find(z=>z.svc===p.svc&&z.rot&&!z.pausa&&!z.alta&&z.renueva);if(!x||subActual(p.svc))return;const R=proxRenov(x,hoy);
     if(R)chk(ventana(p).an>=R||p.activa&&p.start<=manana,'paso '+(i+1)+' ('+p.svc+'): cobra un mes nuevo desde '+ventana(p).an+' pero ya tenías pago hasta '+addD(R,0,-1))});
   /* 4. estrenos: no se puede terminar de ver antes de que salga el último capítulo; en "después" tampoco empezar antes */
-  P.forEach((p,i)=>{if(!p.estr||p.unido)return;const x=D.series.find(z=>z.id===p.estr.id);if(!x)return;const c=estCal(x),ult=c.fe[c.fe.length-1];
+  P.forEach((p,i)=>{if(!p.estr||p.unido)return;const x=estFuente(p.estr.id);if(!x)return;const c=estCal(x),ult0=c.fe[c.fe.length-1],ult=ult0<hoy?hoy:ult0;
     chk(p.finish>=ult,'paso '+(i+1)+': termina de ver "'+x.t+'" ('+p.finish+') antes de que salga el último capítulo ('+ult+')');
-    if(!p.juntas){const ini=addD(p.finish,0,-Math.max(0,(p.need||1)-1));chk(ini>=ult||p.need<1,'paso '+(i+1)+': empieza a ver "'+x.t+'" ('+ini+') antes de que salga entera ('+ult+')')}});
+    {const ini=addD(p.finish,0,-Math.max(0,(p.need||1)-1));chk(ini>=ult||p.need<1,'paso '+(i+1)+': empieza a ver "'+x.t+'" ('+ini+') antes de que salga entera ('+ult+')')}});
   /* 5. la plata: se recuenta por cobros reales (cada mes de cada ventana) + lo ya pagado que no se usa */
   let tot=0;P.forEach(p=>{tot+=p.costo});
   chk(Math.abs(tot-(pc.rotando||0))<0.51,'la suma de los pasos ('+Math.round(tot)+') no coincide con el total del plan ('+Math.round(pc.rotando||0)+')');
@@ -2473,7 +2498,7 @@ function* planExactoG(ov0,opt,ctl){
   const st={nodos:0,variantes:0,memo:0,poda:0,lb:0,hojas:0,incompleto:false,cancelado:false,stop:false};
   const noOpt=D.noOpt||{};
   const fijo=sv=>esFijo(sv)||depActivo(sv)||depProx(sv,120);
-  const pend=D.watch.filter(w=>!w.visto&&w.svc&&!w.diferir&&!w.extra&&restEps(w).n>0&&!fijo(w.svc));
+  const pend=D.watch.filter(w=>!w.visto&&w.svc&&!w.diferir&&!w.extra&&restEps(w).n>0&&!fijo(w.svc)&&!emiW(w));
   if(pend.some(w=>w.pin))return null;
   const X0=planCalc0({...ov0,cb:X=>X}),EST=X0.EST,estById={};EST.forEach(e=>estById[e.x.id]=e);
   const ahoraSv=new Set(pend.filter(w=>w.ahora).map(w=>w.svc));
@@ -2497,7 +2522,7 @@ function* planExactoG(ov0,opt,ctl){
   const fP=q=>addD(q.fin,Math.max(0,(q.meses||1)-1));
   let best=null;
   if(opt.ub)best={nota:opt.ub,ub:true};
-  const mejor=(n,b)=>!b||n.costo<b.costo||(n.costo===b.costo&&(n.ocio<b.ocio||(n.ocio===b.ocio&&n.pagos<b.pagos)));
+  const mejor=(n,b)=>!b||n.costo<b.costo||(n.costo===b.costo&&((n.esp||0)<(b.esp||0)||((n.esp||0)===(b.esp||0)&&(n.ocio<b.ocio||(n.ocio===b.ocio&&n.pagos<b.pagos)))));
   const notaDe=arr=>{let c=0;arr.forEach(p=>c+=p.costo);return planNota({pasos:arr,rotando:c})};
   /* en los nodos del medio alcanza con el costo (lo mismo que planNota, sin los días libres ni los meses, que solo importan en las hojas) */
   const sunkOf={};yaP.forEach(sv=>{sunkOf[sv]=pagoYa(sv).costo});
@@ -2601,9 +2626,10 @@ function* planExactoG(ov0,opt,ctl){
         const lbR=c+sunkFinal(S,cur,m);
         if(Math.round(lbR)>bc){st.poda++;return}
         if(best&&Math.round(lbR+cota(S,cur,m))>bc){st.lb++;return}
-        const k=sig(S,cur,m),pv=memo.get(k);if(pv!=null&&pv<=nt){st.memo++;return}
+        /* mismo estado con menos plata, o con la misma plata y los estrenos ya vistos igual o antes: este camino no puede ganar */
+        const k=sig(S,cur,m),ep=espEst(m),pv=memo.get(k);if(pv!=null&&(pv[0]<nt||pv[0]===nt&&pv[1]<=ep)){st.memo++;return}
         if(memo.size>=MEMOMAX)memo.clear();
-        memo.set(k,nt)}
+        memo.set(k,[nt,ep])}
       const i=stack.length,last=bl.length?bl[bl.length-1]:null;
       const H=[];/* hijos */
       const nuevo=(p,c2,S2,b)=>{stack.push(p);const m2=mez(stack);stack.pop();H.push({p,c2,S2,b,m2,n2:costoDe(m2)})};
@@ -2794,8 +2820,8 @@ function planExactoTramo(k){PLX.tm=0;
 /* lo que la interfaz espera de un plan (cómo se repartieron las series, qué estrenos se ven el día que salen) a partir de las decisiones */
 function planDecorar(c,ov,nv,vs){
   const A={},M={};
-  D.watch.filter(w=>!w.visto&&w.svc&&!w.diferir&&!w.extra&&!w.ahora&&!w.pin&&!w.juntaEst&&restEps(w).n).forEach(w=>{const j=ov.jest&&ov.jest[w.id];A[w.id]=j?j:(ov.sep&&ov.sep[w.id]>0?'sep':'main')});
-  Object.keys(ov.modo||{}).forEach(id=>{const x=D.series.find(z=>z.id===id);if(x&&!x.plan&&ov.modo[id]==='juntas')M[id]='juntas'});
+  D.watch.filter(w=>!w.visto&&w.svc&&!w.diferir&&!w.extra&&!w.ahora&&!w.pin&&!w.juntaEst&&restEps(w).n&&!emiW(w)).forEach(w=>{const j=ov.jest&&ov.jest[w.id];A[w.id]=j?j:(ov.sep&&ov.sep[w.id]>0?'sep':'main')});
+  Object.keys(ov.modo||{}).forEach(id=>{const x=estFuente(id);if(x&&ov.modo[id]==='juntas')M[id]='juntas'});
   c.asig=A;c.modoOpt=M;c.ov=ov;c.orden=null;c.exacto=true;
   /* esperas que aceptó la persona, que el plan de siempre aplicaba y que este plan ya no usa: el plan más barato puede dejarlas de lado, pero se avisa */
   c.espDej=[];try{const vivasDe=o=>{const X=planCalc0({...o,cb:q=>q});return new Set([...(X.Q||[]),...(X.pasos||[])].map(g=>g&&g.key).filter(Boolean))},V1=vivasDe((vs&&vs.ov)||{}),V2=vivasDe(ov);
@@ -2908,8 +2934,8 @@ function vLinea(pc,L,FF,auto){let h=vAprov();const XU=new Set();const PP=pelAsig
     const largo=!p.ok&&p.meses>1,finP=largo?addD(p.fin,p.meses-1):p.fin,per=p.actual&&!largo?(p.ok&&p.finish<p.fin?'terminás ~'+fDM(p.finish)+' · se corta el '+fDM(p.fin):'hasta el '+fDM(p.fin)):(p.actual?'hasta el ':fDM(p.start)+' → ')+fDM(finP);
     const est=okk?'<span class="tok">✓ '+(p.ok?'alcanza':'con la promo')+'</span>':'<span class="tok" style="color:var(--amb)">'+pl(p.meses,'mes','meses')+'</span>';
     const esOpt=p.opt||(p.junto&&p.junto.length);pasos+='<div class="tgap" data-g="'+ix+'"><span>Nuevo paso acá</span></div>';
-    pasos+='<div class="tnodo tpaso'+(dup?' dup':'')+(ix===fut.length-1?' tult':'')+'" data-svc="'+esc(p.svc)+'"'+(p.estr&&!p.juntas?' data-est="'+esc(p.estr.id)+'"':'')+((p.actual||p.start<=today())&&pelPasoFin(p)>=today()?' data-cont="1"':'')+' data-ids="'+esc(o.it.filter(w=>!w.estr).map(w=>w.id).join(','))+'"><span class="tdot"></span><div class="tcont"><div class="tcaja"><div class="thd"><b class="tti">'+esc(svcName(p.svc))+'</b><small class="mut">'+per+'</small><span style="flex:1"></span>'+est+'</div>'+
-      o.it.map(w=>{if(w.estr){const sx=D.series.find(z=>'est:'+z.id===w.id);return '<div class="trow"><span class="tpst">'+poster(w.img||(sx&&sx.img),w.t)+'</span><div class="ttx"><b><span class="tag amb">Estreno</span> '+esc(w.t)+'</b><small class="mut">'+((ee=>ee?'sale el '+fDM(ee.f||ee.a)+(ee.sem?' · 1 por semana hasta el '+fDM(ee.a):' · todos juntos')+(ee.estim?' (estimado)':''):'sale el '+fDM(p.start))(w.estrI||p.estr))+'</small></div><span class="tfijo" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span></div>'}
+    pasos+='<div class="tnodo tpaso'+(dup?' dup':'')+(ix===fut.length-1?' tult':'')+'" data-svc="'+esc(p.svc)+'"'+(p.estr&&!p.juntas?' data-est="'+esc(p.estr.id)+'"':'')+((p.actual||p.start<=today())&&pelPasoFin(p)>=today()?' data-cont="1"':'')+' data-ests="'+esc(o.it.filter(w=>w.estr).map(w=>w.id.slice(4)).join(','))+'" data-ids="'+esc(o.it.filter(w=>!w.estr).map(w=>w.id).join(','))+'"><span class="tdot"></span><div class="tcont"><div class="tcaja"><div class="thd"><b class="tti">'+esc(svcName(p.svc))+'</b><small class="mut">'+per+'</small><span style="flex:1"></span>'+est+'</div>'+
+      o.it.map(w=>{if(w.estr){const sx=D.series.find(z=>'est:'+z.id===w.id),wx=!sx&&D.watch.find(z=>'est:'+z.id===w.id),hy=today();return '<div class="trow">'+(wx?'<a href="#ver/'+esc(wx.id)+'" class="tpst" aria-label="'+esc(wx.t)+'">':'<span class="tpst">')+poster(w.img||(sx&&sx.img),w.t)+(wx?'</a>':'</span>')+'<div class="ttx"><b><span class="tag amb">Estreno</span> '+esc(w.t)+'</b><small class="mut">'+((ee=>!ee?'sale el '+fDM(p.start):wx?pl(ee.pe,'capítulo')+(ee.a>hy?' · el último sale el '+fDM(ee.a):' · ya salió entera'):(ee.f||ee.a)<=hy&&ee.sem?'1 por semana · el último sale el '+fDM(ee.a)+(ee.estim?' (estimado)':''):'sale el '+fDM(ee.f||ee.a)+(ee.sem?' · 1 por semana hasta el '+fDM(ee.a):' · todos juntos')+(ee.estim?' (estimado)':''))(w.estrI||p.estr))+'</small></div><span class="tfijo" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span></div>'}
         const e=restEps(w);return '<div class="trow" data-wid="'+esc(w.id)+'"><a href="#ver/'+esc(w.id)+'" class="tpst" aria-label="'+esc(w.t)+'">'+poster(w.img,w.t)+'</a><div class="ttx"><b>'+esc(w.t)+(w.pin?' <button class="tpin" data-act="unpin" data-id="'+esc(w.id)+'" aria-label="Fijada por vos: tocá para que la acomode la app">📌</button>':'')+'</b><small class="mut">'+(e.n?pl(e.n,'capítulo')+(e.est?' (estimado)':''):'')+'</small></div><span class="tdh" role="button" tabindex="0" aria-label="Mover '+esc(w.t)+'">'+hdots+'</span></div>'}).join('')+
       (()=>{const A=pc.asig||{},otros=p.estr?[]:D.watch.filter(w=>w.svc===p.svc&&A[w.id]&&A[w.id]!=='main'&&!p.it.includes(w));if(!otros.length||p.estr)return '';const dest=k=>{const q=pc.pasos.find(z=>z.key===k||(z.estr&&'e:'+z.estr.id===k));return q&&q.estr?'con el estreno de '+q.estr.t:q?'en otra vuelta ('+fDM(q.start)+')':'más adelante'};const G={};otros.forEach(w=>{const q=pc.pasos.find(z=>z.it.includes(w)),k=q?(q.estr?'e:'+q.estr.id:q.key):'?';(G[k]=G[k]||[]).push(w.t)});
         return '<p class="mut tnota">'+esc(nombres(p.it.filter(w=>!w.estr).map(w=>w.t)))+' ahora y '+Object.entries(G).map(([k,t])=>esc(nombres(t))+' '+esc(dest(k))).join('; ')+': así aprovechás mejor lo que pagás.</p>'})()+
@@ -2939,8 +2965,9 @@ function lineaAplicar(orden,mov){const o=[];orden.forEach(x=>{/* lo que va con u
     const gi=o.findIndex(x=>x.ids.includes(w.id));if(gi>0&&yaPaga(w.svc)&&!o[gi].cont&&!o.slice(0,gi).some(x=>x.svc===w.svc)&&!o[gi].sep)o[gi].ids.forEach(id=>{const z=D.watch.find(q=>q.id===id);if(z){z.sep=Math.max(1,z.sep||0);z.pin=1}})}}const part=new Set(Object.keys(cnt).filter(k=>cnt[k]>1));
   D.watch.forEach(w=>{if(w.visto)return;if(part.has(w.svc)&&o.some(x=>x.ids.includes(w.id)))w.pin=1;else if(!w.pin){delete w.sep}});
   /* cada fijada recuerda detrás de qué serie quedó (no un número de posición, que se corre con lo que hay en Hoy) */
-  const fl=orden.flatMap(x=>x.ids);/* con lo que va con estrenos incluido: si no, una fijada "salta" por encima de un estreno */D.watch.forEach(w=>{if(!w.pin||w.visto)return;const i=fl.indexOf(w.id);if(i>=0)w.tras=i?fl[i-1]:''});save();render()}
-function lineaOrden(){return [...document.querySelectorAll('#view .tpaso')].map(e=>({svc:e.dataset.svc,est:e.dataset.est||'',cont:e.dataset.cont?1:0,ids:(e.dataset.ids||'').split(',').filter(Boolean)}))}
+  const fl=lineaTok(orden);/* con los estrenos como marcas: soltar "después de Netflix" (un paso que solo tiene estrenos) queda después de Netflix */D.watch.forEach(w=>{if(!w.pin||w.visto)return;const i=fl.indexOf(w.id);if(i>=0)w.tras=i?fl[i-1]:''});save();render()}
+function lineaOrden(){return [...document.querySelectorAll('#view .tpaso')].map(e=>({svc:e.dataset.svc,est:e.dataset.est||'',ests:(e.dataset.ests||'').split(',').filter(Boolean),cont:e.dataset.cont?1:0,ids:(e.dataset.ids||'').split(',').filter(Boolean)}))}
+const lineaTok=o=>o.flatMap(x=>(x.ests||[]).map(id=>'est:'+id).concat(x.ids));
 /* Mi lista: mantener pulsada una carátula → La dejé / Quitar */
 let gPres=null,gNoClick=0;
 function gMenuCerrar(){const m=$('#gmenu');if(m)m.remove()}
@@ -2993,20 +3020,35 @@ function tBlanco(x,y){const g=tArr;g.fl.style.display='none';const el=document.e
   tHueco('p'+k+'_'+pos,n=>{if(ref)ref.before(n);else if(last)last.after(n);else g.row.before(n)})}
 document.addEventListener('pointermove',e=>{const g=tArr;if(!g||e.pointerId!==g.pid)return;e.preventDefault();g.fl.style.top=(g.t0+(e.clientY/ZZ())-g.y0)+'px';g.lx=(e.clientX/ZZ());g.ly=(e.clientY/ZZ());tBlanco((e.clientX/ZZ()),(e.clientY/ZZ()));
   const v=(e.clientY/ZZ())<90?-1:(e.clientY/ZZ())>VH()-130?1:0;if(v&&!g.auto){const step=()=>{if(!tArr||!tArr.auto)return;const vv=tArr.ly<90?-1:tArr.ly>VH()-130?1:0;if(!vv){tArr.auto=0;return}scrollBy(0,vv*9);tBlanco(tArr.lx,tArr.ly);requestAnimationFrame(step)};g.auto=1;requestAnimationFrame(step)}},{passive:false});
+/* mover una serie en la línea, lo que pasa al soltarla: t = {hoy} (empezarla ahora) | {est,k,pos} (con un estreno de su plataforma) | {k,pos} (dentro de un paso) | {g} (paso nuevo en ese hueco) */
+function planMover(id,t,deHoy){
+  if(t.hoy){const w=D.watch.find(z=>z.id===id);if(!w)return{};w.ahora=true;delete w.diferir;pregAbrir(w);save();render();okFx();return{hoy:1}}
+  if(t.est){const w=D.watch.find(z=>z.id===id),x=estFuente(t.est);if(!w||!x)return{};{const r=document.querySelector('#view .trow[data-wid="'+id+'"]'),pa=r&&r.closest('.tpaso');if(pa&&pa.dataset.est===t.est)return{}}/* ya estaba con ese estreno: no cambia nada */
+    D.planUndo={ords:UNDO(),svc:null,promoAntes:null,mov:1,nota:'Juntaste '+w.t+' con el estreno de '+x.t+'.'};w.juntaEst=t.est;w.pin=1;delete w.sep;delete w.ahora;vib(10);save();render();return{est:1}}
+  const wt=D.watch.find(z=>z.id===id);if(!wt)return{};
+  const o=lineaOrden(),o0=JSON.stringify(o);o.forEach(x=>x.ids=x.ids.filter(z=>z!==id));if(t.k!=null)o[t.k].ids.splice(t.pos!=null?Math.min(t.pos,o[t.k].ids.length):o[t.k].ids.length,0,id);else o.splice(t.g,0,{svc:wt.svc,ids:[id]});if(JSON.stringify(o)===o0&&!deHoy)return{igual:1};vib(10);
+  const antes=UNDO();if(deHoy)delete wt.ahora;D.planUndo={ords:antes,svc:null,promoAntes:null,mov:1,nota:'Moviste '+wt.t+'.'};lineaAplicar(o,id);
+  const fl0=lineaTok(o),pr0=fl0[fl0.indexOf(id)-1]||'',fl1=lineaTok(lineaOrden()),pr1=fl1[fl1.indexOf(id)-1]||'';let msg='';
+  /* si no quedó justo donde la soltaste, decir el motivo real */
+  if(pr0!==pr1){const pc2=planCalc(),pp=pc2.pasos.find(q=>q.it.some(w=>w.id===id)),esp=pp&&pp.key&&(D.espera||{})[pp.key],i0=pr0?fl1.indexOf(pr0):-1,i1=fl1.indexOf(id),
+      /* un estreno solo es el motivo si de verdad la frena: no uno que se ve a la vez, y la serie arranca justo cuando termina ese estreno */
+      eb=pp&&i1>i0+1?fl1.slice(i0+1,i1).find(z=>{if(z.indexOf('est:'))return false;const q=pc2.pasos.find(q=>q.it.some(x=>x.id===z));return q&&!q.juntas&&addD(q.finish,0,1)>=pp.start}):null,ep=eb&&pc2.pasos.find(q=>q.it.some(z=>z.id===eb)),ee=ep&&((ep.it.find(z=>z.id===eb)||{}).estrI||ep.estr),
+      /* quedó detrás de una plataforma que ya pagás: eso siempre va primero */
+      pagoEntre=pp&&i1>i0+1?fl1.slice(i0+1,i1).map(z=>pc2.pasos.find(q=>q.it.some(x=>x.id===z))).find(q=>q&&q!==pp&&q.svc!==wt.svc&&(q.actual||pasoUsa(q))):null;
+    msg=!pp?'Quedó lo más cerca posible'
+      :esp&&pp.start===esp?svcName(wt.svc)+' la activás el '+fDM(esp)+' porque elegiste esperar (así no pagás un mes de más). Si la querés antes, tocá "Activarla apenas termine lo anterior"'
+      :pagoEntre?'Primero va lo que ya estás pagando ('+svcName(pagoEntre.svc)+'): quedó lo más cerca posible'
+      :yaPaga(wt.svc)&&(pp.actual||pasoUsa(pp))?svcName(wt.svc)+' ya está activa en ese momento: '+wt.t+' entra en ese mismo período (en tu plan la tenés hasta el '+fDM(addD(pp.fin,Math.max(0,(pp.meses||1)-1)))+')'
+      :ee?'Los estrenos se ven enteros apenas salen: '+ee.t+' va antes ('+(ee.a>today()?'sale entera el '+fDM(ee.a):'ya salió entera')+'). Quedó justo después'
+      :'Con ese orden '+svcName(wt.svc)+' arranca el '+fDM(pp.start)+': quedó lo más cerca posible';toast(msg)}
+  return{pr0,pr1,msg}}
 function tSoltar(e){const g=tArr;if(!g||(e&&e.pointerId!==g.pid))return;tArr=null;const t=g.tgt;
   /* la serie baja hasta el hueco (o vuelve a su lugar) y recién ahí se aplica */
   const hb=rz(g.hole),dest=g.hk==='home'||!t?hb.top:hb.top+(g.hole.classList.contains('lbl')?0:0);
   g.fl.classList.remove('up');g.fl.classList.add('baja');g.fl.style.top=dest+'px';
   setTimeout(()=>{g.fl.remove();g.hole.remove();g.row.classList.remove('tfant');document.body.classList.remove('tdrag');document.querySelectorAll('#view .ton').forEach(z=>z.classList.remove('ton'));document.querySelectorAll('#view .thole').forEach(z=>z.remove());
   if(!t)return;
-  if(t.hoy){const w=D.watch.find(z=>z.id===g.id),A=D.watch.filter(z=>z.ahora&&!z.visto);if(!w)return;if(false){toast('Ya estás viendo '+pl(A.length,'serie')+': pausá una o cambiá cuántas ves a la vez');return}w.ahora=true;delete w.diferir;pregAbrir(w);save();render();okFx();return}
-  if(t.est){const w=D.watch.find(z=>z.id===g.id),x=D.series.find(z=>z.id===t.est);if(!w||!x)return;{const pa=g.row.closest('.tpaso');if(pa&&pa.dataset.est===t.est)return}/* ya estaba con ese estreno: no cambia nada */D.planUndo={ords:UNDO(),svc:null,promoAntes:null,mov:1,nota:'Juntaste '+w.t+' con el estreno de '+x.t+'.'};w.juntaEst=t.est;w.pin=1;delete w.sep;delete w.ahora;vib(10);save();render();return}
-  const o=lineaOrden(),o0=JSON.stringify(o);o.forEach(x=>x.ids=x.ids.filter(id=>id!==g.id));if(t.k!=null)o[t.k].ids.splice(t.pos!=null?Math.min(t.pos,o[t.k].ids.length):o[t.k].ids.length,0,g.id);else o.splice(t.g,0,{svc:g.svc,ids:[g.id]});if(JSON.stringify(o)===o0&&!g.deHoy)return;vib(10);const quiero=o.filter(x=>x.ids.length).findIndex(x=>x.ids.includes(g.id));
-  const antes=UNDO(),wt=D.watch.find(z=>z.id===g.id);if(wt&&g.deHoy)delete wt.ahora;D.planUndo={ords:antes,svc:null,promoAntes:null,mov:1,nota:'Moviste '+(wt?wt.t:'una serie')+'.'};lineaAplicar(o,g.id);
-  const fl0=o.flatMap(x=>x.ids),pr0=fl0[fl0.indexOf(g.id)-1]||'',fl1=lineaOrden().flatMap(x=>x.ids),pr1=fl1[fl1.indexOf(g.id)-1]||'';
-  /* si no quedó justo donde la soltaste, explicar por qué (fechas fijas de estrenos, lo ya pagado primero) */
-  if(pr0!==pr1){const pc2=planCalc(),pp=pc2.pasos.find(q=>q.it.some(w=>w.id===g.id)),w=D.watch.find(z=>z.id===g.id),eb=pp&&pc2.pasos.find(q=>q.estr&&q.svc!==pp.svc&&q.start<pp.start&&fl0.indexOf(g.id)<fl0.length&&q.start>=today());
-    toast(!pp||!w?'Quedó lo más cerca posible':yaPaga(w.svc)&&pp.start<=addD(today(),0,1)?'Primero van las plataformas que ya estás pagando: quedó lo más cerca posible':'Con ese orden '+svcName(w.svc)+' arranca el '+fDM(pp.start)+(eb?', después del estreno de '+eb.estr.t+' ('+fDM(eb.start)+'), que tiene fecha fija':'')+': por eso queda ahí')}
+  planMover(g.id,t,g.deHoy);
   requestAnimationFrame(()=>{const r=document.querySelector('#view .trow[data-wid="'+g.id+'"]');if(r){r.classList.add('tnuevo');setTimeout(()=>r.classList.remove('tnuevo'),900)}})},170)}
 document.addEventListener('pointerup',tSoltar);document.addEventListener('pointercancel',tSoltar);
 function vPlanCfg(enAjustes){const P=PL();
@@ -3714,7 +3756,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     case 'esperar':{D.planUndo={ords:UNDO(),svc:null,promoAntes:null,nota:'La activás el '+fDM(d.f)+' para que te salga más barato.',espera:Object.assign({},D.espera||{})};D.espera=D.espera||{};D.espera[d.k]=d.f;save();render();toast('Listo: la activás el '+fDM(d.f));break}
     case 'esperarno':{if(D.espera)delete D.espera[d.k];save();render();break}
     case 'pausaok2':{D.pausaOk=D.pausaOk||{};D.pausaOk[d.k]=1;save();render();break}
-    case 'estplan':{const x=D.series.find(z=>z.id===d.id);if(x){x.plan=d.v;save();render();toast(d.v==='juntas'?'Listo: la ves el día que sale':'Listo: la ves cuando termines lo anterior')}break}
+    case 'estplan':break
     case 'revok':D.revisado=today();S.revisar=false;save();render();toast('¡Gracias! Te vuelvo a preguntar en una semana');break;
     case 'cfged':S.cfgEd=true;render();break;
     case 'sigueno':D.sigue=null;save();render();break;
@@ -3939,7 +3981,7 @@ function intro(forzar,guia){if(!forzar&&D.introVisto)return false;D.introVisto=1
     setTimeout(()=>{sig();o.style.transition='opacity .4s ease';o.getBoundingClientRect();o.style.opacity='0'},830);setTimeout(()=>o.remove(),1350)};
   return true}
 const INTRO_HTML='<div style="position:absolute;inset:0;max-width:520px;margin:0 auto"><svg viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%" xmlns="http://www.w3.org/2000/svg"><g class="escena">  <!-- piso -->  <g class="mueble0">    <line x1="0" y1="601" x2="390" y2="601" stroke="#26262c" stroke-width="2"/>    <g class="carga">      <!-- mueble -->      <rect x="110" y="516" width="170" height="74" rx="8" fill="#17171b" stroke="#ffd23f" stroke-width="3"/>      <line x1="195" y1="524" x2="195" y2="582" stroke="#ffd23f" stroke-opacity=".5" stroke-width="2"/>      <circle cx="184" cy="553" r="3" fill="#ffd23f"/><circle cx="206" cy="553" r="3" fill="#ffd23f"/>      <path d="M122 590 v10 M268 590 v10" stroke="#ffd23f" stroke-width="5" stroke-linecap="round"/>      <!-- tele -->      <rect x="182" y="496" width="26" height="20" fill="#26262c"/>      <rect x="112" y="372" width="166" height="124" rx="10" fill="#1a1a20" stroke="#3a3a42" stroke-width="3"/>      <rect x="122" y="382" width="146" height="102" rx="4" fill="#050506"/>    </g>  </g>  <!-- destello al prender -->  <rect class="linea" x="122" y="382" width="146" height="102" rx="4" fill="#f4f4f5"/>  <!-- logo (como en la app) -->  <g class="logo">    <svg x="165" y="402" width="60" height="60" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#ffd23f"/><path d="M38 30 L80 54 L38 78 Z" fill="#c99a00" stroke="#c99a00" stroke-width="8" stroke-linejoin="round"/><path d="M30 22 L72 46 L30 70 Z" fill="#0b0b0c" stroke="#0b0b0c" stroke-width="8" stroke-linejoin="round"/><circle cx="78" cy="22" r="14" fill="#0b0b0c"/><path d="M78 15v14M71 22h14" stroke="#ffd23f" stroke-width="5" stroke-linecap="round"/></svg>  </g></g></svg><div class="lema"><div style="font-family: \'Space Grotesk\', system-ui, sans-serif;font-weight:800;font-size:34px;color:#f4f4f5">Mirá<span style="color:#ffd23f">+</span></div><div style="font:15px Inter;color:#a1a1aa">Mirá más, pagá menos</div></div><button type="button" class="emp" id="introEmp">Empezar</button></div>';
-pinMigrar();teleMigrar();teleSync();try{ritmoAjustar()}catch(e){}try{subVencidas()}catch(e){}route();if(INTRO_YA){intro(true,true);document.documentElement.classList.remove('conintro')}if(LN)LN.checkPermissions().then(p=>{const ok=p.display==='granted';if(ok!==!!D.notifOk){D.notifOk=ok;save();render()}}).catch(()=>{});loadCat();irPedido();setTimeout(estMias,4000);setTimeout(evF1,2500);setTimeout(batLeer,1500);setTimeout(pelRefresh,6000);if(NAT&&NAT.APP&&NAT.APP.addListener&&TL())NAT.APP.addListener('appStateChange',st=>{if(st&&st.isActive){regLeer();irPedido();/* volviste de conectarte al Wi-Fi: busco la tele otra vez */if(S.tv&&S.tv.sinWifi&&!S.tv.busy)setTimeout(()=>tvBuscar(S.tv.modoPaso),900)}});if(TL()&&TL().regLeer)regLeer().then(()=>{if(S.reg&&!D.regOff&&Object.keys(D.teles||{}).some(k=>tvOk(k)&&tvUsada(D.teles[k]))){if(S.reg.activo)regTelesEnviar();else{D.regOff=true;teleSync();save()}}});setTimeout(()=>serRefresh(false),1500);setTimeout(progRefresh,4000);setTimeout(async()=>{await evF1();await evDeps();scheduleNotifs();if(S.route==='inicio')render()},2500);alarmaLeer().then(()=>{scheduleNotifs();if(S.route==='paraver'||S.route==='ajustes')render()});
+pinMigrar();estrenosMigrar();teleMigrar();teleSync();try{ritmoAjustar()}catch(e){}try{subVencidas()}catch(e){}route();if(INTRO_YA){intro(true,true);document.documentElement.classList.remove('conintro')}if(LN)LN.checkPermissions().then(p=>{const ok=p.display==='granted';if(ok!==!!D.notifOk){D.notifOk=ok;save();render()}}).catch(()=>{});loadCat();irPedido();setTimeout(estMias,4000);setTimeout(evF1,2500);setTimeout(batLeer,1500);setTimeout(pelRefresh,6000);if(NAT&&NAT.APP&&NAT.APP.addListener&&TL())NAT.APP.addListener('appStateChange',st=>{if(st&&st.isActive){regLeer();irPedido();/* volviste de conectarte al Wi-Fi: busco la tele otra vez */if(S.tv&&S.tv.sinWifi&&!S.tv.busy)setTimeout(()=>tvBuscar(S.tv.modoPaso),900)}});if(TL()&&TL().regLeer)regLeer().then(()=>{if(S.reg&&!D.regOff&&Object.keys(D.teles||{}).some(k=>tvOk(k)&&tvUsada(D.teles[k]))){if(S.reg.activo)regTelesEnviar();else{D.regOff=true;teleSync();save()}}});setTimeout(()=>serRefresh(false),1500);setTimeout(progRefresh,4000);setTimeout(async()=>{await evF1();await evDeps();scheduleNotifs();if(S.route==='inicio')render()},2500);alarmaLeer().then(()=>{scheduleNotifs();if(S.route==='paraver'||S.route==='ajustes')render()});
 /* tocaste "Ir a darme de baja": cuando volvés a la app, te pregunto cómo te fue (por si te ofrecieron un descuento) */
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('[data-bajair]');if(a)S.bajaIr={svc:a.dataset.bajair,t:Date.now()}},true);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.bajaIr){const o=S.bajaIr,dt=Date.now()-o.t;S.bajaIr=null;const x=retSub(o.svc);if(dt>3000&&dt<3*36e5&&x&&(!x.baja||retActivo(x))&&!x.pausa)setTimeout(()=>retAbrir(o.svc,'preg'),400)}});
