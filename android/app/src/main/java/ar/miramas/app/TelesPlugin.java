@@ -302,7 +302,7 @@ public class TelesPlugin extends Plugin {
 
     @PluginMethod
     public void regParar(PluginCall call) {
-        TeleServicio.prefs(getContext()).edit().putBoolean("activo", false).apply();
+        TeleServicio.prefs(getContext()).edit().putBoolean("activo", false).remove("duerme").apply();
         getContext().stopService(new android.content.Intent(getContext(), TeleServicio.class));
         call.resolve();
     }
@@ -384,11 +384,16 @@ public class TelesPlugin extends Plugin {
         r.put("cambios", p.getString("cambios", "[]"));
         r.put("eventos", p.getString("eventos", "[]"));
         p.edit().remove("cambios").remove("eventos").apply();
-        r.put("corre", TeleServicio.inst != null);
+        /* fuera de horario el servicio duerme entre revisiones: cuenta como funcionando si la próxima revisión no se atrasó mucho */
+        long du = p.getLong("duerme", 0);
+        boolean duerme = TeleServicio.inst == null && du > 0 && System.currentTimeMillis() < du + 30 * 60000L;
+        r.put("corre", TeleServicio.inst != null || duerme);
+        r.put("duerme", duerme);
         TeleServicio si = TeleServicio.inst;
         r.put("vent", si != null && si.ventanaAhora());
-        r.put("revision", si != null ? si.proxRevision() : 0);
-        TeleServicio.arrancar(getContext());
+        r.put("revision", si != null ? si.proxRevision() : du);
+        /* si está dormido hasta la próxima revisión, lo despierta su alarma (esto se lee cada 5 segundos con la pantalla de la tele abierta) */
+        if (!duerme) TeleServicio.arrancar(getContext());
         call.resolve(r);
     }
 
@@ -397,6 +402,7 @@ public class TelesPlugin extends Plugin {
         TeleServicio.prefs(getContext()).edit().putString("ventanas", call.getString("v", "[]")).apply();
         TeleServicio s = TeleServicio.inst;
         if (s != null) s.despertar();
+        else TeleServicio.arrancar(getContext());  // estaba dormido hasta la próxima revisión ("Escuchar ahora", horario nuevo)
         call.resolve();
     }
 

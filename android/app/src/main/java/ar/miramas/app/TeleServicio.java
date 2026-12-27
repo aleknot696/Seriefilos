@@ -51,6 +51,14 @@ public class TeleServicio extends Service {
     /* Fuera de tu horario no escucho todo el tiempo: cada 10 minutos hago una revisión rápida (unos segundos, sin dejar
        el Wi-Fi a full) por si prendiste una plataforma. Si encuentro una, sigo escuchando completo hasta que la cierres. */
     static final long SONDEO = 10 * 60000L, SONDEO_DUR = 30000L;
+    /* Fuera de horario y sin nada abierto, el servicio se apaga entre revisiones (sin servicio no hay notificación) y lo vuelve
+       a prender la alarma. Solo con Android 12 o más nuevo y la batería sin optimizar para la app: es la excepción que deja
+       prenderlo desde segundo plano. Al prenderse para una revisión arranca "en silencio": su notificación no tiene botones,
+       así Android la demora 10 segundos, y la revisión dura como mucho 8: si no encuentra nada, se apaga sin que se vea. */
+    static final long SONDEO_SIL = 8000L;
+    private volatile boolean silencio = false, durmiendo = false;
+    private volatile int ultStart = 0;
+    private volatile long arranque = 0;
     private volatile long sondeoHasta = 0, sondeoIni = 0, sondeoAnt = 0, proxSondeo = 0, ultEscucha = 0, proxLugar = 0;
     private PowerManager.WakeLock wlb;
 
@@ -131,7 +139,45 @@ public class TeleServicio extends Service {
             if (inst != null || !p.getBoolean("activo", false)) return;
             if (lista(c).length() == 0) return;
             androidx.core.content.ContextCompat.startForegroundService(c, new Intent(c, TeleServicio.class));
-        } catch (Exception e) { /* Android no deja arrancarlo ahora: se reintenta con la próxima alarma o al abrir la app */ }
+        } catch (Exception e) {
+            /* Android no deja arrancarlo ahora (por ejemplo, si la app volvió a tener la batería optimizada): se reintenta al abrir la app */
+            noArranca(c);
+        }
+    }
+
+    /** Android 12 o más nuevo solo deja volver a prender el servicio desde una alarma si la app tiene la batería sin optimizar. */
+    static boolean dormirPermitido(Context c) {
+        if (Build.VERSION.SDK_INT < 31) return false;  // antes de Android 12 la notificación se vería en cada revisión: sigue como siempre
+        try {
+            PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
+            return pm != null && pm.isIgnoringBatteryOptimizations(c.getPackageName());
+        } catch (Exception e) { return false; }
+    }
+
+    /** El seguimiento estaba dormido y Android no dejó prenderlo: un aviso (como mucho uno por día) para abrir la app. */
+    static void noArranca(Context c) {
+        try {
+            SharedPreferences p = prefs(c);
+            if (!p.getBoolean("activo", false) || p.getLong("duerme", 0) == 0) return;
+            p.edit().remove("duerme").apply();
+            long now = System.currentTimeMillis();
+            if (now - p.getLong("noarr_t", 0) < 20 * 3600000L) return;
+            p.edit().putLong("noarr_t", now).apply();
+            NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel("tele_estado", "Estado del seguimiento", NotificationManager.IMPORTANCE_LOW));
+            int fl = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
+            Intent i = new Intent(c, MainActivity.class).setAction(Intent.ACTION_VIEW).putExtra("ir", "tele").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            String txt = "Android no me dejó volver a revisar la tele. Abrí Mirá+ y sigue solo.";
+            nm.notify(12, new NotificationCompat.Builder(c, "tele_estado")
+                .setSmallIcon(R.drawable.ic_stat_miramas)
+                .setContentTitle("El seguimiento automático se frenó")
+                .setContentText(txt)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(txt))
+                .setContentIntent(PendingIntent.getActivity(c, 12, i, fl))
+                .setAutoCancel(true)
+                .build());
+        } catch (Exception e) { }
     }
 
     /** Alarma diaria a las 19:50 que revisa que el servicio esté corriendo antes de la noche. */
@@ -485,6 +531,24 @@ public class TeleServicio extends Service {
     }
 
     private android.app.Notification armar(NotificationManager nm, Viendo v, long now, boolean forzar) {
+        if (silencio && v == null) {
+            /* revisión fuera de horario: sin botones, así Android la demora y no llega a verse si la revisión termina antes */
+            if (!forzar && "silencio".equals(ultClave)) return null;
+            ultClave = "silencio";
+            return new NotificationCompat.Builder(this, CANAL)
+                .setSmallIcon(R.drawable.ic_stat_miramas)
+                .setContentTitle("Seguimiento automático activo")
+                .setContentText("Fuera de tu horario")
+                .setOngoing(true)
+                .setSilent(true)
+                .setOnlyAlertOnce(true)
+                .setShowWhen(false)
+                .setPriority(NotificationCompat.PRIORITY_MIN)
+                .setCategory(NotificationCompat.CATEGORY_SERVICE)
+                .setContentIntent(abrir())
+                .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_DEFERRED)
+                .build();
+        }
         boolean oc = oculta(nm);
         String canal = CANAL, tit = "Seguimiento automático activo", txt;
         int ic = R.drawable.ic_stat_miramas, fondo = 0, tinta = 0;
@@ -773,8 +837,9 @@ public class TeleServicio extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
-        if (hilo == null) primerPlano(); else refrescarNoti();
-        prefs(this).edit().putBoolean("activo", true).remove("error").apply();
+        ultStart = startId;
+        if (hilo == null) { arranque = System.currentTimeMillis(); silencio = quieto(); primerPlano(); } else refrescarNoti();
+        prefs(this).edit().putBoolean("activo", true).remove("error").remove("duerme").apply();
         inst = this;
         guardia(this);
         if (hilo == null) {
@@ -788,7 +853,9 @@ public class TeleServicio extends Service {
     @Override
     public void onDestroy() {
         vivo = false;
-        inst = null;
+        synchronized (this) { enPrimerPlano = false; }  // los hilos que cierran sesiones no vuelven a poner la notificación
+        if (inst == this) inst = null;
+        if (!durmiendo) prefs(this).edit().remove("duerme").apply();
         despertar();
         if (hilo != null) hilo.interrupt();
         java.util.List<Tv> L;
@@ -802,8 +869,45 @@ public class TeleServicio extends Service {
         super.onDestroy();
     }
 
+    /** ¿Arranco callado? Fuera de tu horario (o lejos), sin tele de paso, sin una plataforma que haya quedado abierta, y si después puedo dormir. */
+    private boolean quieto() {
+        long now = System.currentTimeMillis();
+        if ((enVentana(now) && !lejos()) || !dormirPermitido(this)) return false;
+        SharedPreferences p = prefs(this);
+        JSONArray L = lista(this);
+        for (int i = 0; i < L.length(); i++) {
+            JSONObject t = L.optJSONObject(i);
+            if (t == null) continue;
+            if (t.optInt("paso") == 1 && t.optInt("act", 1) == 1) return false;
+            if (!p.getString("t." + t.optString("id") + ".app", "").isEmpty()) return false;
+        }
+        return true;
+    }
+
+    /** ¿Me apago hasta la alarma? No si la alarma está muy cerca, si hay algo abierto o una tele de paso, o si Android no me dejaría volver. */
+    private boolean puedeDormir(long now, long t) {
+        if (t - now < 60000L || hayPaso() || hayAbierta()) return false;
+        return dormirPermitido(this);
+    }
+
+    /** Me apago: la notificación desaparece y la alarma me vuelve a prender. Si mientras tanto alguien me volvió a pedir, sigo. */
+    private boolean dormirHasta(long t) {
+        prefs(this).edit().putLong("duerme", t).putLong("rev_ult", sondeoIni).putLong("escucha_ult", ultEscucha).commit();
+        durmiendo = true;
+        synchronized (this) { enPrimerPlano = false; }  // ningún hilo vuelve a poner la notificación mientras se apaga
+        if (stopSelfResult(ultStart)) return true;
+        durmiendo = false;
+        synchronized (this) { enPrimerPlano = true; }
+        prefs(this).edit().remove("duerme").apply();
+        return false;
+    }
+
     /** El hilo principal: decide cuándo escuchar completo, cuándo hacer la revisión rápida y cuándo dormir. */
     private void bucle() {
+        /* lo de antes de dormir: para estimar cuándo empezó lo que encuentre la primera revisión */
+        SharedPreferences p0 = prefs(this);
+        if (sondeoIni == 0) sondeoIni = p0.getLong("rev_ult", 0);
+        if (ultEscucha == 0) ultEscucha = p0.getLong("escucha_ult", 0);
         while (vivo) {
             long now = System.currentTimeMillis();
             sincronizar(now);
@@ -813,13 +917,15 @@ public class TeleServicio extends Service {
             boolean abierta = hayAbierta();
             /* escucho completo con una tele de paso, en tu horario con las de casa, o mientras haya una plataforma abierta */
             boolean completo = hayPaso() || abierta || (hayCasa() && enVentana(now));
+            if (completo && silencio) silencio = false;  // pasa a la notificación de siempre (con el botón de pausar)
             if (!completo && now >= sondeoHasta) {
                 soltarLocks();
                 if (now >= proxSondeo && wifi() && hayCasa()) {
                     /* revisión rápida: unos segundos para ver si prendiste una plataforma (cada tele mira con su hilo) */
                     sondeoAnt = sondeoIni;
                     sondeoIni = now;
-                    sondeoHasta = now + SONDEO_DUR;
+                    /* en silencio, la revisión termina a los 8,5 segundos de haber arrancado (Android muestra la notificación a los 10) */
+                    sondeoHasta = now + (silencio ? Math.max(2000, arranque + SONDEO_SIL + 500 - now) : SONDEO_DUR);
                     proxSondeo = now + SONDEO;
                     breve(SONDEO_DUR + 20000);
                     synchronized (monS) { monS.notifyAll(); }
@@ -829,6 +935,9 @@ public class TeleServicio extends Service {
                     if (nx > 0 && nx < t) t = nx;
                     if (vc > 0 && vc < t) t = vc;
                     alarma(t);
+                    /* fuera de horario y sin nada abierto: me apago hasta la alarma (sin servicio no hay notificación) */
+                    if (puedeDormir(now, t) && dormirHasta(t)) return;
+                    if (silencio) silencio = false;  // no puedo dormir: queda la notificación de siempre
                     refrescarNoti();
                     soltarBreve();
                     try { esperar(Math.min(Math.max(1000, t - now), 30 * 60000L)); } catch (InterruptedException e) { return; }
