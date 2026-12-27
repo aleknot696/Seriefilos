@@ -912,7 +912,6 @@ function progUpd(x,eps){const a=aired(eps),v=new Set(x.vistos||[]),w=a.filter(e=
 function enEmision(E){const A=aired(E||[]);if(!A.length)return null;const ls=Math.max(...A.map(e=>+e.s||1));return (E||[]).find(e=>e.s===ls&&!(e.f&&e.f<=today()))||null}
 function progTxt(x){const p=x.prog;if(p&&p.t)return p.v>=p.t?(p.nf!=null?'Al día · '+(p.nf?'nuevo capítulo el '+fSem(p.nf):'faltan capítulos por salir'):'Al día · '+pl(p.t,'episodio')):p.v?'T'+p.s+' · '+p.v+' de '+p.t:'Sin empezar · '+pl(p.t,'episodio');if(x.tipo&&x.tipo!=='Serie')return x.tipo;return x.tvm?'Sin empezar':'Sin capítulos cargados'}
 const progBar=x=>x.prog&&x.prog.t?'<div class="bar"><i data-b="'+esc(x.id)+'" style="width:'+Math.round(100*Math.min(1,x.prog.v/x.prog.t))+'%"></i></div>':'';
-function pSeg(t){return '<nav class="seg" aria-label="Plataformas"><a href="#plataformas"'+(t==='plat'?' aria-current="page"':'')+'>Mis plataformas</a><a href="#promos"'+(t==='promos'?' aria-current="page"':'')+'>Promos</a></nav>'}
 function wSeg(t){return '<nav class="seg conpv" aria-label="Para ver"><a href="#paraver"'+(t==='lista'?' aria-current="page"':'')+'>Mi lista</a><a href="#plan"'+(t==='plan'?' aria-current="page"':'')+'>Plan</a></nav>'+pvSub(t)}
 function vParaver(){$('#hero').innerHTML='';if(S.det)return vDet();if(S.info)return vInfo();if(S.ptab==='plan')return vPlan();if(S.pvt==='p')return wSeg('lista')+vPelLista();
   const w=D.watch,pd=w.filter(x=>!x.visto),cs=catS(),sg=sugerencia(),sin=D.subs.filter(x=>x.rot&&subPaga(x)&&!pend(x.svc).length);
@@ -2122,8 +2121,7 @@ const AYU=[['inicio','Inicio','Tu resumen: cuánto gastás este mes (deslizá el
  ['plan','Para ver · Plan','El orden en que conviene activar cada plataforma según lo que te falta ver y tu ritmo. Los estrenos de Vuelven tienen prioridad; si se pisan con lo que estás viendo, te pregunto cómo preferís verlos.'],
  ['vuelven','Vuelven','Las series y animes que esperan temporada nueva o todavía no se estrenaron. Te aviso si confirman otra, cuándo sale (con un resumen para refrescar la memoria) y si la cancelan. Tocá “¿Cómo terminó?” si no sabés si tiene final.'],
  ['descubrir','Descubrir','Se abre desde el buscador de Mi lista (Series o Películas): estrenos de la semana, lo que vuelve pronto, las mejores de cada plataforma y el catálogo completo en Argentina, sin lo que ya tenés.'],
- ['novedades','Novedades','Tráilers nuevos de series y películas y fechas de estreno confirmadas. Te aviso cuando sale el tráiler de algo de tu lista o de Vuelven.'],
- ['promos','Plataformas · Promos','Descuentos vigentes en Argentina para las plataformas: de bancos, tarjetas y compañías.']];
+ ['novedades','Novedades','Tráilers nuevos de series y películas y fechas de estreno confirmadas. Te aviso cuando sale el tráiler de algo de tu lista o de Vuelven.']];
 const AYU2=[['Deportes','En Ajustes buscás lo que mirás: la app te dice en qué plataforma está, si conviene una, dos o un servicio aparte, y suma las temporadas al plan.'],
  ['Seguimiento automático','En prueba. En Ajustes conectás tu tele: la app anota qué plataforma estuvo abierta y marca sola los episodios que viste. Una vez por semana te pregunta “¿Vamos bien con el seguimiento?” para corregir lo que haga falta.'],
  ['Teles de paso','Si conectás una tele fuera de casa (de viaje, en otra casa), elegís “De paso” y hasta cuándo: marca episodios igual, pero no cambia tu horario ni le saca el lugar a las de tu casa. Cuando el celular vuelve a ver una tele de tu casa, deja de usarla solo. Si vas seguido a ese lugar, tocá Recordarla y la próxima vez se activa sola.'],
@@ -2885,7 +2883,7 @@ function extrasDe(svc,a,b,U){return extrasEn(svc,a,b).filter(w=>!U.has(w.id)).ma
     (S.tmenu===w.id?'<span class="tmenu"><button class="btn ghost sm" data-act="extraplan" data-id="'+esc(w.id)+'">Sumar al plan</button><button class="btn ghost sm" data-act="extraq" data-id="'+esc(w.id)+'">Quitar</button></span>':'<button class="tmas" data-act="tmenu" data-id="'+esc(w.id)+'" aria-label="Opciones de '+esc(w.t)+'">⋯</button>')+'</div>'}).join('')}
 function vLinea(pc,L,FF,auto){let h=vAprov();const XU=new Set();const PP=pelAsig(pc).M;const hoyIds=new Set(L.map(x=>x.id));
   if(pc.juntas>pc.rotando)h+='<div class="card tahorro"><small>Rotando una plataforma por vez</small><b>Ahorrás '+fmt(pc.juntas-pc.rotando)+'</b><small>'+(pc.span>1?'en los próximos '+pl(pc.span,'mes','meses')+' · ':'')+fmt(pc.rotando)+' en vez de '+fmt(pc.juntas)+(D.subs.some(x=>x.svc&&!x.rot&&subPaga(x))?' (sin contar las fijas)':'')+'</small>'+(difRec(pc)?'<button class="tlink" style="color:var(--amb);margin-top:6px" data-act="irrec">Con el recomendado ahorrarías '+fmt(difRec(pc))+' más ›</button>':'')+'</div>';
-  h+=vArranque();const cu=vTuPlan(pc);h+=cu||vPromoPlan(pc);
+  h+=vArranque();h+=(vTuPlan(pc)||'')+(D.planUndo&&D.planUndo.promoK?'':vPromoPlan(pc));
   const fut=pc.pasos.map(p=>({p,it:p.it.filter(w=>w.estr||!hoyIds.has(w.id))})).filter(o=>o.it.length).sort((a,b)=>a.p.start<b.p.start?-1:a.p.start>b.p.start?1:0);
   /* Hoy */
   const fijos=[...new Set(D.subs.filter(x=>!x.rot&&!x.pausa&&x.svc).map(x=>svcName(x.svc)+' (fija)'))],act=pc.pasos.filter(p=>p.actual).map(p=>svcName(p.svc)+' hasta el '+fDM(p.fin));
@@ -3156,11 +3154,6 @@ function vSeries(){$('#hero').innerHTML='';if(S.qr)return vQR();const cs=catS(),
   if(L.length)h+='<button class="btn ghost qrbtn2" data-act="qrabrir">¿Estás esperando temporadas nuevas de tus series?</button>';
   if(L.some(x=>x.tvm))h+='<div class="acts"><button class="btn ghost sm" data-act="serref">Actualizar fechas</button></div>';
   return h+'<p class="foot">Datos de series: <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVmaze</a> (CC BY-SA) · anime: <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a></p>'}
-function vPromos(){$('#hero').innerHTML='';const cs=catS(),L=[];Object.keys(cs).forEach(id=>pubPromos(id).forEach(p=>L.push({id,p})));
-  const tengo=id=>D.subs.some(x=>x.svc===id);L.sort((a,b)=>(tengo(b.id)-tengo(a.id))||(pend(b.id).length-pend(a.id).length));
-  return '<div class="card"><header><h2>Promos públicas</h2><b>'+L.length+'</b></header><p class="hint">Promos vigentes en Argentina'+(CAT&&CAT.promosActualizado?', revisadas el '+esc(CAT.promosActualizado):'')+'. Suelen ser para nuevos o ex suscriptores: si rotás una plataforma, al volver podés entrar con promo.</p>'+
-   (L.length?L.map(({id,p})=>{const pv=pend(id).length,i=D.subs.findIndex(x=>x.svc===id);return '<div class="it"><div class="ith"><h3>'+esc(cs[id].n)+'</h3>'+(tengo(id)?'<span class="tag">La tenés</span>':'')+'</div><p style="margin:4px 0 0">'+esc(p.t)+'</p><p class="mut" style="margin:2px 0 0;font-size:14px">'+(p.quien?esc(p.quien)+' · ':'')+(p.hasta?'hasta el '+fDM(p.hasta):'sin fecha de fin publicada')+(pv?' · '+pl(pv,'título')+' para ver':'')+'</p><div class="acts">'+(i>=0?'<button class="btn sm" data-act="promouse" data-i="'+i+'" data-j="'+pubPromos(id).indexOf(p)+'">¿Me conviene?</button>':'')+(p.url?'<a class="btn ghost sm" href="'+esc(p.url)+'" target="_blank" rel="noopener">Ver la oferta</a>':'')+'</div></div>'}).join('')
-     :'<p class="empty">No hay promos públicas vigentes por ahora.</p>')+'</div><div class="card"><h2>¿Te ofrecieron una promo al darte de baja?</h2><p class="hint" style="margin-top:6px">Cargala en Plataformas, dentro de esa suscripción, con “Me ofrecieron una promo”. Te digo si te conviene según lo que tenés para ver.</p><a class="btn ghost" href="#plataformas">Ir a Plataformas</a></div>'}
 /* ===== Ajustes: lista agrupada; cada fila abre su pantalla ===== */
 const AJIC={letra:'Aa',dep2:'🏆',plan:'📅',dep:'⚽',dolar:'$',tele:'📺',notif:'🔔',preg:'✓',est:'★',cortes:'✂',swipe:'↔',widget:'▦',guia:'?',datos:'⇅',coment:'✉',acerca:'i'};
 function ajFila(k,t,v,op){op=op||{};const ic='<span class="ajic">'+AJIC[k]+'</span>',tx='<span class="ajtx"><b>'+t+'</b>'+(v?'<small>'+v+'</small>':'')+'</span>';
@@ -3335,7 +3328,7 @@ async function pelBuscar(q){S.pbusy=true;S.pres=null;render();try{const r=await 
 function pelNotifs(add,pc){if(!notiOn('pelis'))return;const hoy=today();
   const{M}=pelAsig(pc);M.forEach((L,p)=>{if(p.start>hoy&&!paSale(pc.pasos,p))add('pp'+p.svc+p.start,p.start,'Desde hoy tenés '+svcName(p.svc),'Además de tus series, podés ver '+(L.length===1?'“'+L[0].t+'”':L.length+' películas de tu lista')+' sin pagar de más.',{hash:'paraver',pvt:'p'})})}
 
-const VIEWS={arr:vArr,inicio:vInicio,plataformas:()=>{const h=vPlataformas();return pSeg('plat')+h},paraver:vParaver,descubrir:()=>{$('#hero').innerHTML='';return S.info?vInfo():vDesc()},novedades:()=>{$('#hero').innerHTML='';return vNov()},ayuda:vAyuda,promos:()=>pSeg('promos')+vPromos(),vuelven:()=>{$('#hero').innerHTML='';return vSeries()},ajustes:vAjustes};
+const VIEWS={arr:vArr,inicio:vInicio,plataformas:vPlataformas,paraver:vParaver,descubrir:()=>{$('#hero').innerHTML='';return S.info?vInfo():vDesc()},novedades:()=>{$('#hero').innerHTML='';return vNov()},ayuda:vAyuda,vuelven:()=>{$('#hero').innerHTML='';return vSeries()},ajustes:vAjustes};
 
 /* ===== efectos ===== */
 let fxK='',fxT=0;
@@ -3378,7 +3371,7 @@ document.addEventListener('click',e=>{if(Date.now()-segNoClick<400&&e.target.clo
 /* deslizar con el dedo para pasar de sección (en el orden de la barra de abajo) */
 const NAVR=['inicio','plataformas','paraver','vuelven','novedades'];let swp=null,fxSalto=false;
 function swNo(t){return !!(t.closest&&t.closest('input,select,textarea,button.chip,.seg,.hrow,.gm,.gms,[data-noswipe],nav.tabs,.okfx,#toast'))||(()=>{for(let e=t;e&&e!==document.body;e=e.parentElement){if(e.scrollWidth>e.clientWidth+4&&/(auto|scroll)/.test(getComputedStyle(e).overflowX))return true}return false})()}
-function swRuta(){if((S.donde&&S.dnAnc)||S.det||S.info||S.qr||S.route==='ob'||S.route==='arr'||S.route==='ajustes'||D.swipeNo)return -1;const r=S.route==='promos'?'plataformas':S.route==='plan'||S.route==='descubrir'?'paraver':S.route;return NAVR.indexOf(r)}
+function swRuta(){if((S.donde&&S.dnAnc)||S.det||S.info||S.qr||S.route==='ob'||S.route==='arr'||S.route==='ajustes'||D.swipeNo)return -1;const r=S.route==='plan'||S.route==='descubrir'?'paraver':S.route;return NAVR.indexOf(r)}
 /* arma la sección vecina para verla entrar pegada al dedo */
 function swVecina(r){const sr=S.route,hh=$('#hero').innerHTML;let v='',h='';try{S.route=r;v=VIEWS[r]();h=$('#hero').innerHTML}catch(e){}S.route=sr;$('#hero').innerHTML=hh;
   /* la vecina se muestra en la misma altura en que la dejaste, así al soltar no salta */
@@ -3404,11 +3397,12 @@ let ultBtn=null;
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('[data-act],[data-dadd],[data-tadd]');if(!a)return;const k=a.dataset.act;if(k==='wadd')ultBtn=null;if(a.dataset.dadd!=null||a.dataset.tadd!=null){const r=rz(a);ultBtn={x:r.left+r.width/2,y:r.top+r.height/2+scrollY/ZZ(),h:r.height,t:Date.now()};a.classList.remove('pulsa');void a.offsetWidth;a.classList.add('pulsa')}if(a.dataset.dadd!=null||a.dataset.tadd!=null||['wadd','subbaja','dncero','dnviendo','qrok','sertow','addw'].includes(k))vib(12)},true);
 function render(){if((S.donde||S.preg)&&!S.dnRuta)S.dnRuta=location.hash.slice(1)||'inicio';setTimeout(()=>{if(S.tip)guiaPintar();else{clearTimeout(tipCheck.t);tipCheck.t=setTimeout(tipCheck,500)}},80);
   $('#view').innerHTML=VIEWS[S.route]();if(S.donde&&S.route!=='ob'&&!S.dnAnc){const dn=vDonde();if(dn){if(S.dnModal)$('#view').insertAdjacentHTML('beforeend','<div class="dnmodal">'+dn+'</div>');else $('#view').insertAdjacentHTML('afterbegin',dn)}}document.body.classList.toggle('dnmod',!!(S.donde&&S.dnModal));dnGlobo();fxEntrada();segFx();barFx();
-  const navR=S.route==='descubrir'?(S.info&&S.infoNav&&S.infoNav!=='descubrir'?S.infoNav:'paraver'):S.route;document.querySelectorAll('nav.tabs a').forEach(x=>{if(x.dataset.r===navR||(S.route==='promos'&&x.dataset.r==='plataformas'))x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')})}
+  const navR=S.route==='descubrir'?(S.info&&S.infoNav&&S.infoNav!=='descubrir'?S.infoNav:'paraver'):S.route;document.querySelectorAll('nav.tabs a').forEach(x=>{if(x.dataset.r===navR)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')})}
 const SCR={};function route(e){{const r0=location.hash.slice(1)||'inicio';
     if(S.donde&&r0!==S.dnRuta&&dnProvQuitar()){S.donde=null;S.dnAnc=null;S.dnRuta=null}if((S.donde||S.preg)&&S.dnRuta&&r0!==S.dnRuta){S.dnPend={id:S.donde||S.preg,ruta:S.dnRuta,preg:!!S.preg&&!S.donde};S.donde=null;S.preg=null;S.dnAnc=null;S.dnRuta=null}
     else if(S.dnPend&&r0===S.dnPend.ruta&&!S.donde&&!S.preg){const P=S.dnPend,x=D.watch.find(z=>z.id===P.id);S.dnPend=null;if(x&&pregNeed(x)){if(P.preg)S.preg=x.id;else S.donde=x.id;S.dnRuta=r0}}}if(e&&e.oldURL){const o=(e.oldURL.split('#')[1]||'inicio');if(!/^(ver|info)\//.test(o))SCR[o]=window.scrollY}const r=location.hash.slice(1);if(r!=='plan'&&D.planUndo&&D.planUndo.mov){D.planUndo=null;save()}S.det=null;S.lres=null;S.info=null;if(r!=='ajustes'&&r!=='ayuda')S.aj=null;document.body.classList.toggle('enob',r==='bienvenida'||r==='arr');
   if(r==='bienvenida'){location.replace('#inicio');setTimeout(()=>intro(true,true),0);return}
+  if(r==='promos'){location.replace('#plataformas');return} /* la sección de promos ya no existe: las maneja el plan */
   if(r==='revisar'){S.route='inicio';S.revisar=true;render();setTimeout(()=>{const e=document.getElementById('revisar');if(e)e.scrollIntoView({block:'start'})},200);return}
   if(r==='hoy'){S.route='inicio';S.hoy=1;S.hoyN=S.hoyN||{};render();window.scrollTo(0,0);return}
   if(/^info\/[tmp]\d+$/.test(r)){if(S.route!=='descubrir'||!S.infoNav)S.infoNav=S.route;S.route='descubrir';S.info={k:r[5],id:+r.slice(6)};render();window.scrollTo(0,0);return}
@@ -3668,7 +3662,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     case 'unpin':{const w=D.watch.find(z=>z.id===d.id);if(!w)break;if(!await ask('¿Que la app acomode '+w.t+'?','Sí, que la acomode'))break;D.planUndo={ords:UNDO(),svc:null,promoAntes:null,nota:w.t+' la acomoda la app.'};const solo=D.watch.filter(z=>!z.visto&&z.pin&&z.svc===w.svc&&z!==w);delete w.pin;delete w.juntaEst;delete w.tras;delete w.ord;delete w.sep;if(!solo.some(z=>z.sep))solo.forEach(z=>delete z.sep);if(!D.watch.some(z=>!z.visto&&z.svc===w.svc&&z.sep&&z.pin))D.watch.filter(z=>z.svc===w.svc).forEach(z=>delete z.sep);save();render();break}
     case 'promono':D.promoNo=D.promoNo||{};D.promoNo[d.k]=1;save();render();break;
     case 'promoplan':{const pc=planCalc(),b=promoPlan(pc);if(!b||b.k!==d.k){render();break}const W=D.watch.filter(w=>!w.visto&&!w.ahora&&w.svc===b.p.svc);
-      D.planUndo={ords:UNDO(),svc:b.p.svc,promoAntes:null,nota:'Activá '+svcName(b.p.svc)+' con la promo'+(b.q.hasta?' antes del '+fDM(b.q.hasta):'')+'.'};
+      D.planUndo={ords:UNDO(),svc:b.p.svc,promoAntes:null,promoK:b.k,nota:'Activá '+svcName(b.p.svc)+' con la promo'+(b.q.hasta?' antes del '+fDM(b.q.hasta):'')+'.'};
       if(b.mover){const m=Math.min(0,...D.watch.filter(w=>w.pin&&w.ord!=null).map(w=>w.ord))-W.length-1;W.forEach((w,i)=>{w.ord=m+i;w.pin=1;delete w.sep})}
       const x=D.subs.find(z=>z.svc===b.p.svc);if(x){D.planUndo.promoAntes=x.promo||null;const pr=b.q.pct?{pct:+b.q.pct}:{m:+b.q.m};x.promo=Object.assign(pr,{meses:Math.max(1,+b.q.meses||1),desde:(b.mover?today():b.p.start).slice(0,7),nota:'Promo pública: '+b.q.t})}
       save();render();okFx();break}
@@ -3896,7 +3890,7 @@ function atras(){
   /* atrás por niveles: de una pantalla interna a la sección donde estabas; de cualquier sección a Inicio; desde Inicio, sale */
   if(HST.length>1){HST.pop();irA(HST[HST.length-1]);return true}
   const h=location.hash||'#inicio';
-  if(h!=='#inicio'){const up=S.route==='ayuda'?'#ajustes':S.det?'#paraver':S.info?'#descubrir':h==='#plan'?'#paraver':h==='#promos'?'#plataformas':'#inicio';HST.length=0;HST.push(up);irA(up);return true}
+  if(h!=='#inicio'){const up=S.route==='ayuda'?'#ajustes':S.det?'#paraver':S.info?'#descubrir':h==='#plan'?'#paraver':'#inicio';HST.length=0;HST.push(up);irA(up);return true}
   return false}
 if(NAT&&NAT.APP)try{NAT.APP.addListener('backButton',()=>{if(!atras())NAT.APP.exitApp()})}catch(e){}
 if(!localStorage.getItem(KEY)&&TL()&&TL().copiaLeer)TL().copiaLeer().then(r=>{if(r&&r.datos&&r.datos.length>20&&!localStorage.getItem(KEY)){localStorage.setItem(KEY,r.datos);sessionStorage.recup=1;location.replace('#inicio');location.reload()}}).catch(()=>{});
