@@ -37,7 +37,10 @@ final class PreguntaElegir {
     }
 
     /** "A", "A y B", "A, B y C". */
-    static String lista(List<String> L) {
+    static String lista(List<String> L) { return lista(L, " y "); }
+
+    /** Igual, con otra conjunción: en una frase negativa va " ni " ("no registró A, B ni C"). */
+    static String lista(List<String> L, String conj) {
         if (L.isEmpty()) return "";
         if (L.size() == 1) return L.get(0);
         StringBuilder b = new StringBuilder();
@@ -45,6 +48,6 @@ final class PreguntaElegir {
             if (i > 0) b.append(", ");
             b.append(L.get(i));
         }
-        return b.append(" y ").append(L.get(L.size() - 1)).toString();
+        return b.append(conj).append(L.get(L.size() - 1)).toString();
     }
 }

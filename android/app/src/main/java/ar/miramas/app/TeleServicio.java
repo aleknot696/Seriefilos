@@ -679,7 +679,9 @@ public class TeleServicio extends Service {
 
     private static String nomTele(JSONObject t) {
         String n = t.optString("nom", "");
-        return n.isEmpty() ? "la tele de paso" : n;
+        if (n.isEmpty()) return "la tele de paso";
+        /* si no supo el nombre, la app manda solo la marca: "la tele LG" se lee mejor que "LG" */
+        return n.matches("(?i)LG|Samsung|Roku|Google TV") ? "la tele " + n : n;
     }
 
     /* ===== Las teles de paso: vencimientos, el regreso a casa y los lugares recordados ===== */
@@ -794,7 +796,7 @@ public class TeleServicio extends Service {
             guardarLista(this, L);
             if (!casa.isEmpty()) p.edit().putBoolean("lejos", true).apply();
             evento(p, "recordada", t, now);
-            avisoPaso("Estás en " + nomTele(t).replaceFirst("^la ", ""), "Uso esa tele mientras estés ahí. Lo que mires cuenta para tus series, y no toca tu horario.");
+            avisoPaso("Volviste a una tele de paso", "Uso " + nomTele(t) + " mientras estés ahí. Lo que mires cuenta para tus series, y no toca tu horario.");
             despertar();
             return;
         }

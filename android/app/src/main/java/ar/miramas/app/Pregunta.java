@@ -149,7 +149,7 @@ public class Pregunta extends BroadcastReceiver {
             for (JSONObject s : ser) L.add(s.optString("t"));
             for (JSONObject m : pel) L.add(m.optString("t"));
             tit = "¿Qué viste hoy?";
-            txt = (tv ? "La tele no registró " + PreguntaElegir.lista(L) + "." : PreguntaElegir.lista(L) + ".") + " Tocá para marcar lo que viste.";
+            txt = (tv ? "La tele no registró " + PreguntaElegir.lista(L, " ni ") + "." : PreguntaElegir.lista(L) + ".") + " Tocá para marcar lo que viste.";
             b.addAction(0, "Marcar", abrir);
             b.addAction(0, "No vi nada", no);
         }
