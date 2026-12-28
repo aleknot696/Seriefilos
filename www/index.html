@@ -49,6 +49,7 @@ input,select{font-size:16px;border:1px solid var(--line);border-radius:10px;padd
 .it h3{flex:1}.ith{display:flex;align-items:center;gap:8px}
 .price{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .sep{border-top:1px dashed var(--line);margin-top:10px;padding-top:10px}
+details.mas{margin-top:8px}details.mas>summary{cursor:pointer;color:var(--mut);font-size:13px;padding:4px 0}.ren.falta input{border-color:var(--amb)}
 .tvbox{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:12px;background:rgba(255,255,255,.03)}.tvbox .acts{margin-top:10px}.tvbox .tvnota{margin:6px 0 0;font-size:13px}
 .tvglab{display:flex;justify-content:space-between;align-items:baseline;margin:20px 2px 0}.tvglab span{font-weight:600;letter-spacing:0;font-size:12px}
 .tvvac{border:1.5px dashed var(--line);border-radius:14px;padding:16px 14px;margin-top:12px;text-align:center}.tvvac svg{color:var(--mut)}.tvvac p{margin:6px 0 0;font-size:13.5px;color:var(--mut);line-height:1.45}.tvvac .acts{justify-content:center;margin-top:12px}
@@ -523,6 +524,7 @@ function bajaAnclar(){let ch=false;const hoy=today();
     if(x.bjDesde&&x.bjDesde.c>=hoy&&x.bjDesde.c===proxRenov(x,hoy))return;let b=null;try{b=bajaInfo(x)}catch(e){}
     if(b&&b.m<=1&&b.f===hoy){x.bjDesde={f:hoy,c:b.corte};ch=true}else if(x.bjDesde){delete x.bjDesde;ch=true}});return ch}
 function subVencidas(){let ch=renRevisar();try{if(bajaAnclar())ch=true}catch(e){}D.watch.forEach(w=>{if(w.extra&&today()>w.extra){delete w.extra;ch=true}});D.subs.forEach(x=>{if(x.rot&&x.baja&&x.alta&&today()>subCorte(x)){promoPerder(x);x.pausa=true;delete x.alta;delete x.baja;delete x.bajaSF;delete x.hasta;delete x.retHecha;ch=true}});
+  D.subs.forEach(x=>{if(!x.svc&&x.rot){delete x.rot;ch=true}});
   ['cortar','noCortar'].forEach(k=>{const o=D[k];if(!o)return;Object.keys(o).forEach(sv=>{const x=D.subs.find(z=>z.svc===sv&&z.rot);if(!x||x.pausa||o[sv]<today()||o[sv]!==corteSub(x)){delete o[sv];ch=true}})});if(ch)save()}
 /* Descubrir: + agrega solo cuando elegís una opción; ✓ la saca (con Deshacer) */
 function addBtn(k,id,n){const w=D.watch.find(z=>k==='d'?z.tvm===id:z.tmdb===id),en=w&&!w.prov?w:null,pend=w&&w.prov&&S.donde===w.id;
@@ -658,7 +660,7 @@ const natPreg=()=>!!(TL()&&TL().regDatos),teleSigue=()=>!!(D.teleReg||D.teleSam|
 /* último día en que marcaste algo de esa serie, y el último día con algo visto (o el último cambio en la lista) */
 const ultMarca=w=>{const LS=PL().logSer||{};let u='';Object.keys(LS).forEach(k=>{if(k>u&&(LS[k]||[]).includes(w.id))u=k});return u};
 const ultVisto=w=>{const m=ultMarca(w),v=w.vf||today();return m>v?m:v};
-function anualNotifs(now){const out=[];D.subs.filter(x=>x.anual&&x.anual.vence&&!x.rot&&hgYoPago(x.svc)).forEach(x=>{const f=addD(x.anual.vence,0,-7),hm=horaAviso().split(':').map(Number),d=dObj(f);d.setHours(hm[0],hm[1],0,0);if(d.getTime()>now+60000)out.push({id:hid('anual'+x.svc+x.anual.vence),title:'Tu plan anual de '+svcName(x.svc)+' se renueva el '+fDM(x.anual.vence),body:'Si no la vas a seguir usando, date de baja antes para que no te cobren otro año.',extra:bajaUrl(x)?{url:bajaUrl(x)}:{hash:'plataformas'},isExactNotification:false,schedule:{at:d,allowWhileIdle:true}})});return out}
+function anualNotifs(now){const out=[];D.subs.filter(x=>x.anual&&x.anual.vence&&!x.rot&&hgYoPago(x.svc)).forEach(x=>{const f=addD(x.anual.vence,0,-7),hm=horaAviso().split(':').map(Number),d=dObj(f);d.setHours(hm[0],hm[1],0,0);if(d.getTime()>now+60000)out.push({id:hid('anual'+x.svc+x.anual.vence),title:'Tu plan anual de '+subInfo(x).n+' se renueva el '+fDM(x.anual.vence),body:'Si no la vas a seguir usando, date de baja antes para que no te cobren otro año.',extra:bajaUrl(x)?{url:bajaUrl(x)}:{hash:'plataformas'},isExactNotification:false,schedule:{at:d,allowWhileIdle:true}})});return out}
 /* "Hoy activá X": sale para los primeros 4 pasos que hay que activar (y las películas de ese día van adentro de esa) */
 const paSale=(P,q)=>{const i=P.findIndex(z=>z.svc===q.svc&&z.start===q.start);return !!PL().cfg&&notiOn('plan')&&i>=0&&i<4&&!(q.actual||q.activa||q.ren||q.estr||q.start<=today())};
 function planNotifs(now){const P=PL(),out=[];if(!P.cfg)return out;const hm=horaAviso().split(':').map(Number);
@@ -783,33 +785,47 @@ function vInicio(){subVencidas();regVencidas();const st=subTot(),pag=D.subs.filt
 function subResumen(x,i){const pt='',k=nowK(),P=x.promo;let e='ok',t='',b='';
   let promo='';if(P){const fin=promoFin(x);if(k>=P.desde&&k<=fin)promo='<small class="subpr"><span class="tag amb">'+esc(P.pct?'-'+P.pct+'%':'Promo')+'</span> hasta '+(promoCorta(x)?'el '+fDM(subCorte(x)):esc(labS(fin)))+'</small>'}
   if(x.pausa){e='off';t='Pausada · no la pagás';b='<button class="btn sm" data-act="subact" data-i="'+i+'">Activar</button>'}
-  else if(x.anual&&!x.rot){t='Pago anual · se renueva el '+fDM(x.anual.vence)+pt}
-  else if(!x.rot){t='Fija'+(x.renueva?' · se renueva el '+esc(x.renueva):'')+pt}
+  else if(x.anual&&(!x.rot||!x.svc)){t='Pago anual · se renueva el '+fDM(x.anual.vence)+pt}
+  else if(!x.rot||!x.svc){t='Fija'+(x.renueva&&x.svc?' · se renueva el '+esc(x.renueva):'')+pt}
   else if(renPend(x)){e='todo';t='<b>¿Se renovó el '+fDM(x.renDesde)+' o pudiste darla de baja?</b>'+pt;b=renBtns(i)}
   else if(retActivo(x)){const af=addD(x.hasta,0,-1),d=entreD(today(),af);e=d<=3?'todo':'ok';t=(d<=3?'<b class="bad">Date de baja '+(d<=0?'hoy':'antes del '+fDM(af))+'</b>':'Con descuento · date de baja antes del '+fDM(af))+pt}
   else if(x.alta&&x.baja){e='off';const d=dias(subCorte(x));t='<b class="ok">Dada de baja</b> · '+(x.bajaSF&&!x.hasta?'la ves hasta fin del período':'la ves hasta el '+fDM(subCorte(x))+(d>=0&&d<=7?' <span class="bad">(quedan '+pl(d,'día')+')</span>':''))+pt}
   else{const bi=bajaInfo(x),f=bi?bi.f:(x.alta||'');e='todo';t=f&&f>today()?'<b>'+(bi?bajaFr(bi).replace(/<\/?b>/g,''):'Date de baja el '+fDM(f))+'</b>'+pt:'<b class="bad">Date de baja hoy</b>'+pt;
-    b=f&&f>today()?'':bajaUrl(x)?bajaBtn(x).replace('btn ghost sm','btn sm'):'<button class="btn sm" data-act="'+(x.alta?'subbaja':'subpausa')+'" data-i="'+i+'">Ya me di de baja</button>';if(!bi&&!x.alta){e='ok';t='Rotando · pagando este mes'+pt;b=''}}
+    b=f&&f>today()?'':bajaUrl(x)?bajaBtn(x).replace('btn ghost sm','btn sm'):'<button class="btn sm" data-act="'+(x.alta?'subbaja':'subpausa')+'" data-i="'+i+'">Ya me di de baja</button>';if(!bi&&!x.alta){if(!x.renueva&&!x.prueba){e='todo';t='<b>¿Qué día te cobra?</b> Cargalo y te aviso cuándo darte de baja'+pt}else{e='ok';t='Rotando · pagando este mes'+pt}b=''}}
   return {e,t,b,promo}}
+/* las cargadas a mano: nombre, precio y moneda se corrigen acá */
+function manualHTML(x,i){return '<div class="form" style="margin-top:6px"><label>Nombre<input data-subnom="'+i+'" value="'+esc(x.n||'')+'"></label><label>Precio por mes<input inputmode="decimal" data-subm="'+i+'" value="'+esc(String(x.m!=null?x.m:''))+'"></label><label>Moneda<select data-submon="'+i+'"><option'+(x.mon!=='USD'?' selected':'')+'>ARS</option><option'+(x.mon==='USD'?' selected':'')+'>USD</option></select></label></div>'}
+/* te uniste pagando algo que la casa ya tiene (a cargo de otro): probablemente la tuya sobra */
+function hgDupHTML(){const H=D.hogar;if(!H||!(H.un||!H.creo)||!Array.isArray(H.mis))return '';const ok=H.dupOk||{};
+  return H.mis.filter(x=>x.svc&&!x.pausa&&!x.baja&&!ok[x.svc]&&D.subs.some(y=>y.svc===x.svc&&!y.pausa&&y.paga&&y.paga!==H.yo)).map(x=>{const y=D.subs.find(z=>z.svc===x.svc),c=x.rot&&x.alta?subCorte(x):x.rot&&x.renueva?proxRenov(x,today()):'';
+    return '<div class="alert"><p><b>Antes de entrar pagabas '+esc(svcName(x.svc))+' por tu cuenta, y en la casa ya está</b> (la paga '+esc(hgNom(y.paga)||'otra persona')+'). Si van a usar la de la casa, date de baja de la tuya'+(c&&c>=today()?' antes del '+fDM(c):'')+'.</p><div class="acts"><button class="btn ghost sm" data-act="dupok" data-svc="'+esc(x.svc)+'">Entendido</button></div></div>'}).join('')}
+/* para quien administra: plataformas que pagaba alguien que se fue del hogar */
+function hgSinPagaHTML(){if(!hgOn()||!hgHayPlats())return '';const R=hgRoles();if(!R.yoAdm)return '';const L=D.subs.filter(x=>x.paga&&!R.pres.some(g=>g.mid===x.paga));if(!L.length)return '';
+  return '<div class="alert"><p><b>'+esc(nombres(L.map(x=>subInfo(x).n)))+(L.length>1?' las pagaba':' la pagaba')+' alguien que ya no está en el hogar.</b> Abrí '+(L.length>1?'cada una':'la plataforma')+' y elegí quién la paga, o sacala si ya no la tienen.</p></div>'}
 function rotHTML(x,i){const pw=pend(x.svc).length,pt=pw?' <span class="tag">'+pw+' para ver</span>':'';
-  if(S.bj&&S.bj.i===i)return '<div class="sep"><p style="margin:0 0 8px"><b>¿Hasta qué fecha tenés acceso?</b> <span class="mut">Al darte de baja, la plataforma suele decir “tenés acceso hasta el…”.</span></p><div class="form"><label>Acceso hasta<input type="date" data-bj value="'+esc(S.bj.f||'')+'"></label><button class="btn" data-act="bjsave" data-i="'+i+'">Guardar</button><button class="btn ghost" data-act="bjskip">No sé</button></div></div>';
-  if(S.act&&S.act.i===i)return '<div class="sep"><p style="margin:0 0 8px"><b>¿Por dónde la pagás?</b></p><div class="chips" style="flex-wrap:wrap;margin-bottom:14px">'+[['directo','En '+esc(subInfo(x).n)],['tienda','Google Play o App Store'],['meli','Mercado Libre'],['tercero','Celular, cable o Flow']].map(([v,t])=>'<button class="chip" data-actvia="'+v+'" data-i="'+i+'" aria-pressed="'+((x.via||'directo')===v)+'">'+t+'</button>').join('')+'</div>'+(x.via?'<div class="form" style="margin:-6px 0 14px">'+viaPrecioHTML(x,i)+'</div>':'')+(altaUrl(x.svc)?'<p style="margin:0 0 8px"><b>¿Todavía no te suscribiste?</b></p><div class="acts" style="margin:0 0 14px"><a class="btn ghost sm" href="'+esc(altaUrl(x.svc))+'" target="_blank" rel="noopener">Ir a suscribirme a '+esc(subInfo(x).n)+'</a></div>':'')+'<p style="margin:0 0 8px"><b>¿Cuándo la activaste?</b></p><button class="btn" data-act="acthoy" data-i="'+i+'">Hoy</button><p class="mut" style="margin:12px 0 6px;font-size:13px">o, si ya la tenías activa:</p><div class="form"><label>Activa hasta el<input type="date" data-acth value="'+esc(S.act.f||'')+'"></label></div><label style="flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:14px;margin-top:8px"><input type="checkbox" data-actb'+(S.act.b?' checked':'')+' style="width:20px;height:20px;min-height:0;margin:0"> Ya la di de baja (no se renueva)</label><div class="acts"><button class="btn ghost" data-act="actok" data-i="'+i+'"'+(S.act.f?'':' disabled')+'>Guardar</button><button class="btn ghost sm" data-act="actcancel">Cancelar</button></div></div>';
-  if(x.anual&&!x.rot)return '<div class="sep"><p style="margin:0 0 6px;font-size:14px"><b>Plan anual</b>: se renueva el <b>'+fDM(x.anual.vence)+'</b>'+(x.anual.precio?'':' <span class="mut">· cargá lo que pagaste para que el gasto sea exacto</span>')+pt+'</p><div class="form"><label>Se renueva el<input type="date" data-subanf="'+i+'" value="'+esc(x.anual.vence||'')+'"></label><label>Pagaste por el año<input inputmode="numeric" data-subanp="'+i+'" value="'+esc(x.anual.precio||'')+'" placeholder="$"></label></div><label style="flex-direction:row;align-items:center;gap:8px;cursor:pointer;font-size:14px;color:var(--ink);margin-top:8px"><input type="checkbox" data-subanual="'+i+'" checked style="width:20px;height:20px;min-height:0"> Pago anual</label></div>';
-  if(!x.rot)return '<div class="sep"><div class="acts" style="margin:0;align-items:center">'+'<label style="flex-direction:row;align-items:center;gap:8px;cursor:pointer;font-size:14px;color:var(--ink)"><input type="checkbox" data-subanual="'+i+'" style="width:20px;height:20px;min-height:0"> Pago anual</label>'+'<label class="ren">Se renueva el día<input inputmode="numeric" data-subren="'+i+'" value="'+esc(x.renueva||'')+'" placeholder="—" aria-label="Día del mes en que se renueva"></label>'+'<label style="flex-direction:row;align-items:center;gap:8px;cursor:pointer;font-size:14px;color:var(--ink)"><input type="checkbox" data-subrot="'+i+'" style="width:20px;height:20px;min-height:0"> La roto según lo que veo</label></div></div>';
+  if(S.bj&&S.bj.i===i)return S.bj.cobro?'<div class="sep"><p style="margin:0 0 8px"><b>¿Cuándo te cobra de nuevo?</b> <span class="mut">Lo ves en tu cuenta de la plataforma, en “próximo pago” o “se renueva el…”.</span></p><div class="form"><label>Próximo cobro<input type="date" data-bj min="'+today()+'" value="'+esc(S.bj.f||'')+'"></label><button class="btn" data-act="bjsave" data-i="'+i+'">Guardar</button><button class="btn ghost" data-act="bjskip">Cancelar</button></div></div>'
+    :'<div class="sep"><p style="margin:0 0 8px"><b>¿Hasta qué fecha tenés acceso?</b> <span class="mut">Al darte de baja, la plataforma suele decir “tenés acceso hasta el…”.</span></p><div class="form"><label>Acceso hasta<input type="date" data-bj min="'+today()+'" value="'+esc(S.bj.f||'')+'"></label><button class="btn" data-act="bjsave" data-i="'+i+'">Guardar</button><button class="btn ghost" data-act="bjskip">No sé</button></div></div>';
+  if(S.act&&S.act.i===i)return '<div class="sep"><p style="margin:0 0 8px"><b>¿Por dónde la pagás?</b></p><div class="chips" style="flex-wrap:wrap;margin-bottom:14px">'+[['directo','En '+esc(subInfo(x).n)],['tienda','Google Play o App Store'],['meli','Mercado Libre'],['tercero','Celular, cable o Flow']].map(([v,t])=>'<button class="chip" data-actvia="'+v+'" data-i="'+i+'" aria-pressed="'+((x.via||'directo')===v)+'">'+t+'</button>').join('')+'</div>'+(x.via?'<div class="form" style="margin:-6px 0 14px">'+viaPrecioHTML(x,i)+'</div>':'')+(altaUrl(x.svc)?'<p style="margin:0 0 8px"><b>¿Todavía no te suscribiste?</b></p><div class="acts" style="margin:0 0 14px"><a class="btn ghost sm" href="'+esc(altaUrl(x.svc))+'" target="_blank" rel="noopener">Ir a suscribirme a '+esc(subInfo(x).n)+'</a></div>':'')+'<p style="margin:0 0 8px"><b>¿Cuándo la activaste?</b></p><label style="flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:14px;margin:0 0 10px"><input type="checkbox" data-actpr'+(S.act.pr?' checked':'')+' style="width:20px;height:20px;min-height:0;margin:0"> Es una prueba gratis</label>'+
+    (S.act.pr?'<div class="form"><label>La prueba termina el<input type="date" data-actprf min="'+today()+'" value="'+esc(S.act.prf||'')+'"></label></div><p class="mut" style="margin:6px 0 0;font-size:13px">Te aviso 2 días antes para que te des de baja si no te sirve.</p><div class="acts"><button class="btn" data-act="actprok" data-i="'+i+'"'+(S.act.prf?'':' disabled')+'>Guardar</button><button class="btn ghost sm" data-act="actcancel">Cancelar</button></div></div>':
+    '<button class="btn" data-act="acthoy" data-i="'+i+'">Hoy</button><p class="mut" style="margin:12px 0 6px;font-size:13px">o, si ya la tenías activa:</p><div class="form"><label>Activa hasta el<input type="date" data-acth min="'+today()+'" value="'+esc(S.act.f||'')+'"></label></div><label style="flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:14px;margin-top:8px"><input type="checkbox" data-actb'+(S.act.b?' checked':'')+' style="width:20px;height:20px;min-height:0;margin:0"> Ya la di de baja (no se renueva)</label><div class="acts"><button class="btn ghost" data-act="actok" data-i="'+i+'"'+(S.act.f?'':' disabled')+'>Guardar</button><button class="btn ghost sm" data-act="actcancel">Cancelar</button></div></div>');
+  if(x.anual&&(!x.rot||!x.svc))return '<div class="sep"><p style="margin:0 0 6px;font-size:14px"><b>Plan anual</b>: se renueva el <b>'+fDM(x.anual.vence)+'</b>'+(x.anual.precio?'':' <span class="mut">· cargá lo que pagaste para que el gasto sea exacto</span>')+pt+'</p><div class="form"><label>Se renueva el<input type="date" data-subanf="'+i+'" value="'+esc(x.anual.vence||'')+'"></label><label>Pagaste por el año<input inputmode="numeric" data-subanp="'+i+'" value="'+esc(x.anual.precio||'')+'" placeholder="$"></label></div><label style="flex-direction:row;align-items:center;gap:8px;cursor:pointer;font-size:14px;color:var(--ink);margin-top:8px"><input type="checkbox" data-subanual="'+i+'" checked style="width:20px;height:20px;min-height:0"> Pago anual</label></div>';
+  if(!x.svc)return '<div class="sep"><label style="flex-direction:row;align-items:center;gap:8px;cursor:pointer;font-size:14px;color:var(--ink)"><input type="checkbox" data-subanual="'+i+'" style="width:20px;height:20px;min-height:0"> Pago anual</label></div>';
+  if(!x.rot)return '<div class="sep"><div class="acts" style="margin:0;align-items:center">'+'<label style="flex-direction:row;align-items:center;gap:8px;cursor:pointer;font-size:14px;color:var(--ink)"><input type="checkbox" data-subanual="'+i+'" style="width:20px;height:20px;min-height:0"> Pago anual</label>'+(x.promo?'<label class="ren">Se renueva el día<input inputmode="numeric" data-subren="'+i+'" value="'+esc(x.renueva||'')+'" placeholder="—" aria-label="Día del mes en que se renueva"></label>':'')+'<label style="flex-direction:row;align-items:center;gap:8px;cursor:pointer;font-size:14px;color:var(--ink)"><input type="checkbox" data-subrot="'+i+'" style="width:20px;height:20px;min-height:0"> La roto según lo que veo</label></div></div>';
   let st,btn='';
   if(x.pausa){st='<b class="mut">Pausada</b>: no la pagás';btn='<button class="btn sm" data-act="subact" data-i="'+i+'">Activar</button>'}
   else if(renPend(x)){st=renTxt(x);btn=renBtns(i)}
-  else if(x.alta&&!x.baja){const b=bajaInfo(x),f=b?b.f:x.alta;st=f>today()?'<b>Activada el '+fDM(x.alta)+'.</b> '+(b?bajaFr(b):'Date de baja el <b>'+fDM(f)+'</b>')+(b&&b.m>1?' ('+pl(b.m,'mes','meses')+')':''):'<b class="bad">Activada el '+fDM(x.alta)+': date de baja hoy</b>. La ves hasta el '+fDM(subCorte(x));btn='<button class="btn sm" data-act="subbaja" data-i="'+i+'">Ya me di de baja</button>'+(f<=today()?retBtn(x):'')+'<button class="btn ghost sm" data-act="bjopen" data-i="'+i+'">Cambiar fecha</button>'}
+  else if(x.alta&&!x.baja){const b=bajaInfo(x),f=b?b.f:x.alta;st=f>today()?'<b>Activada el '+fDM(x.alta)+'.</b> '+(b?bajaFr(b):'Date de baja el <b>'+fDM(f)+'</b>')+(b&&b.m>1?' ('+pl(b.m,'mes','meses')+')':''):'<b class="bad">Activada el '+fDM(x.alta)+': date de baja hoy</b>. La ves hasta el '+fDM(subCorte(x));btn='<button class="btn sm" data-act="subbaja" data-i="'+i+'">Ya me di de baja</button><button class="btn ghost sm" data-act="bjopen" data-i="'+i+'">Cambiar fecha de cobro</button>'}
   else if(retActivo(x)){const af=addD(x.hasta,0,-1);st='<b>Con descuento</b> ('+esc(retDesc(x.promo))+'): la seguís pagando hasta el <b>'+fDM(x.hasta)+'</b>. Date de baja antes del <b>'+fDM(af)+'</b>, así no te cobran el precio completo.';btn='<button class="btn sm" data-act="rethecha" data-i="'+i+'">Ya me di de baja</button>'+(entreD(today(),af)<=3?retBtn(x):'')}
-  else if(x.alta&&x.baja){const d=dias(subCorte(x));st='<b class="ok">Dada de baja</b>: '+(x.bajaSF&&!x.hasta?'la ves hasta que termine el período que pagaste':'la ves hasta el <b>'+fDM(subCorte(x))+'</b>'+(d>=0&&d<=7?' <span class="bad">(quedan '+pl(d,'día')+')</span>':''))+'.';btn='<button class="btn ghost sm" data-act="bjopen" data-i="'+i+'">'+(x.hasta?'Cambiar fecha':'Cargar fecha exacta')+'</button>'}
-  else{const b=bajaInfo(x);st='<b>Pagando todos los meses</b>'+(b?'. '+bajaFr(b)+(b.m>1?'':b.k==='prueba'?', antes de que termine la prueba':''):'');btn='<button class="btn ghost sm" data-act="subpausa" data-i="'+i+'">Ya la di de baja</button>'+(b&&b.f<=today()?retBtn(x):'')+'<label class="ren">Se renueva el día<input inputmode="numeric" data-subren="'+i+'" value="'+esc(x.renueva||'')+'" placeholder="—" aria-label="Día del mes en que se renueva"></label>'}
+  else if(x.alta&&x.baja){const d=dias(subCorte(x));st='<b class="ok">Dada de baja</b>: '+(x.bajaSF&&!x.hasta?'la ves hasta que termine el período que pagaste':'la ves hasta el <b>'+fDM(subCorte(x))+'</b>'+(d>=0&&d<=7?' <span class="bad">(quedan '+pl(d,'día')+')</span>':''))+'.';btn='<button class="btn ghost sm" data-act="bjopen" data-i="'+i+'">'+(x.hasta?'Cambiar fecha':'Cargar fecha exacta')+'</button><button class="btn ghost sm" data-act="bajano" data-i="'+i+'">Deshacer la baja</button>'}
+  else{const b=bajaInfo(x),sinDia=!x.renueva&&!x.prueba;st=sinDia?'<b class="bad">¿Qué día te cobra?</b> Cargalo y te aviso cuándo darte de baja. Lo ves en tu cuenta de la plataforma, en “próximo pago”.':'<b>Pagando todos los meses</b>'+(b?'. '+bajaFr(b)+(b.m>1?'':b.k==='prueba'?', antes de que termine la prueba':''):'');btn='<button class="btn ghost sm" data-act="subpausa" data-i="'+i+'">Ya la di de baja</button><label class="ren'+(sinDia?' falta':'')+'">Se renueva el día<input inputmode="numeric" data-subren="'+i+'" value="'+esc(x.renueva||'')+'" placeholder="—" aria-label="Día del mes en que se renueva"></label>'}
   return '<div class="sep"><p style="margin:0 0 6px;font-size:14px">'+st+pt+'</p><div class="acts" style="margin:0">'+btn+'<label style="flex-direction:row;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" data-subrot="'+i+'" checked style="width:18px;height:18px;min-height:0"> Rotar</label></div>'+(retActivo(x)?(entreD(today(),addD(x.hasta,0,-1))<=3?retMemo(x)+(bajaUrl(x)?'<div class="acts" style="margin-top:6px">'+bajaBtn(x).replace(/^<a class="btn ghost sm"/,'<a class="btn ghost sm"')+'</div>':''):''):'')+(x.pausa||x.baja?'':(bajaYa(x)&&bajaInfo(x)?retMemo(x):'')+(bajaUrl(x)&&bajaYa(x)?'<div class="acts" style="margin-top:6px">'+bajaBtn(x)+'</div>':'')+bajaDatosHTML(x,i)+(bajaComo(x,bajaInfo(x))?'<p class="mut" style="margin:6px 0 0;font-size:13px">'+esc(bajaComo(x,bajaInfo(x)))+'</p>':''))+retHist(x)+'</div>'}
 function promoHTML(x,i){const k=nowK(),P=x.promo,pub=x.svc?pubPromos(x.svc):[];let h='';
   if(P){const fin=promoFin(x),v=promoVal(x,P),desc=P.pct?P.pct+'% off':fmt(P.m)+' por mes';
     h=promoCorta(x)?'<p style="margin:0;font-size:14px"><span class="tag amb">Promo '+esc(desc)+'</span> '+(k>=P.desde&&k<=fin?'Pagás <b>'+fmt(v)+'</b> <s>'+fmt(subFin(x))+'</s> hasta el '+fDM(subCorte(x))+'.':'')+'<br><small class="mut">Como la diste de baja, la promo se pierde: si la reactivás, pagás '+fmt(subFin(x))+' por mes.</small></p>':k>fin?'<p style="margin:0;font-size:14px"><b class="mut">La promo terminó en '+esc(labS(fin))+'</b>. Ya se cuenta el precio normal.</p>':'<p style="margin:0;font-size:14px"><span class="tag amb">Promo '+esc(desc)+'</span> '+(k<P.desde?'Empieza en '+esc(labS(P.desde)):'Pagás <b>'+fmt(v)+'</b> <s>'+fmt(subFin(x))+'</s>')+' hasta '+esc(labS(fin))+(P.nota?'<br><small class="mut">'+esc(P.nota)+'</small>':'')+'</p>';
     h+='<div class="acts" style="margin-top:6px"><button class="btn ghost sm" data-act="promodel" data-i="'+i+'">Quitar promo</button></div>'}
   else if(S.pf&&S.pf.i===i)h=promoForm(x,i);
-  else h=pub.map((p,j)=>'<p style="margin:0 0 6px;font-size:14px"><span class="tag amb">Promo pública</span> '+esc(p.t)+(p.hasta?' · hasta el '+fDM(p.hasta):'')+' <button class="btn ghost sm" data-act="promouse" data-i="'+i+'" data-j="'+j+'">¿Me conviene?</button></p>').join('')+'<button class="btn ghost sm" data-act="promoopen" data-i="'+i+'">Me ofrecieron una promo</button>';
+  else if(S.ofq===i)h='<p style="margin:0 0 8px;font-size:14px"><b>¿Te lo ofrecieron cuando intentaste darte de baja?</b></p><div class="acts" style="margin:0"><button class="btn sm" data-act="retof" data-svc="'+esc(x.svc)+'">Sí, al darme de baja</button><button class="btn ghost sm" data-act="promoopen" data-i="'+i+'">No, es una promo</button><button class="btn ghost sm" data-act="ofqno">Cancelar</button></div>';
+  else h=pub.map((p,j)=>'<p style="margin:0 0 6px;font-size:14px"><span class="tag amb">Promo pública</span> '+esc(p.t)+(p.hasta?' · hasta el '+fDM(p.hasta):'')+' <button class="btn ghost sm" data-act="promouse" data-i="'+i+'" data-j="'+j+'">¿Me conviene?</button></p>').join('')+(x.svc&&x.rot&&!x.pausa?'<button class="btn ghost sm" data-act="oferta" data-i="'+i+'">Me ofrecieron un precio mejor</button>':'<button class="btn ghost sm" data-act="promoopen" data-i="'+i+'">Me ofrecieron una promo</button>');
   return '<div class="sep">'+h+'</div>'}
 function promoForm(x,i){const P=S.pf,k=nowK();
   return '<p style="margin:0 0 8px"><b>Promo que te ofrecieron</b></p><div class="form"><label>Descuento o precio<input data-pf="v" value="'+esc(P.v)+'" placeholder="50% o 9000"></label><label>Meses<input inputmode="numeric" data-pf="n" value="'+esc(P.n)+'" placeholder="3"></label><label>Desde<select data-pf="desde">'+[...new Set([promoDesde0(x),k,addM(k,1)])].map(kk=>{return '<option value="'+kk+'"'+(P.desde===kk?' selected':'')+'>'+esc(lab(kk))+'</option>'}).join('')+'</select></label><label class="w">Nota<input data-pf="nota" value="'+esc(P.nota)+'" placeholder="Ej: me la ofrecieron al darme de baja"></label></div>'+
@@ -828,23 +844,30 @@ function pfVerdict(x){const P=S.pf,n=pn(P.n);if(!String(P.v||'').trim()||!n)retu
 function vPlataformas(){subVencidas();const cs=catS(),ids=Object.keys(cs).filter(id=>!D.subs.some(x=>x.svc===id)).sort((a,b)=>cs[a].n.localeCompare(cs[b].n));/* las que ya tenés no se ofrecen: no se puede tener dos veces la misma */
   $('#hero').innerHTML='';
   /* "Otra" queda elegida solo si la elegiste vos (si el catálogo todavía no cargó, no se queda pegada) */if(!S.ns||(S.ns!=='otra'&&!cs[S.ns])||(S.ns==='otra'&&!S.nsU&&ids.length))S.ns=ids[0]||'otra';const sv=cs[S.ns],pls=sv?Object.keys(sv.planes||{}):[];if(sv&&!sv.planes[S.np])S.np=pls[0]||'';
-  let h=D.subs.map((x,i)=>{const inf=subInfo(x),sv2=x.svc&&cs[x.svc],pr=subFinK(x),pa=subPaga(x),R_=subResumen(x,i),ab=S.subOpen===i||(S.bj&&S.bj.i===i)||(S.act&&S.act.i===i)||(S.pf&&S.pf.i===i);
+  let h=D.subs.map((x,i)=>{const inf=subInfo(x),sv2=x.svc&&cs[x.svc],pr=subFinK(x),pa=subPaga(x),R_=subResumen(x,i),ab=S.subOpen===i||S.ofq===i||(S.bj&&S.bj.i===i)||(S.act&&S.act.i===i)||(S.pf&&S.pf.i===i);
     const cab='<button type="button" class="ith subtg" data-subtg="'+i+'" aria-expanded="'+ab+'"><span class="mono" aria-hidden="true">'+esc(mono(x.svc,inf.n))+'</span><span class="subn"><b>'+esc(inf.n)+(inf.mon==='USD'?' <small class="mut">USD '+esc(String(inf.m).replace('.',','))+'</small>':'')+'</b>'+R_.promo+'</span><span class="price"'+(pa?'':' style="opacity:.5"')+'>'+fmt(pr)+'</span><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>';
     const res='<div class="subres"><span>'+R_.t+(hgOn()&&x.paga&&hgNom(x.paga)?' · '+(x.paga===D.hogar.yo?'a cargo tuyo':'a cargo de '+esc(hgNom(x.paga))):'')+'</span>'+(hgPuedo(x)?R_.b:'')+'</div>';
     if(!ab)return '<div class="it st-'+R_.e+'">'+cab+res+'</div>';
-    const HGx=hgOn()&&hgHayPlats(),HGa=HGx&&hgRoles().yoAdm;
-    if(HGx&&!HGa)return '<div class="it st-'+R_.e+' open">'+cab+res+'<p class="mut" style="margin:8px 0 0;font-size:14px">Las plataformas de la casa las cambia quien administra.'+(x.paga===D.hogar.yo?' Como la pagás vos, acá anotás cuando la activás o la das de baja.':'')+'</p>'+(x.paga===D.hogar.yo?hgSoloPaga(rotHTML(x,i)):'')+'</div>';
-    return '<div class="it st-'+R_.e+' open">'+cab+res+(HGa?'<label style="margin-top:6px">¿Quién paga?<select data-subpaga="'+i+'">'+hgRoles().pres.map(g=>'<option value="'+esc(g.mid)+'"'+(g.mid===x.paga?' selected':'')+'>'+esc(g.yo?g.n+' (vos)':g.n)+'</option>').join('')+(x.paga&&!hgRoles().pres.some(g=>g.mid===x.paga)?'<option value="" selected>Nadie (ya no está en el hogar)</option>':'')+'</select></label>':'')+
-     (x.svc?'<label style="margin-top:6px">Plan<select data-subplan="'+i+'">'+(sv2?Object.keys(sv2.planes).map(p=>'<option value="'+esc(p)+'"'+(p===x.plan?' selected':'')+'>'+esc(sv2.planes[p].n)+'</option>').join(''):'')+'</select></label>':'<p class="mut" style="margin:4px 0 0;font-size:14px">Precio cargado a mano</p>')+
-     rotHTML(x,i)+promoHTML(x,i)+'<div class="sep"><button class="btn ghost sm quitar" data-delsub="'+i+'">Quitar plataforma</button></div></div>'}).join('');
+    const HGx=hgOn()&&hgHayPlats(),HGa=HGx&&hgRoles().yoAdm,yoP=HGx&&!HGa&&x.paga===D.hogar.yo;
+    if(HGx&&!HGa&&!yoP)return '<div class="it st-'+R_.e+' open">'+cab+res+'<p class="mut" style="margin:8px 0 0;font-size:14px">Las plataformas de la casa las cambia quien administra.</p></div>';
+    /* quien paga (sin administrar) anota todo lo de su plataforma; si se rota o se saca de la casa lo decide quien administra */
+    const sinRot=t=>yoP?t.replace(/<label(?:(?!<\/label>)[\s\S])*?data-subrot=(?:(?!<\/label>)[\s\S])*?<\/label>/g,''):t;
+    return '<div class="it st-'+R_.e+' open">'+cab+res+(yoP?'<p class="mut" style="margin:8px 0 0;font-size:14px">La pagás vos: acá anotás cuándo la activás o la das de baja, cómo la pagás, el día de cobro y las promos. Si se rota o se saca de la casa lo decide quien administra.</p>':'')+(HGa?'<label style="margin-top:6px">¿Quién paga?<select data-subpaga="'+i+'">'+hgRoles().pres.map(g=>'<option value="'+esc(g.mid)+'"'+(g.mid===x.paga?' selected':'')+'>'+esc(g.yo?g.n+' (vos)':g.n)+'</option>').join('')+(x.paga&&!hgRoles().pres.some(g=>g.mid===x.paga)?'<option value="" selected>Nadie (ya no está en el hogar)</option>':'')+'</select></label>':'')+
+     (x.svc?'<label style="margin-top:6px">Plan<select data-subplan="'+i+'">'+(sv2?Object.keys(sv2.planes).map(p=>'<option value="'+esc(p)+'"'+(p===x.plan?' selected':'')+'>'+esc(sv2.planes[p].n)+'</option>').join(''):'')+'</select></label>':manualHTML(x,i))+
+     sinRot(rotHTML(x,i))+promoHTML(x,i)+(yoP?'':'<div class="sep"><button class="btn ghost sm quitar" data-delsub="'+i+'">Quitar plataforma</button></div>')+'</div>'}).join('');
   if(!D.subs.length)h='<div class="card empty">Todavía no cargaste plataformas.</div>';
   /* el total del mes ya está en Inicio: acá solo la aclaración de los precios */
   else h+='<p class="mut" style="margin:12px 4px 0;font-size:12px">'+(CAT&&CAT.actualizado?'Precios de referencia en Argentina al '+esc(CAT.actualizado)+', con impuestos.':'Precios de referencia.')+'</p>';
+  h=hgDupHTML()+hgSinPagaHTML()+h;
   if(hgOn()&&hgHayPlats()&&!hgRoles().yoAdm){const R0=hgRoles(),yoP=D.subs.filter(x=>x.paga===D.hogar.yo).map(x=>svcName(x.svc));return '<p class="hint hgplan">Las plataformas de la casa las decide quien administra'+(R0.A.size?' ('+esc(nombres([...R0.A].map(hgNom).filter(Boolean)))+')':'')+'.'+(yoP.length?' Vos pagás '+esc(nombres(yoP))+': te llegan sus avisos.':'')+'</p>'+h}
   if(!S.addPlat&&D.subs.length)h+='<button class="btn ghost addp" data-act="addplat">'+ico('plus',18)+'Activar plataforma</button>';else h+='<div class="card" style="margin-top:14px"><h2>Activar plataforma</h2><div class="form ancho" style="margin-top:10px"><label>Plataforma<select data-ns>'+ids.map(id=>'<option value="'+esc(id)+'"'+(id===S.ns?' selected':'')+'>'+esc(cs[id].n)+'</option>').join('')+'<option value="otra"'+(S.ns==='otra'?' selected':'')+'>Otra (la cargo a mano)</option></select></label>'+
    (S.ns==='otra'?'<label>Nombre<input data-nc="n" value="'+esc(S.nc.n)+'"></label><label>Precio por mes<input inputmode="decimal" data-nc="m" value="'+esc(S.nc.m)+'"></label><label>Moneda<select data-nc="mon"><option'+(S.nc.mon!=='USD'?' selected':'')+'>ARS</option><option'+(S.nc.mon==='USD'?' selected':'')+'>USD</option></select></label>'
      :'<label>Plan<select data-np>'+pls.map(p=>'<option value="'+esc(p)+'"'+(p===S.np?' selected':'')+'>'+esc(sv.planes[p].n)+' · '+fmt(toARS(+sv.planes[p].m,sv.mon))+'</option>').join('')+'</select></label>')+
-   (S.ns!=='otra'&&altaUrl(S.ns)?'<button class="btn" data-act="altasub">Activar</button><button class="btn ghost" data-act="addsub">Ya la tengo, solo cargarla</button><p class="mut" style="margin:0;font-size:12.5px">Activar te lleva a la página de '+esc(sv.n)+' para suscribirte y la anoto como activada hoy.</p>':'<button class="btn" data-act="addsub">Agregar</button>')+'</div></div>';
+   (S.ns==='otra'?'<button class="btn" data-act="addsub">Agregar</button>':
+     (altaUrl(S.ns)?'<button class="btn" data-act="altasub">Activar</button><p class="mut" style="margin:0;font-size:12.5px;grid-column:1/-1">Activar te lleva a la página de '+esc(sv.n)+' para suscribirte y la anoto como activada hoy.</p>':'')+
+     '<p style="margin:10px 0 0;grid-column:1/-1"><b>Si ya la pagás:</b></p><label>¿Cómo la pagás?<select data-nrot><option value="rot"'+(S.nrot!=='fija'?' selected':'')+'>La roto según lo que veo</option><option value="fija"'+(S.nrot==='fija'?' selected':'')+'>Todos los meses, siempre (fija)</option></select></label>'+
+     (S.nrot!=='fija'?'<label>Te cobra el día<select data-ndia><option value="">No sé</option>'+Array.from({length:31},(_,k)=>'<option value="'+(k+1)+'"'+(+S.ndia===k+1?' selected':'')+'>El '+(k+1)+'</option>').join('')+'</select></label>':'')+
+     '<button class="btn ghost" data-act="addsub">Ya la pago, cargarla</button>')+'</div></div>';
   return h}
 /* dónde suscribirse a cada plataforma (el catálogo de internet puede traer otra dirección) */
 const ALTA_URL={netflix:'https://www.netflix.com/signup',disney:'https://www.disneyplus.com/es-ar',hbo:'https://www.hbomax.com/',prime:'https://www.primevideo.com/',appletv:'https://tv.apple.com/',paramount:'https://www.paramountplus.com/',crunchyroll:'https://www.crunchyroll.com/premium'};
@@ -2115,7 +2138,7 @@ function viaPrecioHTML(x,i){if(!x.via||x.anual)return '';const est=viaEst(x,subB
   return '<label>Pagás por mes<input type="number" inputmode="numeric" min="0" step="1" data-submvia="'+i+'" placeholder="'+Math.round(est)+'" value="'+(m!=null?m:'')+'"></label>'+(ay?'<p class="mut" style="margin:0;font-size:12px">'+esc(ay)+'</p>':'')}
 /* lo que se suma al pagar en dólares con tarjeta argentina */
 function usdNota(x){const sv=catS()[x.svc]||{};if(sv.mon!=='USD'||x.via==='meli'||x.via==='tercero')return '';return '<p class="hint" style="margin:8px 0 0">Cobra en dólares: el precio en pesos incluye 21% de IVA y 30% de percepción de Ganancias. Esa percepción la podés pedir de vuelta en ARCA, o no pagarla si cancelás el resumen con dólares propios.</p>'}
-function bajaDatosHTML(x,i){return '<div class="form" style="margin-top:8px"><label>La pago por<select data-subvia="'+i+'">'+VIAS.map(v=>'<option value="'+v[0]+'"'+((x.via||'directo')===v[0]?' selected':'')+'>'+esc(v[1])+'</option>').join('')+'</select></label>'+viaPrecioHTML(x,i)+'<label>Prueba gratis hasta<input type="date" data-subprueba="'+i+'" value="'+esc(x.prueba||'')+'"></label><label style="grid-column:1/-1">Plan de 12 meses hasta <small class="mut" style="font-weight:400">si la pagás en 12 cuotas; vacío si es mes a mes</small><input type="date" data-subcomp="'+i+'" value="'+esc(x.comp||'')+'"></label></div>'+usdNota(x)}
+function bajaDatosHTML(x,i){return '<div class="form" style="margin-top:8px"><label>La pago por<select data-subvia="'+i+'">'+VIAS.map(v=>'<option value="'+v[0]+'"'+((x.via||'directo')===v[0]?' selected':'')+'>'+esc(v[1])+'</option>').join('')+'</select></label>'+viaPrecioHTML(x,i)+'</div><details class="mas"'+(x.prueba||x.comp?' open':'')+'><summary>Más datos: prueba gratis o plan de 12 meses</summary><div class="form" style="margin-top:8px"><label>Prueba gratis hasta<input type="date" data-subprueba="'+i+'" min="'+today()+'" value="'+esc(x.prueba||'')+'"></label><label style="grid-column:1/-1">Plan de 12 meses hasta <small class="mut" style="font-weight:400">si la pagás en 12 cuotas; vacío si es mes a mes</small><input type="date" data-subcomp="'+i+'" min="'+today()+'" value="'+esc(x.comp||'')+'"></label></div></details>'+usdNota(x)}
 /* ===== Gasto por mes: pasado (lo que se registró), este mes y estimado de los próximos ===== */
 const MESN=k=>{const m=MESES[+k.slice(5,7)-1];return m[0].toUpperCase()+m.slice(1)+' '+k.slice(0,4)};
 function gastoGuardar(){const k=nowK(),L=D.subs.filter(x=>subPaga(x,k)),t=Math.round(subTot(k)),n=L.map(x=>subInfo(x).n);D.gastoHist=D.gastoHist||{};const o=D.gastoHist[k];
@@ -3379,7 +3402,11 @@ const hgQuien=svc=>hgYoPago(svc)?'':(hgNom(hgPagaMid(svc))||'Quien administra');
 /* las plataformas de la casa: de cada una vale el último cambio de quien administra; quien la paga puede anotar que la activó o la dio de baja */
 function hgPlatsV(R){R=R||hgRoles();const ad={},pg=[];
   R.pres.forEach(g=>Object.entries((g.hg&&g.hg.sp)||{}).forEach(([svc,e])=>{if(!e||!(e.v>0))return;if(R.A.has(g.mid)){const c=ad[svc];if(!c||e.v>c.v||e.v===c.v&&g.mid<c.por)ad[svc]={d:e.d,v:e.v,por:g.mid}}else if(e.d)pg.push({svc,d:e.d,v:e.v,por:g.mid})}));
-  pg.forEach(e=>{const c=ad[e.svc];if(c&&c.d&&c.d.paga===e.por&&e.v>c.v)ad[e.svc]={d:{...e.d,paga:e.por},v:e.v,por:e.por}});return ad}
+  pg.forEach(e=>{const c=ad[e.svc];if(c&&c.d&&c.d.paga===e.por&&e.v>c.v)ad[e.svc]={d:{...e.d,paga:e.por},v:e.v,por:e.por}});
+  /* la casa la tenía en pausa y alguien la venía pagando al sumarse: pasa a ser esa (a su cargo), salvo que después quien administra la cambie */
+  pg.forEach(e=>{const c=ad[e.svc];if(c&&c.d&&c.d.pausa&&!e.d.pausa&&e.d.paga===e.por&&e.v>c.v)ad[e.svc]={d:{...e.d,paga:e.por},v:e.v,por:e.por}});
+  /* lo que alguien pagaba al sumarse y la casa no tenía: entra a la casa a su cargo (si dos traen la misma, queda la primera) */
+  pg.filter(e=>!ad[e.svc]&&e.d.paga===e.por).sort((a,b)=>a.v-b.v||(a.por<b.por?-1:1)).forEach(e=>{if(!ad[e.svc])ad[e.svc]={d:{...e.d,paga:e.por},v:e.v,por:e.por}});return ad}
 function hgPlats(R){const ad=hgPlatsV(R),ord=D.subs.map(hgSk),L=Object.values(ad).filter(e=>e.d).map(e=>JSON.parse(JSON.stringify(e.d)));
   L.sort((a,b)=>{const i=ord.indexOf(hgSk(a)),j=ord.indexOf(hgSk(b));return(i<0?1e9:i)-(j<0?1e9:j)});return L}
 /* el hogar decide las plataformas cuando alguien que lo administra ya las publicó (si se fue quien administraba, sigue lo último que llegó) */
@@ -3387,7 +3414,11 @@ const hgPlatsOk=R=>(R=R||hgRoles()).pres.some(g=>R.A.has(g.mid)&&g.hg.ok);
 const hgHayPlats=()=>hgOn()&&hgRoles().A.size>0;
 /* lo que llegó de la casa pasa a ser mis plataformas (las mías de antes quedan guardadas: vuelven si salgo) */
 function hgPlatsAplicar(R){const H=D.hogar;if(!H)return false;R=R||hgRoles();if(!hgPlatsOk(R))return false;const ad=hgPlatsV(R),L=hgPlats(R),j=cjs(L);if(j===H.spAp)return false;
-  if(H.mis==null&&!R.yoAdm)H.mis=JSON.parse(JSON.stringify(D.subs));D.subs=L;H.spAp=j;H.spV={};Object.keys(ad).forEach(k=>H.spV[k]=ad[k].v);return true}
+  if(H.mis==null&&!R.yoAdm)H.mis=JSON.parse(JSON.stringify(D.subs));subsReemplazar(L);H.spAp=j;H.spV={};Object.keys(ad).forEach(k=>H.spV[k]=ad[k].v);return true}
+/* cambiar la lista de plataformas manteniendo abierta la misma tarjeta (si sigue estando); si ya no está, se cierra */
+function subsReemplazar(L){const kOf=i=>i!=null&&D.subs[+i]?hgSk(D.subs[+i]):null,re=k=>{if(k==null)return null;const n=L.findIndex(x=>hgSk(x)===k);return n<0?null:n};
+  const kO=kOf(S.subOpen),kA=S.act?kOf(S.act.i):null,kB=S.bj?kOf(S.bj.i):null,kP=S.pf?kOf(S.pf.i):null,kQ=kOf(S.ofq);D.subs=L;
+  S.subOpen=re(kO);S.ofq=re(kQ);[['act',kA],['bj',kB],['pf',kP]].forEach(([f,k])=>{if(!S[f])return;const n=re(k);if(n==null)S[f]=null;else S[f].i=n})}
 /* quien administra guarda una copia de las plataformas de la casa, con sus versiones: si otro administrador se va, no se pierde nada */
 function hgEspejo(R){const H=D.hogar,ad=hgPlatsV(R),ks=Object.keys(ad);let ch=false;H.sp=H.sp||{};
   if(!ks.length&&!H.spOk&&H.spAp!=null){let L=[];try{L=JSON.parse(H.spAp)}catch(e){}const V=H.spV||{};L.forEach(x=>{H.sp[hgSk(x)]={d:JSON.parse(JSON.stringify(x)),v:V[hgSk(x)]||1}});ch=true}
@@ -3483,7 +3514,15 @@ function hgPub(ya){if(!hgOn()||!HG())return Promise.resolve();
   if(ya){clearTimeout(hgT);hgT=0;return go()}if(!hgT)hgT=setTimeout(()=>{hgT=0;go()},2500);return Promise.resolve()}
 async function hgConfig(){const H=D.hogar;if(!H||!HG())return;if(!H.ts){H.ts=Date.now();save()}try{await HG().config({hogar:H.h,clave:H.k,yo:H.yo,nombre:H.n});await HG().activo({on:true})}catch(e){}hgPub();hgLeer()}
 /* me sacaron o me fui: vuelven mis plataformas de antes */
-function hgDejar(){const H=D.hogar;if(H&&Array.isArray(H.mis))D.subs=H.mis.map(x=>{const y={...x};delete y.paga;return y});else D.subs.forEach(x=>delete x.paga);D.hogar=null;PCH={k:'',v:null};try{localStorage.removeItem(HGP)}catch(e){}}
+function hgDejar(){const H=D.hogar;if(H){const yo=H.yo,mis=Array.isArray(H.mis)?H.mis:null,ks=new Set(),L=[],sin=x=>{const y={...x};delete y.paga;return y};
+    /* lo que pagás vos sigue siendo tuyo, con lo último que anotaste */
+    D.subs.forEach(x=>{if(x.paga===yo||(!mis&&!x.paga)){L.push(sin(x));ks.add(hgSk(x))}});
+    /* lo que tenías antes de entrar vuelve como lo tenías (si no lo pagabas vos en la casa) */
+    if(mis)mis.forEach(x=>{const k=hgSk(x);if(!k||ks.has(k))return;L.push(sin(x));ks.add(k)});
+    if(mis){const io=x=>{const n=mis.findIndex(y=>hgSk(y)===hgSk(x));return n<0?1e9:n};L.sort((a,b)=>io(a)-io(b))}
+    D.subs=L}
+  S.subOpen=null;S.act=null;S.bj=null;S.pf=null;S.ofq=null;
+  D.hogar=null;PCH={k:'',v:null};try{localStorage.removeItem(HGP)}catch(e){}}
 /* lo que llegó de los demás (con la app abierta, el celular avisa cada vez que llega algo) */
 async function hgLeer(){const H=D.hogar;if(!H||!HG())return;let r;try{r=await HG().leer()}catch(e){return}if(D.hogar!==H)return;
   if(r&&r.fuera){hgDejar();Promise.resolve(HG().salir({avisar:false})).catch(()=>{});save();render();toast('Te sacaron del hogar. Tus series siguen en este celular');return}
@@ -3510,11 +3549,12 @@ function hgArrancar(){if(!HG())return;try{HG().addListener('cambio',()=>hgLeer()
   if(A&&A.getLaunchUrl)Promise.resolve(A.getLaunchUrl()).then(r=>{if(r&&r.url)hgLink(r.url)}).catch(()=>{})}
 /* crear: quien crea administra, y sus plataformas pasan a ser las de la casa (las paga quien crea, después se cambia) */
 function hgCrear(){const n=(S.hgNom||'').trim().slice(0,30);if(!n){toast('Escribí tu nombre');return}
-  const yo=hexR(8),v=Date.now();D.hogar={h:hexR(8),k:b64u(hgRnd(32)),yo,n,ts:v,sa:1,ex:1,spOk:1,adm:{},fuera:{},sp:{},m:{},desde:today()};
+  const yo=hexR(8),v=Date.now();D.hogar={h:hexR(8),k:b64u(hgRnd(32)),yo,n,creo:1,ts:v,sa:1,ex:1,spOk:1,adm:{},fuera:{},sp:{},m:{},mis:JSON.parse(JSON.stringify(D.subs)),desde:today()};
   D.subs.forEach(x=>{x.paga=yo;D.hogar.sp[hgSk(x)]={d:JSON.parse(JSON.stringify(x)),v}});D.hogar.spAp=cjs(D.subs);D.hogar.spV={};D.subs.forEach(x=>D.hogar.spV[hgSk(x)]=v);
   S.hgNom=null;S.hgQR=true;save();hgConfig();render()}
 async function hgUnirOk(){const inv=S.hgInv,n=(S.hgNom||'').trim().slice(0,30);if(!inv)return;if(!n){toast('Escribí tu nombre');return}if(D.hogar){toast('Primero salí del hogar en el que estás');return}
-  D.hogar={h:inv.h,k:inv.k,yo:hexR(8),n,ts:Date.now(),adm:{},fuera:{},sp:{},m:{},mis:JSON.parse(JSON.stringify(D.subs)),desde:today()};S.hgInv=null;S.hgUnir=false;S.hgNom=null;S.hgCod='';save();render();
+  D.hogar={h:inv.h,k:inv.k,yo:hexR(8),n,un:1,ts:Date.now(),adm:{},fuera:{},sp:{},m:{},mis:JSON.parse(JSON.stringify(D.subs)),desde:today()};
+  {const H=D.hogar,v=Date.now();D.subs.forEach(x=>{if(x.pausa||!hgSk(x))return;const d=JSON.parse(JSON.stringify(x));d.paga=H.yo;H.sp[hgSk(x)]={d,v}})}S.hgInv=null;S.hgUnir=false;S.hgNom=null;S.hgCod='';save();render();
   await hgConfig();await hgPub(true);hgSync()}
 async function hgEscanear(){if(!HG()){toast('El lector funciona en la app de Android');return}
   let r=null;try{r=await HG().escanear()}catch(e){S.hgUnir=true;render();toast('No pude abrir el lector de QR: pegá el código que te mandaron');return}
@@ -3536,14 +3576,17 @@ function hgReclamar(){const H=D.hogar;if(!H)return;const R=hgRoles();if(!R.sinAd
   else hgEspejo(hgRoles());H.spOk=1;save();hgPub(true);render();toast('Ahora administrás el hogar')}
 function hgSumarPlats(mid){const H=D.hogar,z=H&&H.m[mid];if(!z||!hgRoles().yoAdm)return;const L=((z.d&&z.d.sub)||[]).filter(x=>x&&hgSk(x)&&!D.subs.some(y=>hgSk(y)===hgSk(x)));
   if(!L.length){toast('Ya están todas en el hogar');return}L.forEach(x=>{const y=JSON.parse(JSON.stringify(x));y.paga=mid;D.subs.push(y)});save();render();toast('Sumé '+nombres(L.map(x=>x.svc?svcName(x.svc):x.n||'otra'))+' ('+(L.length>1?'las':'la')+' paga '+z.n+')')}
-async function hgSalir(){if(!D.hogar||!await ask('¿Salir del hogar? Tus series siguen en este celular; los demás dejan de ver lo tuyo.','Salir'))return;
+async function hgSalir(){if(!D.hogar||!await ask('¿Salir del hogar? Tus series siguen en este celular y te quedás con las plataformas que pagás vos y con las que tenías antes de entrar. Los demás dejan de ver lo tuyo.','Salir'))return;
   S.hgBusy=true;render();try{await HG().salir({avisar:true})}catch(e){}hgDejar();S.hgBusy=false;S.hgMsg='';S.hgQR=false;save();render();toast('Saliste del hogar')}
 /* quien no administra no cambia las plataformas; quien paga sí puede anotar que la activó o la dio de baja */
-const HG_ADM_ACTS=new Set(['addsub','addplat','altasub','promosave','promoplan','promoopen','promouse','promodel','arrrot']),HG_PAGA_ACTS=new Set(['actok','acthoy','renok','renbaja','bjsave','bjopen','reactivada','subbaja','subact','rethecha','retacepto','subpausa']);
+const HG_ADM_ACTS=new Set(['addsub','addplat','altasub','arrrot']),HG_PAGA_ACTS=new Set(['actok','acthoy','actprok','renok','renbaja','bjsave','bjopen','bajano','reactivada','subbaja','subact','rethecha','retacepto','subpausa','promosave','promoplan','promoopen','promouse','promodel','oferta']);
 function hgPlatOk(svc,soloAdm){if(!hgOn()||!hgHayPlats())return true;const R=hgRoles();if(R.yoAdm)return true;if(!soloAdm&&svc&&hgPagaMid(svc)===D.hogar.yo)return true;
   toast(soloAdm||!svc?'Las plataformas del hogar las cambia quien administra':'Esto lo anota quien paga '+svcName(svc));return false}
-const hgSoloPaga=h=>h.replace(/<label(?:(?!<\/label>)[\s\S])*?data-sub(?:rot|ren|anual|anf|anp|prueba|comp|via|mvia|plan)=(?:(?!<\/label>)[\s\S])*?<\/label>/g,'');
-const hgSvcDe=d=>d.svc||(d.i!=null&&D.subs[+d.i]?D.subs[+d.i].svc:'')||(d.act==='retacepto'&&S.ret?S.ret.svc:'');
+/* el día del mes en que te cobra pasa a ser el de esa fecha (salvo un fin de mes corto: un cobro del 31 cae el 28/2) */
+const renDe=(x,f)=>{if(!x||!x.renueva||!/^\d{4}-\d{2}-\d{2}$/.test(f||''))return;const dd=+f.slice(8,10),ult=new Date(+f.slice(0,4),+f.slice(5,7),0).getDate();if(dd===ult&&+x.renueva>dd)return;x.renueva=dd};
+const hgSvcDe=d=>d.svc||(d.i!=null&&D.subs[+d.i]?D.subs[+d.i].svc:'')||(d.act==='retacepto'&&S.ret?S.ret.svc:'')||(d.act==='promoplan'?(()=>{try{const b=promoPlan(planCalc());return b&&b.p?b.p.svc:''}catch(e){return ''}})():'');
+/* ¿puedo anotar en esta plataforma? (quien administra o quien la paga; sin hogar, siempre) */
+const hgPuedoT=x=>{if(hgPuedo(x))return true;toast('Esto lo anota quien la paga o quien administra');return false};
 /* ¿puedo tocar esta plataforma? (sin hogar, siempre) */
 const hgPuedo=x=>!hgOn()||!hgHayPlats()||hgRoles().yoAdm||!!(x&&x.paga&&x.paga===D.hogar.yo);
 /* el plan es el de la casa cuando hay alguien más con series */
@@ -3829,9 +3872,17 @@ V.addEventListener('input',e=>{const t=e.target,d=t.dataset;
 
 
 
-  if((d.subcomp!=null||d.subanf!=null||d.subanp!=null||d.subanual!=null||d.subvia!=null||d.submvia!=null||d.subprueba!=null||d.subren!=null||d.subrot!=null||d.subplan!=null||d.subpaga!=null)&&!hgPlatOk(null,true)){render();return}
+  if((d.subrot!=null||d.subpaga!=null)&&!hgPlatOk(null,true)){render();return}
+  {const kk=['subcomp','subanf','subanp','subanual','subvia','submvia','subprueba','subren','subplan','subnom','subm','submon'].find(k=>d[k]!=null);if(kk&&!hgPuedoT(D.subs[+d[kk]])){render();return}}
+  if(d.subnom!=null){const x=D.subs[+d.subnom];if(!x||x.svc)return;const v=t.value.trim().slice(0,40);if(v)x.n=v;save();needR=true;return}
+  if(d.subm!=null){const x=D.subs[+d.subm];if(!x||x.svc)return;x.m=x.mon==='USD'?(parseFloat(String(t.value).replace(',','.'))||0):pn(t.value);save();needR=true;return}
+  if(d.submon!=null){const x=D.subs[+d.submon];if(!x||x.svc)return;x.mon=t.value==='USD'?'USD':'ARS';save();render();return}
+  if(d.actpr!=null&&S.act){S.act.pr=t.checked;render();return}
+  if(d.actprf!=null&&S.act){const was=!!S.act.prf;S.act.prf=t.value;if(!was!==!t.value)render();return}
+  if(d.nrot!=null){S.nrot=t.value;render();return}
+  if(d.ndia!=null){S.ndia=t.value;return}
   if(d.subpaga!=null){const x=D.subs[+d.subpaga];if(!x)return;x.paga=t.value||undefined;save();render();toast(x.paga?'Listo: '+svcName(x.svc)+' la paga '+(x.paga===D.hogar.yo?'vos':hgNom(x.paga)):'Listo');return}
-  if(d.subcomp!=null){const x=D.subs[+d.subcomp];if(/^\d{4}-\d{2}-\d{2}$/.test(t.value))x.comp=t.value;else delete x.comp;save();render();return}
+  if(d.subcomp!=null){const x=D.subs[+d.subcomp];if(/^\d{4}-\d{2}-\d{2}$/.test(t.value)){if(t.value<today()){toast('Esa fecha ya pasó');render();return}x.comp=t.value}else delete x.comp;save();render();return}
   if(d.subanf!=null){const x=D.subs[+d.subanf];if(/^\d{4}-\d{2}-\d{2}$/.test(t.value)){x.anual.vence=t.value;anualAl()}save();render();return}
   if(d.subanp!=null){const x=D.subs[+d.subanp],v=parseInt(t.value.replace(/\D/g,''),10);if(v>0)x.anual.precio=v;else delete x.anual.precio;save();render();return}
   if(d.subanual!=null){const x=D.subs[+d.subanual];if(t.checked)x.anual={vence:addD(today(),12,0)};else delete x.anual;save();render();return}
@@ -3843,8 +3894,8 @@ V.addEventListener('input',e=>{const t=e.target,d=t.dataset;
   if(d.actb!=null&&S.act){S.act.b=t.checked;return}
   if(d.subvia!=null){const x=D.subs[+d.subvia];if(t.value==='directo')delete x.via;else x.via=t.value;delete x.mVia;save();render();return}
   if(d.submvia!=null){const x=D.subs[+d.submvia];if(!x)return;const v=String(t.value).trim();if(v===''||isNaN(+v))delete x.mVia;else x.mVia=Math.max(0,Math.round(+v));save();render();return}
-  if(d.subprueba!=null){const x=D.subs[+d.subprueba];if(/^\d{4}-\d{2}-\d{2}$/.test(t.value))x.prueba=t.value;else delete x.prueba;save();render();return}
-  if(d.subren!=null){const x=D.subs[+d.subren],v=parseInt(t.value,10);if(v>=1&&v<=31)x.renueva=v;else delete x.renueva;save();return}
+  if(d.subprueba!=null){const x=D.subs[+d.subprueba];if(/^\d{4}-\d{2}-\d{2}$/.test(t.value)){if(t.value<today()){toast('Esa fecha ya pasó');render();return}x.prueba=t.value}else delete x.prueba;save();render();return}
+  if(d.subren!=null){const x=D.subs[+d.subren],v=parseInt(t.value,10);if(v>=1&&v<=31)x.renueva=v;else delete x.renueva;save();needR=true;return}
   if(d.pritmo!=null){const P=PL();P.ritmo=RITMOS[+d.pritmo][0];if(S.route==='ajustes'){P.ritmoFijo=1;delete P.rAuto}save();render();return}
   if(d.paviso!=null){PL().aviso=t.checked;save();scheduleNotifs();render();return}
   if(d.presp!=null){if(t.value)PL().resp=t.value;save();scheduleNotifs();return}
@@ -3860,7 +3911,7 @@ V.addEventListener('input',e=>{const t=e.target,d=t.dataset;
   if(d.bj!=null&&S.bj){S.bj.f=t.value;return}
   if(d.pf&&S.pf){S.pf[d.pf]=t.value;const x=D.subs[S.pf.i],el=$('#pfv');if(x&&el)el.innerHTML=pfVerdict(x);return}
   if(d.wv!=null){D.watch[+d.wv].visto=t.checked;save();render();return}
-  if(d.subrot!=null){const x=D.subs[+d.subrot];x.rot=t.checked;if(!t.checked){delete x.pausa;delete x.alta;delete x.baja;delete x.bajaSF;delete x.hasta}save();render();return}
+  if(d.subrot!=null){const x=D.subs[+d.subrot];if(!x)return;x.rot=t.checked;/* las fechas se guardan: si la volvés a rotar, siguen */if(x.rot&&!x.pausa&&!x.alta&&!x.renueva&&!x.prueba)S.subOpen=+d.subrot;save();render();return}
   if(d.subplan!=null){D.subs[+d.subplan].plan=t.value;save();render();return}
   if(d.cfg){D[d.cfg]=pn(t.value);save();return}
   if(d.ser!=null){const x=D.series[+d.ser];x.prox=Object.assign({temp:+x.ult+1,estado:'confirmada'},x.prox||{});x.prox.manual=true;if(d.f==='temp')x.prox.temp=pn(t.value);else if(t.value)x.prox[d.f]=t.value;else delete x.prox[d.f];if(x.prox.f)x.prox.estado='fecha';save();needR=true;return}});
@@ -3875,7 +3926,10 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(d.act==='gmprev'||d.act==='gmnext'){gmIr((S.gm||0)+(d.act==='gmnext'?1:-1));return}
   if(!V.contains(b)&&!b.closest('#sobh')&&!b.closest('#reth'))return;
   if(d.delsub!=null&&!hgPlatOk(null,true))return;
-  if(d.delsub!=null){const x=D.subs[+d.delsub];if(!await ask('¿Quitar '+subInfo(x).n+'?','Quitar'))return;D.subs.splice(+d.delsub,1);save();render();return}
+  if(d.delsub!=null){const x=D.subs[+d.delsub];if(!x)return;const N=subInfo(x).n,casa=hgOn()&&hgHayPlats(),otro=casa&&x.paga&&x.paga!==D.hogar.yo?hgNom(x.paga):'',pw=x.svc?pend(x.svc).length:0,
+      act=!x.pausa&&(x.rot&&x.svc?(!x.baja||subCorte(x)>=today()):true),baja=x.rot&&x.svc&&x.baja;
+    const msg='¿Quitar '+N+(casa?' de la casa':'')+'?'+(otro?' La paga '+otro+': avisale, así no le cobran por algo que la casa ya no usa.':act&&!baja&&x.rot&&x.svc?' Si la seguís pagando, dejo de avisarte cuándo darte de baja.':act&&(!x.rot||!x.svc)?' Deja de contar en lo que gastás por mes.':'')+(pw?' Tenés '+pl(pw,'título')+' para ver ahí: el plan igual la va a proponer cuando toque.':'');
+    if(!await ask(msg,'Quitar'))return;const k=hgSk(x),j=D.subs.findIndex(z=>hgSk(z)===k);if(j<0)return;D.subs.splice(j,1);S.subOpen=null;save();render();return}
   if(d.delw!=null){D.watch.splice(+d.delw,1);save();render();return}
   if(d.djdel!=null){const x=D.watch.find(z=>z.id===d.djdel);if(!x||!await ask('¿Borrar “'+x.t+'” del todo? Si más adelante la volvés a agregar, te recuerdo hasta dónde la viste.','Borrar'))return;
     if(x.vistos&&x.vistos.length){D.hist=D.hist||{};D.hist[histK(x.tvm,x.t)]={t:x.t,tvm:x.tvm||null,tmdb:x.tmdb,svc:x.svc||'',img:x.img||'',vistos:x.vistos,f:today()}}D.watch=D.watch.filter(z=>z!==x);save();render();toast('Borrada');return}
@@ -3961,7 +4015,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(d.es!=null){S.dseas=+d.es;render();return}
   if(d.df!=null){S.df=d.df;S.terr=false;render();return}
   if(d.tp!=null){S.tsel=d.tp;S.terr=false;render();return}
-  if(d.subtg!=null){const n=+d.subtg;S.subOpen=S.subOpen===n?null:n;S.bj=null;S.act=null;S.pf=null;render();return}
+  if(d.subtg!=null){const n=+d.subtg;S.subOpen=S.subOpen===n?null:n;S.bj=null;S.act=null;S.pf=null;S.ofq=null;render();return}
   if(d.csvc!=null){S.csvc=d.csvc;S.cerr=false;S.cq='';render();return}
   if(d.tadd!=null){const z=topFind(+d.tadd);if(z){b.disabled=true;b.classList.add('pend');topAdd(z,new Set(D.subs.filter(x=>x.svc).map(x=>x.svc)))}return}
   if(d.cincomprar!=null){const z=S.cin&&S.cin.L[+d.cincomprar];if(z){const ca=CADENA[z.c];abrirUrl(ca?ca[1]:z.web||'https://www.google.com/search?q='+encodeURIComponent('cartelera '+z.n+' '+(z.loc||'')))}return}
@@ -3999,28 +4053,45 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     case 'hgreclamar':hgReclamar();break;
     case 'hgsyncir':S.aj='hogar';if(S.route!=='ajustes')location.hash='ajustes';else render();setTimeout(hgSync,350);break;
     case 'notifs':askNotifs();break;
-    case 'addsub':{if(S.ns==='otra'){if(!S.nc.n.trim()){toast('Poné el nombre');break}const v=S.nc.mon==='USD'?(parseFloat(String(S.nc.m).replace(',','.'))||0):pn(S.nc.m);C.subs.push({n:S.nc.n.trim(),m:v,mon:S.nc.mon});S.nc={n:'',m:'',mon:'ARS'}}
-      else{if(C.subs.some(x=>x.svc===S.ns)){toast('Ya tenés '+catS()[S.ns].n);break}C.subs.push({svc:S.ns,plan:S.np})}D.intro=false;S.addPlat=false;save();render();toast('Plataforma agregada');break}
+    case 'addsub':{let msg='Plataforma agregada';if(S.ns==='otra'){if(!S.nc.n.trim()){toast('Poné el nombre');break}const v=S.nc.mon==='USD'?(parseFloat(String(S.nc.m).replace(',','.'))||0):pn(S.nc.m);C.subs.push({n:S.nc.n.trim(),m:v,mon:S.nc.mon});S.nc={n:'',m:'',mon:'ARS'};msg='Plataforma agregada: la pagás todos los meses'}
+      else{if(C.subs.some(x=>x.svc===S.ns)){toast('Ya tenés '+catS()[S.ns].n);break}const o={svc:S.ns,plan:S.np};
+        if(S.nrot==='fija')msg='Plataforma agregada: la pagás todos los meses';
+        else{o.rot=true;const v=+S.ndia;if(v>=1&&v<=31){o.renueva=v;msg='Listo: la rotás y te aviso cuándo darte de baja'}else msg='Listo. Decime qué día te cobra y te aviso cuándo darte de baja'}
+        C.subs.push(o);if(o.rot&&!o.renueva)S.subOpen=C.subs.length-1}
+      D.intro=false;S.addPlat=false;S.ndia='';save();render();toast(msg);break}
     case 'altasub':{if(S.ns==='otra'||!catS()[S.ns])break;if(C.subs.some(x=>x.svc===S.ns)){toast('Ya tenés '+catS()[S.ns].n);break}const u=altaUrl(S.ns),sv=S.ns;C.subs.push({svc:sv,plan:S.np,rot:true,alta:today()});D.intro=false;S.addPlat=false;S.altaIr={svc:sv,t:Date.now()};save();render();scheduleNotifs();if(u)abrirUrl(u);break}
     case 'renok':{const x=C.subs[+d.i];if(!x)break;const pr=x.renPrueba;delete x.renDesde;delete x.renPrueba;save();render();scheduleNotifs();toast('Listo: '+subInfo(x).n+(pr?' quedó activa':' se renovó')+'. La tenés hasta el '+fDM(subCorte(x))+'.');break}
     case 'renbaja':{const x=C.subs[+d.i];if(!x)break;const f=x.renDesde,pr=x.renPrueba,N=subInfo(x).n;delete x.renDesde;delete x.renPrueba;
       if(pr||!f||f<today()){if(f&&!pr){x.alta=addD(f,-1,0);x.baja=true;promoPerder(x)}x.pausa=true;delete x.alta;delete x.baja;delete x.bajaSF;delete x.hasta;toast('Listo: '+N+' queda en pausa')}
       else{x.alta=addD(f,-1,0);x.hasta=f;x.baja=true;delete x.bajaSF;toast('Listo: la ves hasta hoy')}
       save();render();scheduleNotifs();break}
-    case 'subact':S.act={i:+d.i,f:'',b:true};render();break;
+    case 'subact':S.act={i:+d.i,f:'',b:false,pr:false,prf:''};render();break;
     case 'actcancel':S.act=null;render();break;
-    case 'actok':{const x=C.subs[+d.i],f=S.act&&S.act.f;if(!f)break;delete x.pausa;x.hasta=f;x.alta=addD(f,-1);if(S.act.b)x.baja=true;else delete x.baja;delete x.bajaSF;S.act=null;save();render();scheduleNotifs();toast('La tenés hasta el '+fDM(f)+'. Te aviso antes.');break}
+    case 'actok':{const x=C.subs[+d.i],f=S.act&&S.act.f;if(!f)break;if(f<today()){toast('Esa fecha ya pasó: si ya no la tenés, dejala en pausa');break}if(f>addD(today(),13,0)){toast('Revisá la fecha: es dentro de más de un año');break}delete x.pausa;x.hasta=f;x.alta=addD(f,-1);if(S.act.b)x.baja=true;else delete x.baja;delete x.bajaSF;S.act=null;save();render();scheduleNotifs();toast('La tenés hasta el '+fDM(f)+'. Te aviso antes.');break}
+    case 'actprok':{const x=C.subs[+d.i],f=S.act&&S.act.prf;if(!x||!f)break;if(f<today()){toast('Esa fecha ya pasó');break}if(f>addD(today(),13,0)){toast('Revisá la fecha: es dentro de más de un año');break}
+      S.act=null;delete x.pausa;delete x.hasta;delete x.baja;delete x.bajaSF;x.alta=today();x.prueba=f;if(D.cortar)delete D.cortar[x.svc];if(D.noCortar)delete D.noCortar[x.svc];save();render();scheduleNotifs();toast('Listo: prueba gratis hasta el '+fDM(f)+'. Te aviso antes para que te des de baja si no te sirve');break}
     case 'acthoy':{S.act=null;const x=C.subs[+d.i];delete x.pausa;delete x.hasta;x.alta=today();delete x.baja;delete x.bajaSF;if(D.cortar)delete D.cortar[x.svc];if(D.noCortar)delete D.noCortar[x.svc];save();render();toast('Activada: acordate de darte de baja hoy');break}
     case 'subbaja':{const x=C.subs[+d.i];bajaMarcar(x,+d.i);save();if(S.route!=='plataformas')location.hash='plataformas';else render();toast('Confirmá hasta qué fecha la ves');break}
     case 'subpausa':{const x=C.subs[+d.i],R=x.renueva&&!x.alta?proxRenov(x,today()):'';if(!await ask(R?'¿Ya la diste de baja? La seguís viendo hasta el '+fDM(R)+' y no se cobra más.':'¿Ya la diste de baja? Desde el mes que viene no se cuenta.','Sí, la di de baja'))break;bajaMarcar(x,+d.i);save();render();scheduleNotifs();break}
-    case 'bjopen':{const x=C.subs[+d.i];S.bj={i:+d.i,f:x.hasta||(x.bajaSF?'':subCorte(x))};render();break}
-    case 'bjsave':{const x=C.subs[+d.i],f=S.bj&&S.bj.f;if(f&&/^\d{4}-\d{2}-\d{2}$/.test(f))x.hasta=f;else delete x.hasta;S.bj=null;save();render();toast(x.hasta?'La ves hasta el '+fDM(x.hasta)+'. Te aviso antes.':'Sin fecha exacta');break}
+    case 'bjopen':{const x=C.subs[+d.i];S.bj={i:+d.i,f:x.hasta||(x.bajaSF?'':subCorte(x)),cobro:!x.baja};render();break}
+    case 'bjsave':{const x=C.subs[+d.i],f=S.bj&&S.bj.f,ok=f&&/^\d{4}-\d{2}-\d{2}$/.test(f);if(!x)break;
+      if(ok&&f<today()){toast('Esa fecha ya pasó');break}if(ok&&f>addD(today(),13,0)){toast('Revisá la fecha: es dentro de más de un año');break}
+      /* activa: lo que cambia es cuándo te cobra (el mes pago termina ese día) */
+      if(S.bj.cobro){if(!ok){toast('Elegí la fecha');break}x.alta=addD(f,-1);delete x.hasta;renDe(x,f);S.bj=null;save();render();scheduleNotifs();toast('Listo: te cobra de nuevo el '+fDM(f)+'. Te aviso antes.');break}
+      if(ok)x.hasta=f;else delete x.hasta;S.bj=null;save();render();toast(x.hasta?'La ves hasta el '+fDM(x.hasta)+'. Te aviso antes.':'Sin fecha exacta');break}
+    case 'bajano':{const x=C.subs[+d.i];if(!x)break;
+      /* si la prueba sigue, sigue; si sabías hasta cuándo la veías, ese día te cobra de nuevo; si no había fecha, queda sin fecha */
+      if(!(x.prueba&&x.prueba>=today())&&!subComp(x)){if(x.hasta)x.alta=addD(x.hasta,-1);else if(x.bajaSF)delete x.alta}
+      delete x.baja;delete x.bajaSF;delete x.hasta;if(D.cortar)delete D.cortar[x.svc];save();render();scheduleNotifs();toast('Listo: '+subInfo(x).n+' sigue activa. Te aviso cuándo darte de baja');break}
+    case 'oferta':S.ofq=+d.i;S.pf=null;render();break;
+    case 'ofqno':S.ofq=null;render();break;
+    case 'dupok':{const H=D.hogar;if(H&&d.svc){H.dupOk={...(H.dupOk||{}),[d.svc]:1};save();render()}break}
     case 'bjskip':S.bj=null;render();break;
-    case 'promoopen':S.pf={i:+d.i,v:'',n:'',desde:promoDesde0(C.subs[+d.i]),nota:''};render();break;
+    case 'promoopen':S.ofq=null;S.pf={i:+d.i,v:'',n:'',desde:promoDesde0(C.subs[+d.i]),nota:''};render();break;
     case 'promouse':{const x=C.subs[+d.i],p=pubPromos(x.svc)[+d.j];if(!p)break;S.pf={i:+d.i,v:p.pct?p.pct+'%':String(p.m||''),n:String(p.meses||''),desde:promoDesde0(x),nota:'Promo pública: '+p.t};if(S.route!=='plataformas')location.hash='plataformas';else render();break}
     case 'promocancel':S.pf=null;render();break;
     case 'promosave':{const x=C.subs[+d.i],P=S.pf,n=pn(P&&P.n),pr=pfParse(P&&P.v);if(!n||!(pr.pct||pr.m)){toast('Completá descuento y meses');break}
-      x.promo=Object.assign(pr,{meses:n,desde:P.desde||nowK(),nota:P.nota||''});/* la promo se paga mes a mes: el día de alta pasa a ser el día en que se renueva */if(x.alta&&!x.renueva&&!x.baja)x.renueva=+x.alta.slice(8,10);delete x.pausa;delete x.alta;delete x.baja;delete x.bajaSF;delete x.hasta;S.pf=null;save();render();toast('Promo guardada hasta '+labS(promoFin(x)));break}
+      x.promo=Object.assign(pr,{meses:n,desde:P.desde||nowK(),nota:P.nota||''});/* la promo se paga mes a mes: el día de alta pasa a ser el día en que se renueva */if(x.alta&&!x.baja){if(x.renueva)renDe(x,subCorte(x)||x.alta);else x.renueva=+x.alta.slice(8,10)}delete x.pausa;delete x.alta;delete x.baja;delete x.bajaSF;delete x.hasta;S.pf=null;save();render();toast('Promo guardada hasta '+labS(promoFin(x)));break}
     case 'promodel':{const x=C.subs[+d.i];if(!await ask('¿Quitar la promo de '+subInfo(x).n+'?','Quitar'))break;delete x.promo;save();render();break}
     case 'addw':{if(!S.nw.t.trim()){toast('Poné el título');break}C.watch.push({id:uid(),t:S.nw.t.trim(),svc:S.nw.svc,tipo:S.nw.tipo});S.nw={t:'',svc:S.nw.svc,tipo:'Película'};S.wman=false;S.wres=null;S.wq='';save();render();toast('Agregado a “Para ver”');break}
     case 'irdesc':S.dt=d.t==='p'?'p':'s';S.cq='';S.cerr=false;S.info=null;location.hash='descubrir';break;
@@ -4060,7 +4131,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     case 'sobran':sobAbrir(d);break;
     case 'irsigue':{const e=[...document.querySelectorAll('.tpaso')].find(x=>x.dataset.svc===d.svc);if(e)e.scrollIntoView({behavior:'smooth',block:'start'});break}
     case 'sobcerrar':sobCerrar();break;
-    case 'retof':if(d.svc)retAbrir(d.svc,'of');else if(S.ret){S.ret.paso='of';retPintar()}break;
+    case 'retof':S.ofq=null;if(d.svc)retAbrir(d.svc,'of');else if(S.ret){S.ret.paso='of';retPintar()}break;
     case 'retcerrar':retCerrar();break;
     case 'retpct':if(S.ret){S.ret.modo='pct';S.ret.pct=d.v==='otro'?'':+d.v;retPintar()}break;
     case 'retmodo':if(S.ret){S.ret.modo='m';retPintar()}break;
