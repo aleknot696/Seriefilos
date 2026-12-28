@@ -522,7 +522,8 @@ function bajaAnclar(){let ch=false;const hoy=today();
   D.subs.forEach(x=>{if(x.alta||x.baja||x.pausa||!x.rot||!x.renueva||x.prueba){if(x.bjDesde){delete x.bjDesde;ch=true}return}
     if(x.bjDesde&&x.bjDesde.c>=hoy&&x.bjDesde.c===proxRenov(x,hoy))return;let b=null;try{b=bajaInfo(x)}catch(e){}
     if(b&&b.m<=1&&b.f===hoy){x.bjDesde={f:hoy,c:b.corte};ch=true}else if(x.bjDesde){delete x.bjDesde;ch=true}});return ch}
-function subVencidas(){let ch=renRevisar();try{if(bajaAnclar())ch=true}catch(e){}D.watch.forEach(w=>{if(w.extra&&today()>w.extra){delete w.extra;ch=true}});D.subs.forEach(x=>{if(x.rot&&x.baja&&x.alta&&today()>subCorte(x)){promoPerder(x);x.pausa=true;delete x.alta;delete x.baja;delete x.bajaSF;delete x.hasta;delete x.retHecha;ch=true}});if(ch)save()}
+function subVencidas(){let ch=renRevisar();try{if(bajaAnclar())ch=true}catch(e){}D.watch.forEach(w=>{if(w.extra&&today()>w.extra){delete w.extra;ch=true}});D.subs.forEach(x=>{if(x.rot&&x.baja&&x.alta&&today()>subCorte(x)){promoPerder(x);x.pausa=true;delete x.alta;delete x.baja;delete x.bajaSF;delete x.hasta;delete x.retHecha;ch=true}});
+  ['cortar','noCortar'].forEach(k=>{const o=D[k];if(!o)return;Object.keys(o).forEach(sv=>{const x=D.subs.find(z=>z.svc===sv&&z.rot);if(!x||x.pausa||o[sv]<today()||o[sv]!==corteSub(x)){delete o[sv];ch=true}})});if(ch)save()}
 /* Descubrir: + agrega solo cuando elegís una opción; ✓ la saca (con Deshacer) */
 function addBtn(k,id,n){const w=D.watch.find(z=>k==='d'?z.tvm===id:z.tmdb===id),en=w&&!w.prov?w:null,pend=w&&w.prov&&S.donde===w.id;
   if(en||(k==='d'&&D.series.some(z=>z.tvm===id)))return en&&en.visto?'<button class="add" disabled aria-label="'+esc(n)+' ya la viste">'+ico('check',16)+'</button>':'<button class="add on" data-dquitar="'+k+id+'" aria-label="Sacar '+esc(n)+' de tu lista">'+ico('check',16)+'</button>';
@@ -642,7 +643,7 @@ function notifPlan(){const out=[],now=Date.now(),at=(f,h)=>{const d=dObj(f);d.se
   D.subs.forEach(x=>{const f=subCorte(x),nm=subInfo(x).n;
     /* con el descuento que aceptaste: avisar para darse de baja antes de que cobren el precio completo */
     if(retActivo(x)&&notiOn('bajas')&&hgYoPago(x.svc)){const af=addD(x.hasta,0,-1),u=bajaUrl(x),ex=u?{url:u}:{hash:'inicio'},ir=u?' Tocá para ir a la página de baja.':'';addH('rb'+nm+x.hasta,addD(af,0,-2),'Date de baja de '+nm+' antes del '+fDM(af),'Termina el descuento que aceptaste: el '+fDM(x.hasta)+' te cobrarían '+fmt(subFin(x))+'. Probá: capaz te ofrecen otro.'+ir,ex);addH('rb0'+nm+x.hasta,af,'Hoy date de baja de '+nm,'Mañana te cobrarían '+fmt(subFin(x))+'. Si te ofrecen otro descuento, cargalo en Mirá+.'+ir,ex)}
-    if(notiOn('cortes')&&x.baja&&f&&!(x.bajaSF&&!x.hasta)&&!retActivo(x)){const pw=pend(x.svc);if(pw.length){const tl=pw.slice(0,3).map(w=>w.t).join(', ');
+    if(notiOn('cortes')&&x.baja&&f&&!(x.bajaSF&&!x.hasta)&&!retActivo(x)&&!cortePlan(x.svc)){const pw=pend(x.svc);if(pw.length){const tl=pw.slice(0,3).map(w=>w.t).join(', ');
       const av=+D.aviso||7,a2=Math.min(av,2);if(av>2)add('c7'+nm+f,addD(f,0,-av),nm+' se corta el '+fDM(f),'Te falta ver: '+tl+'.',{hash:'inicio'});add('c2'+nm+f,addD(f,0,-a2),nm+(a2===1?' se corta mañana':' se corta en 2 días'),'Te falta: '+tl+'. Si no llegás, reactivala antes del '+fDM(f)+'.',{hash:'inicio'})}}
     if(x.promo&&!x.baja&&notiOn('promos')&&hgYoPago(x.svc)&&!(()=>{try{const b=bajaInfo(x);return b&&b.corte&&b.corte.slice(0,7)<=addM(promoFin(x),1)}catch(e){return false}})()){const fk=promoFin(x);add('p'+nm+fk,fk+'-01',x.promo.ret?'Termina tu descuento de '+nm:'Termina tu promo de '+nm,'Desde '+labF(addM(fk,1))+' vuelve a '+fmt(subFin(x))+' por mes.'+(x.promo.ret?' Si te toca darte de baja, probá: capaz te lo ofrecen otra vez.':''),{hash:'plataformas'})}});
   {const hm=horaAviso().split(':').map(Number);if(notiOn('bajas'))out.unshift(...bajaNotifs(now,f=>{const d=dObj(f);d.setHours(hm[0],hm[1],0,0);return d}));if(notiOn('depTemp'))out.unshift(...depNotifs(now,f=>{const d=dObj(f);d.setHours(hm[0],hm[1],0,0);return d}))}
@@ -700,7 +701,7 @@ async function askNotifs(){if(!LN){toast('Las notificaciones funcionan en la app
 /* ===== vistas ===== */
 function alerts(){const al=regAlerts().concat(planAlerts(),depAlerts()),k=nowK(),av=+D.avisoEstreno||7;
   al.unshift(...bajaAlerts());
-  D.subs.forEach(x=>{if(!x.baja||retActivo(x))return;const f=subCorte(x);if(!f||(x.bajaSF&&!x.hasta))return;const d=dias(f);if(d<0||d>(+D.aviso||7))return;const pw=pend(x.svc);if(!pw.length)return;
+  D.subs.forEach(x=>{if(!x.baja||retActivo(x)||cortePlan(x.svc))return;const f=subCorte(x);if(!f||(x.bajaSF&&!x.hasta))return;const d=dias(f);if(d<0||d>(+D.aviso||7))return;const pw=pend(x.svc);if(!pw.length)return;
     const tl=pw.slice(0,3).map(w=>esc(w.t)+(w.prog&&w.prog.t>w.prog.v?' ('+pl(w.prog.t-w.prog.v,'episodio')+')':'')).join(', ')+(pw.length>3?' y '+(pw.length-3)+' más':'');const pc=pw.find(w=>w.img)||pw[0];
     al.push('<div class="alert alp">'+poster(pc.img,pc.t)+'<div><p><b>'+esc(subInfo(x).n)+' se corta '+(d===0?'hoy':d===1?'mañana':'el '+fDM(f)+' (en '+d+' días)')+'</b>. Te falta'+(pw.length>1?'n':'')+': '+tl+'.'+(hgYoPago(x.svc)?' Si no llegás, <b>reactivala desde tu cuenta antes del '+fDM(f)+'</b>: no se cobra nada hasta esa fecha y no perdés días.</p><div class="acts"><button class="btn ghost sm" data-act="reactivada" data-svc="'+esc(x.svc)+'">Ya la reactivé</button></div></div></div>':' Si no llegás, avisale a <b>'+esc(hgQuien(x.svc))+'</b> para que la reactive antes del '+fDM(f)+'.</p></div></div>'))});
   D.subs.forEach(x=>{if(!x.promo||x.baja||!hgYoPago(x.svc))return;/* ya la diste de baja: no vas a pagar el precio sin promo */const fin=promoFin(x);if(fin!==k&&fin!==addM(k,1))return;try{const b=bajaInfo(x);if(b&&b.corte&&b.corte.slice(0,7)<=addM(fin,1))return}catch(e){}al.push('<div class="alert"><p><b>Tu '+(x.promo.ret?'descuento':'promo')+' de '+esc(subInfo(x).n)+' termina '+(fin===k?'este mes':'el mes que viene')+'</b>. Desde '+esc(lab(addM(fin,1)))+' vuelve a '+fmt(subFin(x))+' por mes.'+(x.promo.ret?' Cuando te toque darte de baja, probá: capaz te lo ofrecen otra vez.':'')+'</p></div>')});
@@ -2029,7 +2030,8 @@ function retMemoPaso(p){if(!retUlt(p.svc))return '';const x=retSub(p.svc);if(!x|
 function retHist(x){const L=(D.ret||{})[x.svc]||[];if(!L.length)return '';return '<p class="mut" style="margin:6px 0 0;font-size:13px">Al darte de baja: '+L.slice(-4).reverse().map(o=>fDM(o.f)+' · '+(o.nada?'sin oferta':esc(retDesc(o))+' por '+pl(+o.meses||1,'mes','meses')+(o.ok?' (lo aceptaste)':' (no lo aceptaste)'))).join(' — ')+'</p>'}
 /* te diste de baja (sin oferta, o no aceptaste lo que te ofrecieron): lo mismo que "Ya me di de baja" */
 /* marcar la baja: con fecha de alta, hasta el corte (o hasta que termina la prueba gratis); sin alta, hasta el próximo cobro si se sabe el día */
-function bajaMarcar(x,i){x.baja=true;
+function bajaMarcar(x,i){const cpl=x.rot&&!x.baja?cortePlan(x.svc):null;bajaMarcar0(x,i);if(cpl){const c=corteSub(x);if(c){D.cortar={...(D.cortar||{}),[x.svc]:c};if(D.noCortar)delete D.noCortar[x.svc]}}}
+function bajaMarcar0(x,i){x.baja=true;
   if(x.alta||x.prueba){if(!x.alta)x.alta=today();if(x.prueba&&x.prueba>=today()&&!x.hasta)x.hasta=bajaReg(x.svc).pruebaCorta?today():x.prueba;S.bj={i,f:subCorte(x)};return}
   const R=x.renueva?proxRenov(x,today()):'';
   if(R){x.alta=addD(R,-1,0);x.hasta=R;delete x.bajaSF;S.bj={i,f:R}}
@@ -2081,6 +2083,8 @@ const BAJA_TRANQ={netflix:'Netflix guarda tus perfiles, tu lista y tu historial 
 /* "Dejala renovar el X y date de baja desde el X+1" o "Date de baja el X" */
 const bajaFr=b=>b.k==='comp'?'Plan de 12 meses: la última cuota es el '+fDMY(b.cobro)+', date de baja desde el <b>'+fDMY(b.f)+'</b>':b.cobro?'Dejala renovar el '+fDM(b.cobro)+' y date de baja desde el <b>'+fDM(b.f)+'</b>':'Date de baja el <b>'+fDM(b.f)+'</b>';
 function bajaTxt(x,b){const N=esc(subInfo(x).n),hoy=today(),d=entreD(hoy,b.f);
+  {const cpl=b.k!=='prueba'&&d<=0?cortePlan(x.svc):null;if(cpl&&cpl.retoma){const L=bajaLim(x,b),hy=L<=hoy;
+    return '<b>'+(hy?'Hoy date':'Date')+' de baja de '+N+'</b>'+(hy?'':' a más tardar el '+fDM(L))+': así no te cobran el '+fDM(b.corte)+'. El plan la retoma el '+fDM(cpl.retoma)+(cpl.ahorro>0&&(!cpl.de||!D.hogar||cpl.de===D.hogar.yo)?' y así ahorrás '+fmt(cpl.ahorro):'')+'.'}}
   if(b.k==='prueba'){const pc=bajaReg(x.svc).pruebaCorta&&d>0?' Al cancelar la prueba se corta en el momento: no lo hagas antes de ese día.':'';return (d>0?'<b>Tu prueba gratis de '+N+' termina el '+fDM(b.corte)+'.</b> Date de baja el '+fDM(b.f)+(d===1?' (mañana)':'')+', así no te cobran.':'<b>Hoy date de baja de '+N+'</b>: tu prueba gratis termina el '+fDM(b.corte)+' y después te cobran.')+pc}
   if(d>0)return b.cobro?'<b>Dejá que '+N+' se renueve el '+fDM(b.cobro)+' y date de baja desde el '+fDM(b.f)+'</b>: la seguís viendo hasta el '+fDM(addD(b.corte,0,-1))+' y te alcanza para lo que te falta ver.':'<b>En '+pl(d,'día')+' date de baja de '+N+'</b> (el '+fDM(b.f)+'): con eso te alcanza para lo que te falta ver.';
   if(d===0)return '<b>Hoy date de baja de '+N+'</b>'+(b.k==='nada'?': no tenés nada pendiente ahí.':b.m>1?': ya tenés los meses que necesitás.':': la seguís viendo hasta que se cumpla el mes.')+' Así no te cobran el '+fDM(b.corte)+'.';
@@ -2348,13 +2352,13 @@ const notaMejor=(n,b)=>n.costo<b.costo||(n.costo===b.costo&&((n.esp||0)<(b.esp||
 function asigOv(A){const o={ord:{},sep:{},jest:{}};Object.entries(A||{}).forEach(([id,v])=>{if(v==='sep'){o.sep[id]=1;o.ord[id]=1e8}else if(v&&v!=='main')o.jest[id]=v});return o}
 /* orden de plataformas → orden de cada serie (las separadas quedan al final) */
 function ordSvc(p,A){const o={};p.forEach((sv,i)=>D.watch.filter(w=>w.svc===sv&&!w.visto&&(A||{})[w.id]!=='sep').sort((a,b)=>(a.ord!=null?a.ord:1e9)-(b.ord!=null?b.ord:1e9)).forEach((w,j)=>o[w.id]=i*1000+j));return o}
-function planAuto(ov0,libre,mem){ov0=ov0||{};const ordLibre=!ov0.ord||!Object.keys(ov0.ord).length;const ovDe=(A2,M2,O2)=>mezclaOv(mezclaOv(mezclaOv(ov0,O2?{ord:ordSvc(O2,A2)}:{}),asigOv(A2)),{modo:M2}),ev=(A2,M2,O2)=>{const c=planCalc0(ovDe(A2,M2,O2));return{c,n:planNota(c)}};
+function planAuto(ov0,libre,mem){ov0=ov0||{};const RAP=ov0.rap||null,TOPE=ov0.tope||0;if(RAP||TOPE){ov0={...ov0};delete ov0.rap;delete ov0.tope}const ordLibre=!ov0.ord||!Object.keys(ov0.ord).length;const ovDe=(A2,M2,O2)=>mezclaOv(mezclaOv(mezclaOv(ov0,O2?{ord:ordSvc(O2,A2)}:{}),asigOv(A2)),{modo:M2}),ev=(A2,M2,O2)=>{const c=planCalc0(ovDe(A2,M2,O2));return{c,n:planNota(c)}};
   const base=ev({},{},null);
   const lista=D.watch.filter(w=>!w.visto&&w.svc&&!w.diferir&&!w.extra&&!w.ahora&&!w.pin&&!w.juntaEst&&restEps(w).n&&!emiW(w));
   /* estrenos que se ven "después" (también los que quedaron dentro de otro paso de la misma plataforma) */
   const ests=[];base.c.pasos.forEach(p=>p.it.forEach(w=>{const e=w.estr&&(w.estrI||p.estr);if(!e||ests.some(z=>z.estr.id===e.id))return;const x=estFuente(e.id);if(!x&&p.juntas)return;ests.push({svc:p.svc,estr:e})}));
   /* separar/juntar series y estrenos, para un orden de plataformas dado */
-  const asigna=(O1,lim)=>{let A={},M={},b=ev(A,M,O1),n=0;
+  const asigna=(O1,lim)=>{let A=RAP?{...RAP.A}:{},M=RAP?{...RAP.M}:{},b=ev(A,M,O1),n=0;if(RAP)return{b,A,M,O:O1};
     [...new Set(lista.map(w=>w.svc))].filter(sv=>libre(sv)&&!esFijo(sv)&&!(D.noOpt||{})[sv]).forEach(sv=>{
       const W=lista.filter(w=>w.svc===sv).slice(0,5),V=['main'].concat(ests.filter(p=>p.svc===sv).slice(0,2).map(p=>p.estr.id));if(W.length>1)V.push('sep');if(V.length<2)return;
       const tot=Math.pow(V.length,W.length);if(tot>700)return;
@@ -2371,7 +2375,7 @@ function planAuto(ov0,libre,mem){ov0=ov0||{};const ordLibre=!ov0.ord||!Object.ke
   if(svs.length>1&&svs.length<=4)cands=cands.concat(perms(svs));
   else if(svs.length>4){const sc=(svs.length<=5?perms(svs):[svs].concat(svs.flatMap((x,i)=>svs.slice(i+1).map((y,j)=>{const p=svs.slice();[p[i],p[i+1+j]]=[p[i+1+j],p[i]];return p})))).map(p=>({p,n:ev({},{},p).n}));
     sc.sort((a,b)=>a.n.costo-b.n.costo||a.n.ocio-b.n.ocio);cands=cands.concat(sc.slice(0,8).map(x=>x.p))}
-  const lim=Math.max(150,Math.floor(4000/cands.length));let R=null;
+  const lim=TOPE?Math.max(40,Math.floor(TOPE/cands.length)):Math.max(150,Math.floor(4000/cands.length));let R=null;
   cands.forEach(O1=>{const r=asigna(O1,lim);if(!R||notaMejor(r.b.n,R.b.n))R=r});
   let best=R.b,A=R.A,M=R.M,O=R.O;
   /* no cambiar de idea por diferencias chicas: si el plan anterior sigue valiendo y lo nuevo no ahorra plata ni 4 días, se queda el anterior */
@@ -2386,7 +2390,7 @@ function planSinPins(mostrado){const bk=D.watch.map(w=>[w,w.ord,w.sep,w.pin,w.ju
 /* con hogar, el plan es el de la casa (ver planHogar); sin hogar, el de siempre */
 function planCalc(){const v=planCalcMio();if(PHIPO||HGOTRO||!hgOn())return v;try{return planHogar(v)}catch(e){return v}}
 function planCalcMio(){const k=planKey();if(k&&PCC.k===k)return PCC.v;
-  const P=pinsDe();if(!P.length){let v=planAuto({},()=>true,!PHIPO);sugEsperas(v);v=planVerificar(planElegir(v));PCC={k,v};if(!PHIPO&&!hgConOtros())planExactoAgendar(k);return v}
+  const P=pinsDe();if(!P.length){let v=planAuto({},()=>true,!PHIPO);sugEsperas(v);v=planVerificar(planElegir(v));v=planCortes(v);PCC={k,v};if(!PHIPO&&!hgConOtros())planExactoAgendar(k);return v}
   /* con fijaciones: armo el recomendado y meto lo fijado en su lugar (por posición); lo demás sigue el orden recomendado */
   const rc=planSinPins(true),pid=new Set(P.map(w=>w.id)),R=[],seq=[];
   rc.pasos.slice().sort((a,b)=>a.start<b.start?-1:a.start>b.start?1:0).forEach(p=>p.it.forEach(w=>{if(w.estr){if(!seq.includes(w.id))seq.push(w.id)}else if(!pid.has(w.id)&&!R.includes(w.id)){R.push(w.id);seq.push(w.id)}}));
@@ -2401,6 +2405,74 @@ function planCalcMio(){const k=planKey();if(k&&PCC.k===k)return PCC.v;
   const forma=x=>x.pasos.map(p=>p.start+'|'+p.svc+(p.estr?'*':'')+':'+p.it.map(w=>w.id).join(',')).sort().join('|');
   if(forma(v)===forma(rc)){rc.pins=true;rc.rec=rc;PCC={k,v:rc};return rc}
   v.pins=true;v.rec=rc;sugEsperas(v);planVerificar(v,true);PCC={k,v};return v}
+/* plataformas que ya pagaste y que el plan renueva para seguir mirando en paralelo: a veces sale más barato usarlas hasta el corte y retomarlas en su turno.
+   Se prueba dejar cortar cada una (y después sumando otras) con las cuentas completas: el mes que ya pagaste se cuenta igual, como si no lo usaras.
+   Queda solo lo que baja el costo total de verdad (al menos un cuarto de mes de esa plataforma) y la retoma después del corte.
+   Si ahí no empezaste ninguna serie, se aplica solo (el plan avisa cuándo darte de baja y cuándo la retomás); si estás a mitad de una,
+   o si terminarías todo más de 3 semanas más tarde, se sugiere con el ahorro y decidís vos. Si te diste de baja porque lo dijo el plan,
+   queda decidido hasta el corte (no cambia de idea al otro día). No se tocan las que tienen promo, plan anual, permanencia o prueba gratis;
+   en el hogar, tampoco una que otro de la casa necesita seguida después del corte. */
+let PCORTE=0,HGCOMP=null;
+const subLapsa=x=>({...x,pausa:true,alta:undefined,baja:undefined,bajaSF:undefined,hasta:undefined,renueva:undefined,bjDesde:undefined,renDesde:undefined,renPrueba:undefined,retHecha:undefined});
+const corteSub=x=>{try{return x.alta?subCorte(x):x.renueva?proxRenov(x,today()):''}catch(e){return ''}};
+const empezadas=sv=>D.watch.filter(w=>w.svc===sv&&!w.visto&&(w.ahora||(w.prog&&w.prog.v>0)||(w.vistos&&w.vistos.length)));
+const pasoDe=(c,sv,d)=>c.pasos.filter(p=>p.svc===sv&&(!d||p.start>=d)).sort((a,b)=>a.start<b.start?-1:a.start>b.start?1:0)[0]||null;
+const finPlan=c=>c.pasos.filter(p=>p.it.some(w=>!w.estr)).reduce((m,p)=>p.finish>m?p.finish:m,'');
+function planCortes(v){
+  if(PCORTE||!v||!v.pasos||(PHIPO&&!(HGOTRO&&PHIPO===HGOTRO)))return v;
+  try{const hoy=today(),C=D.cortar||{},NC=D.noCortar||{},BL=HGOTRO?HGCOMP:null;
+    const A=D.subs.filter(x=>x.svc&&x.rot&&!x.pausa&&(x.alta||x.renueva)&&!x.prueba&&!x.anual&&!x.promo&&!subComp(x)&&!retActivo(x)&&!renPend(x)&&!(BL&&BL.has(x.svc))&&corteSub(x)>=hoy);
+    if(!A.length)return v;
+    /* las que el plan usa ahora y necesita después del corte (habría que renovarlas o reactivarlas) */
+    const necesita=x=>{const c=corteSub(x);return v.pasos.some(p=>p.svc===x.svc&&(p.actual||p.activa||p.ren||p.start<=addD(hoy,0,1))&&(p.finish>=c||(p.meses||1)>1))};
+    const fijo=x=>!!C[x.svc]&&C[x.svc]===corteSub(x),no=x=>!!NC[x.svc]&&NC[x.svc]===corteSub(x);
+    const forz=A.filter(fijo).map(x=>x.svc),cand=A.filter(x=>!fijo(x)&&!no(x)&&necesita(x));
+    if(!forz.length&&!cand.length)return v;
+    const f0=finPlan(v),tarde=c=>{const f=finPlan(c);return f&&f0&&f>f0?entreD(f0,f):0},sb=sv=>D.subs.find(z=>z.svc===sv),
+      umbral=sv=>Math.max(1500,.25*(costoMeses(sv,hoy,1)||0)),umb=umbral,
+      /* lo que ya pagaste de esas plataformas (se paga igual) */
+      yaP=L=>L.reduce((a,sv)=>{let q=0;try{q=pagoYa(sv).costo||0}catch(e){}return a+q},0),memo=new Map(),
+      /* el estado con esas plataformas cortadas (y sus series sin "la estoy viendo") */
+      conL=(L,fn)=>{PCORTE++;PHIPO++;const bs=D.subs,ah=D.watch.filter(w=>L.includes(w.svc)&&w.ahora);
+        try{D.subs=bs.map(x=>L.includes(x.svc)?subLapsa(x):x);ah.forEach(w=>{w.ahora=false});return fn()}catch(e){return null}finally{D.subs=bs;ah.forEach(w=>{w.ahora=true});PHIPO--;PCORTE--}},
+      /* el mejor plan válido para esas plataformas cortadas: con las decisiones del plan de siempre y las cortadas en cada lugar del orden,
+         probando solo el orden y (si no es una lista enorme o si promete) el cálculo completo */
+      evalL=(L,modo)=>{const kk=L.slice().sort().join(',')+'|'+modo;if(memo.has(kk))return memo.get(kk);const sunk=yaP(L),cc=L.map(sv=>[sv,corteSub(sb(sv))]);let best=null;
+        const vale=c=>cc.every(([sv,d])=>{const q=pasoDe(c,sv);return !q||q.start>d}),toma=c=>{if(!c||!c.pasos||!vale(c))return;const n=planNota(c),nn={...n,costo:n.costo+sunk};if(!best||notaMejor(nn,best.n))best={c,n:nn,sunk,vale}};
+        conL(L,()=>{const A0=v.asig||{},M0=v.modoOpt||{},O=[...new Set(v.pasos.filter(p=>!p.estr).map(p=>p.svc))].filter(z=>!L.includes(z));
+          for(let i=0;i<=O.length;i++){const O2=O.slice(0,i).concat(L).concat(O.slice(i)),ov=mezclaOv(mezclaOv({ord:ordSvc(O2,A0)},asigOv(A0)),{modo:M0}),c=planCalc0(ov);c.asig=A0;c.modoOpt=M0;c.ov=ov;c.orden=O2;toma(c)}
+          toma(planAuto({rap:{A:A0,M:M0}},()=>true,false));if(modo==='c')toma(planAuto({tope:1200},()=>true,false))});
+        memo.set(kk,best);return best},
+      /* las que se cortan solas: con el cálculo completo (en el hogar, donde se arma el plan de cada uno, primero lo rápido);
+         las sugerencias: primero lo rápido y el completo solo si promete */
+      ev1=(L2,auto)=>{const c0=auto&&!HGOTRO;let r=evalL(L2,c0?'c':'r');if(r&&!c0&&nB.costo-r.n.costo>=umbral(L2[L2.length-1])/2)r=evalL(L2,'c')||r;return r};
+    const nV=planNota(v);let L=[],nB=nV,lastR=null;const ah={};
+    if(forz.length){const r=ev1(forz,true);if(r){L=forz.slice();nB=r.n;lastR=r;forz.forEach(sv=>{ah[sv]=Math.round(nV.costo-r.n.costo)})}}
+    /* sin series empezadas: se aplica solo (de a una, la que más ahorra primero) */
+    let vivos=cand.filter(x=>!empezadas(x.svc).length).map(x=>x.svc);
+    while(vivos.length){let top=null;const sig=[];
+      vivos.forEach(sv=>{const r=ev1(L.concat([sv]),true);if(!r||tarde(r.c)>21)return;const a=nB.costo-r.n.costo;if(a<umb(sv))return;sig.push(sv);if(!top||a>top.a)top={sv,r,a}});
+      if(!top)break;ah[top.sv]=Math.round(top.a);L.push(top.sv);nB=top.r.n;lastR=top.r;vivos=sig.filter(sv=>sv!==top.sv)}
+    /* lo demás que ahorra: como sugerencia */
+    const S=[];cand.forEach(x=>{const sv=x.svc;if(L.includes(sv))return;const r=ev1(L.concat([sv]),false);if(!r)return;const a=nB.costo-r.n.costo;if(a<umbral(sv))return;const q=pasoDe(r.c,sv);
+      if(q)S.push({svc:sv,ahorro:Math.round(a),corte:corteSub(x),retoma:q.start,tarde:tarde(r.c),series:empezadas(sv).map(w=>w.t)})});
+    S.sort((a,b)=>b.ahorro-a.ahorro);
+    if(!L.length||!lastR){v.sugCorte=S;return v}
+    /* el plan elegido, con las esperas sugeridas y verificado (si al verificar cambia y ya no sirve, queda el de siempre) */
+    const r=conL(L,()=>{let c=lastR.c;sugEsperas(c);c=planVerificar(c);if(!lastR.vale(c))return null;const n=planNota(c);return{c,n:{...n,costo:n.costo+lastR.sunk}}});
+    if(!r||(!forz.length&&nV.costo-r.n.costo<Math.min(...L.map(umb)))){v.sugCorte=S;return v}
+    const w=r.c;w.cortes=L.map(sv=>{const x=sb(sv),q=pasoDe(w,sv);return{svc:sv,corte:corteSub(x),retoma:q?q.start:'',ahorro:Math.max(0,ah[sv]||0),auto:!fijo(x)}});
+    w.sugCorte=S;return w}
+  catch(e){return v}}
+/* el corte que decidió el plan para una plataforma (si lo hay) */
+const cortePlan=sv=>{try{return(planCalc().cortes||[]).find(z=>z.svc===sv)||null}catch(e){return null}};
+const capi=t=>t.charAt(0).toUpperCase()+t.slice(1);
+/* en el plan: la sugerencia de dejar cortar una que estás viendo */
+function sugCorteHTML(sc){const N=esc(svcName(sc.svc)),se=sc.series&&sc.series.length?esc(nombres(sc.series)):'';
+  return '<div class="tesp"><p><b>Podés ahorrarte '+fmt(sc.ahorro)+'.</b> Si dejás que '+N+' se corte el '+fDM(sc.corte)+' y la retomás el '+fDM(sc.retoma)+', el plan completo sale más barato.'+(se?' Mientras, '+se+(sc.series.length>1?' quedan':' queda')+' en pausa.':'')+(sc.tarde>3?' Terminás todo ~'+pl(sc.tarde,'día')+' más tarde.':'')+'</p><div class="acts"><button class="btn sm" data-act="cortarok" data-svc="'+esc(sc.svc)+'" data-c="'+sc.corte+'" data-r="'+sc.retoma+'">Dejarla cortar</button><button class="btn ghost sm" data-act="cortarno" data-svc="'+esc(sc.svc)+'" data-c="'+sc.corte+'">'+(se?'Seguir viéndola':'Mejor no')+'</button></div></div>'}
+/* en el paso donde se retoma una que el plan deja cortar */
+function cortaNota(p,pc){const c=(pc.cortes||[]).find(z=>z.svc===p.svc);if(!c||p!==pasoDe(pc,p.svc,c.corte))return '';const x=D.subs.find(z=>z.svc===p.svc),N=esc(svcName(p.svc)),mio=!c.de||!D.hogar||c.de===D.hogar.yo;
+  return '<p class="mut tnota">'+(x&&x.baja?'<b>'+N+'</b> ya está dada de baja: se corta el '+fDM(c.corte):capi(hgAccion(p.svc,'date de baja de','se da de baja de'))+': se corta el '+fDM(c.corte))+(mio?' y la retomás acá':' y se retoma acá')+(mio&&c.ahorro>0?'. Así ahorrás '+fmt(c.ahorro):'')+'.</p>'+(mio?'<div class="acts" style="margin:6px 0 4px"><button class="btn ghost sm" data-act="cortarno" data-svc="'+esc(p.svc)+'" data-c="'+c.corte+'">'+(x&&x.baja?'Mejor la reactivo':'Seguir pagándola')+'</button></div>':'')}
 /* esperar para activar: activar una plataforma unos días más tarde puede hacer que un solo mes alcance para lo que sigue de esa misma plataforma, o para pasar un estreno que la pausa.
    Se prueba cada día posible (hasta 90) con las cuentas completas del plan (planNota incluye el mes ya pago que queda sin usar) y solo se sugiere lo que de verdad baja el costo total:
    el ahorro que se muestra es la diferencia real entre los dos planes. No se sugiere esperar para lo que ya estás viendo ni para una plataforma que ya tenés activa. */
@@ -2808,7 +2880,7 @@ function* planExactoG(ov0,opt,ctl){
 const PLXCFG={off:!!window.__PLXOFF,ms:60000,tramo:14,pausa:6,demora:350};
 let PLX={k:'',estado:'',gen:null,tm:0,ctl:null,t0:0,err:'',st:null};
 /* huella de todo lo que cambia el plan: si cambia, hay que rehacerlo */
-function planKey(){try{return today()+JSON.stringify([D.espera||{},D.watch,D.series.map(x=>[x.id,x.prox,x.plan,x.svc]),D.subs,PL(),D.noOpt||{},CAT?[CAT.actualizado,CAT.promosActualizado,Object.keys(catS()).length]:0,dolar(),rec(),depVent()])}catch(e){return ''}}
+function planKey(){try{return today()+JSON.stringify([D.espera||{},D.cortar||{},D.noCortar||{},HGOTRO&&HGCOMP?[...HGCOMP].sort():0,D.watch,D.series.map(x=>[x.id,x.prox,x.plan,x.svc]),D.subs,PL(),D.noOpt||{},CAT?[CAT.actualizado,CAT.promosActualizado,Object.keys(catS()).length]:0,dolar(),rec(),depVent()])}catch(e){return ''}}
 /* si los datos cambiaron mientras se esperaba o se buscaba, se vuelve a armar la búsqueda con los datos nuevos (sin esperar a que la pantalla se redibuje) */
 function planExactoReagendar(){PLX.k='';PLX.estado='';setTimeout(()=>{try{if(!PLXCFG.off)planCalcMio()}catch(e){}},0)}
 function planExactoCancelar(){clearTimeout(PLX.tm);PLX.tm=0;if(PLX.gen){try{PLX.gen.return()}catch(e){}}PLX.gen=null}
@@ -2865,7 +2937,7 @@ function planExactoTerminar(k,res){
         else{const vs=planCalcMio(),nv=planNota(vs);
           if(notaMejor(n,nv)){const w=planDecorar(c,res.ov,nv,vs);
             /* una espera que aceptaste solo se deja de lado si así sale más barato: con el mismo costo se respeta */
-            if(!(w.espDej.length&&n.costo>=nv.costo)){w.verif=V;PCC={k,v:w};D.planMemE={ov:res.ov};setTimeout(save,0);cambio=true}}}}
+            if(!(w.espDej.length&&n.costo>=nv.costo)){w.verif=V;PCC={k,v:planCortes(w)};D.planMemE={ov:res.ov};setTimeout(save,0);cambio=true}}}}
     }catch(e){PLX.estado='error';PLX.err=String(e&&e.message||e)}
   }
   if(!/^(dif|verif|error)$/.test(PLX.estado))PLX.estado=PLX.st&&PLX.st.incompleto?'parcial':'ok';
@@ -2948,8 +3020,9 @@ function vLinea(pc,L,FF,auto){let h=vAprov();if(pc.hogar)h+='<p class="hint hgpl
       const fins=g.it.map(([x,ix])=>FF[ix]).filter(Boolean).sort(),fin=fins[fins.length-1],pe=pelYa(g.svc),libre=corte?Math.max(0,entreD(fin&&fin>today()?fin:today(),corte)-extraDias(g.svc,today(),corte)):0,
         /* si esa plataforma sigue más abajo en el mismo período pago, los días que sobran se cuentan ahí (con todo lo que falta ver), no acá */
         sigue=corte?fut.find(o=>o.p.svc===g.svc&&(o.p===st||o.p.start<=corte)):null;
-      return '<p class="thoysvc">'+esc(svcName(g.svc))+(fija?' · la pagás siempre':corte?(cs&&cs.baja&&corte>subCorte(cs)?' · diste de baja, se corta el '+fDM(subCorte(cs))+': reactivala para tenerla hasta el '+fDM(corte):' · hasta el '+fDM(corte)+(cs&&cs.baja?' (ya diste de baja)':'')):'')+'</p>'+g.it.map(([x,ix])=>fila(x,ix,g.it.length===1)).join('')+pelPasoHTML(pe).replace('También en este paso · sin costo extra','También para ver · sin costo extra')+extrasDe(g.svc,today(),corte,XU)+
+      const cpl=!fija&&cs?cortePlan(g.svc):null;return '<p class="thoysvc">'+esc(svcName(g.svc))+(fija?' · la pagás siempre':cpl?' · se corta el '+fDM(cpl.corte)+' y la retomás el '+fDM(cpl.retoma):corte?(cs&&cs.baja&&corte>subCorte(cs)?' · diste de baja, se corta el '+fDM(subCorte(cs))+': reactivala para tenerla hasta el '+fDM(corte):' · hasta el '+fDM(corte)+(cs&&cs.baja?' (ya diste de baja)':'')):'')+'</p>'+g.it.map(([x,ix])=>fila(x,ix,g.it.length===1)).join('')+pelPasoHTML(pe).replace('También en este paso · sin costo extra','También para ver · sin costo extra')+extrasDe(g.svc,today(),corte,XU)+
         tDatos([fin?tDato('TERMINÁS','~'+fDM(fin)+((xd=>xd&&corte?'<small class="txf">con extras ~'+fDM(addD(fin>today()?fin:today(),0,xd))+'</small>':'')(corte?extraDias(g.svc,today(),corte):0))):'',!fija&&corte&&sigue?'<button class="tdat tsig" data-act="irsigue" data-svc="'+esc(g.svc)+'"><small>DESPUÉS</small><b>'+(sigue.it.length===1?'1 serie más':sigue.it.length+' series más')+' ↓</b></button>':!fija&&corte?tSob(fin?'TE SOBRAN':'TE QUEDAN',libre,g.svc,addD(fin&&fin>today()?fin:today(),0,fin?1:0),corte):'',!g.it.length&&pe.length?tDato('PARA VER',pl(pe.length,'película','películas')):''])}).join(''):'<p class="mut" style="margin:6px 0">Nada en curso. Arrastrá una serie hasta acá para empezarla.</p>';
+  {const sc=(pc.sugCorte||[])[0];if(sc&&sc.retoma)hoy+=sugCorteHTML(sc)}
   hoy+='</div></div>';
   /* lo que sigue */
   const vistos={};let pasos='',gi=0;
@@ -2968,7 +3041,7 @@ function vLinea(pc,L,FF,auto){let h=vAprov();if(pc.hogar)h+='<p class="hint hgpl
       (()=>{if(simEff()!==1||!p.finish)return '';const finP=!p.ok&&p.meses>1?addD(p.fin,p.meses-1):p.fin,xd=finP?extraDias(p.svc,p.actual?today():p.start,finP):0;if(!xd)return '';const fe=addD(p.finish<today()?today():p.finish,0,xd),q=pc.pasos.find(q=>q!==p&&q.svc!==p.svc&&!q.actual&&q.start>=p.finish&&q.start<=fe);if(!q)return '';const X=extrasEn(p.svc,p.actual?today():p.start,finP).map(w=>w.t);return '<p class="mut tnota">Si ves '+esc(nombres(X))+', terminás ~'+fDM(fe)+': se pisa con '+esc(svcName(q.svc))+' (desde el '+fDM(q.start)+') y lo de '+esc(svcName(q.svc))+' se corre unos días.</p>'})()+
       (p.espera&&!p.esperar?'<p class="mut tnota">Esperás al '+fDM(p.start)+' para activarla, así no pagás un mes de más. </p><div class="acts" style="margin:6px 0 4px"><button class="btn ghost sm" data-act="esperarno" data-k="'+esc(p.key)+'">Activarla apenas termine lo anterior</button></div>':'')+
       (p.juntas&&p.modoOpt?(()=>{const q=pc.pasos.find(q=>q!==p&&q.svc!==p.svc&&q.start<=p.finish&&q.finish>=p.start);if(!q)return '';const ds=entreD(p.start>q.start?p.start:q.start,p.finish<q.finish?p.finish:q.finish)+1;return '<p class="mut tnota">Estos '+pl(ds,'día')+' pagás '+esc(svcName(p.svc))+' y '+esc(svcName(q.svc))+' juntas: sale más barato que esperar.</p>'})():'')+
-      pelPasoHTML(PP.get(p))+extrasDe(p.svc,p.start,!p.ok&&p.meses>1?addD(p.fin,p.meses-1):p.fin,XU)+
+      cortaNota(p,pc)+pelPasoHTML(PP.get(p))+extrasDe(p.svc,p.start,!p.ok&&p.meses>1?addD(p.fin,p.meses-1):p.fin,XU)+
       pasoDatos(p)+retMemoPaso(p)+(p.uso&&!p.estr?'<p class="mut tnota">'+actTxt(p)+'</p>':'')+
       '</div>'+''+'</div></div>';gi=ix+1});
   pasos+='<div class="tgap" data-g="'+gi+'"><span>Nuevo paso acá</span></div>';
@@ -3124,11 +3197,12 @@ function actTxt0(p){const N=esc(svcName(p.svc)),m=p.meses,ult=addD(p.start,m-1);
 function svcEstado(svc,pc){const x=D.subs.find(z=>z.svc===svc),N='<b>'+esc(svcName(svc))+'</b>';if(!svc)return 'Sin plataforma cargada';if(!x){const p=pc&&(pc.pasos||[]).filter(q=>q.svc===svc&&!q.estr).sort((a,b)=>a.start<b.start?-1:1)[0];const q=hgQuien(svc);return p?N+': '+(q?q+' la activa ':'la activás ')+(p.start<=today()?'hoy':'el '+fDM(p.start)):N+': no la cargaste en Plataformas'}
   if(esFijo(svc))return N+': la pagás todos los meses';const hoy=today();
   {const rv=pc&&!retActivo(x)?pc.pasos.map(reactiva).find(r=>r&&D.subs.find(z=>z.svc===svc&&subCorte(z)===r.c)):null;if(rv)return N+': la diste de baja y se corta el '+fDM(rv.c)+', pero el plan la usa hasta el '+fDM(rv.finP)+'. <b>Reactivala antes del '+fDM(rv.c)+'</b>'}
-  if(x.baja&&subCorte(x))return N+': ya la diste de baja, la tenés hasta el '+fDM(subCorte(x))+' ('+pl(Math.max(0,entreD(hoy,subCorte(x))),'día')+')';
+  const cpl=cortePlan(svc),ret=cpl&&cpl.retoma?((!cpl.de||!D.hogar||cpl.de===D.hogar.yo)?' · la retomás el ':' · se retoma el ')+fDM(cpl.retoma):'';
+  if(x.baja&&subCorte(x))return N+': ya la diste de baja, la tenés hasta el '+fDM(subCorte(x))+' ('+pl(Math.max(0,entreD(hoy,subCorte(x))),'día')+')'+ret;
   if(x.pausa)return N+': no la tenés activa';
   if(renPend(x))return N+': '+(x.renPrueba?'terminó la prueba gratis':'le tocaba renovarse')+' el '+fDM(x.renDesde)+'. Arriba te pregunto si se renovó';
   const b=bajaInfo(x),c=subActual(svc)?subCorte(x):x.renueva?proxRenov(x,hoy):'';
-  return N+': activa'+(c?', '+(subActual(svc)?'pagada hasta el ':'se renueva el ')+fDM(c)+' ('+pl(Math.max(0,entreD(hoy,c)),'día')+')':'')+(b?'. '+(b.f<=hoy?'Date de baja hoy'+(b.k==='prueba'?': termina la prueba gratis':''):bajaFr(b).replace(/<\/?b>/g,'')):'')}
+  return N+': activa'+(c?', '+(subActual(svc)?'pagada hasta el ':'se renueva el ')+fDM(c)+' ('+pl(Math.max(0,entreD(hoy,c)),'día')+')':'')+(b?'. '+(b.f<=hoy?'Date de baja hoy'+(b.k==='prueba'?': termina la prueba gratis':''):bajaFr(b).replace(/<\/?b>/g,''))+ret:'')}
 function vAhoraInicio(){const{L}=ahoraList();if(!L.length)return '';const pcA=PL().cfg?planCalc():null,fin=ahoraFin(L,pcA?pcA.r:rEff()).map(f=>finPausa(f,pcA));
   const vis={};/* el estado de la plataforma, una sola vez aunque tengas varias series de la misma */
   return '<div class="card"><h2>Ahora estás viendo</h2>'+L.map((w,i)=>{const r=restEps(w),uno=!vis[w.svc||'?'];vis[w.svc||'?']=1;
@@ -3137,7 +3211,7 @@ function vAhoraInicio(){const{L}=ahoraList();if(!L.length)return '';const pcA=PL
 /* Inicio: la próxima acción del plan (activar o dar de baja) y, más chico, la que sigue */
 function vLoQueSigue(){const pc=planCalc(),hoy=today(),A=[];
   pc.pasos.filter(q=>!q.actual&&!q.activa&&!q.ren&&q.start>=hoy).forEach(p=>{const t=hgTitulos((p.it||[]).filter(w=>!w.estr));A.push({f:p.start,t:hgAccion(p.svc,'activá','activa'),s:nombres(p.estr?[p.estr.t].concat(t):t)})});
-  D.subs.forEach(x=>{const b=bajaInfo(x);if(!b||!b.f)return;A.push({f:b.f<hoy?hoy:b.f,t:hgAccion(x.svc,'date de baja de','se da de baja de'),s:b.cobro?'Después del cobro del '+fDM(b.cobro)+': la seguís viendo hasta el '+fDM(addD(b.corte,0,-1)):''})});
+  D.subs.forEach(x=>{const b=bajaInfo(x);if(!b||!b.f)return;const cp=cortePlan(x.svc);A.push({f:b.f<hoy?hoy:b.f,t:hgAccion(x.svc,'date de baja de','se da de baja de'),s:b.cobro?'Después del cobro del '+fDM(b.cobro)+': la seguís viendo hasta el '+fDM(addD(b.corte,0,-1)):cp&&cp.retoma?'Se corta el '+fDM(cp.corte)+((!cp.de||!D.hogar||cp.de===D.hogar.yo)?' y la retomás el '+fDM(cp.retoma)+(cp.ahorro>0?': así ahorrás '+fmt(cp.ahorro):''):' y se retoma el '+fDM(cp.retoma))+'.':''})});
   pc.pasos.forEach(p=>{const rv=reactiva(p);if(!rv||A.some(a=>a.rv===p.svc))return;const t=hgTitulos((p.it||[]).filter(w=>!w.estr));A.push({f:addD(rv.c,0,-1),rv:p.svc,cu:entreD(hoy,rv.c)<=1?'Hoy':'Antes del '+fDM(rv.c),t:hgAccion(p.svc,'reactivá','reactiva'),s:'La diste de baja y se corta el '+fDM(rv.c)+', pero para terminar '+nombres(t)+' el plan la usa hasta el '+fDM(rv.finP)+' ('+(rv.m>1?rv.m+' meses más, ~'+fmt(rv.tot):'un mes más, ~'+fmt(rv.tot))+').'})});
   if(!A.length)return '';A.sort((a,b)=>a.f<b.f?-1:a.f>b.f?1:0);const q=o=>o.cu||(entreD(hoy,o.f)<=0?'Hoy':'El '+fDM(o.f)),a=A[0],n=A[1];
   return '<div class="card"><h2>Lo próximo</h2><p style="margin:6px 0 0;font-size:15px">'+q(a)+': '+a.t+'</p>'+(a.s?'<p class="mut" style="margin:2px 0 0;font-size:13.5px">'+esc(a.s)+'</p>':'')+(n?'<p class="mut" style="margin:8px 0 0;font-size:13.5px">Después: '+q(n).toLowerCase()+' '+n.t.replace(/<\/?b>/g,'')+'</p>':'')+'<div class="acts"><a class="btn ghost sm" href="#plan">Ver el plan</a></div></div>'}
@@ -3285,7 +3359,7 @@ const hgOn=()=>!!(D.hogar&&D.hogar.h);
 const hgSk=x=>x?x.svc||('otra:'+(x.n||'')):'',hgPorSk=(a,b)=>hgSk(a)<hgSk(b)?-1:hgSk(a)>hgSk(b)?1:0;
 const hgMiHg=()=>{const H=D.hogar;return{ts:H.ts||0,sa:H.sa?1:0,ex:H.ex?1:0,ok:H.spOk?1:0,adm:H.adm||{},fuera:H.fuera||{},sp:H.sp||{}}};
 /* lo que comparto: mis series, películas, mi ritmo, las plataformas que tenía antes de sumarme y lo que decidí del hogar (nada de la tele, los avisos ni lo que se anota por día) */
-const hgDatos=()=>{const H=D.hogar;return JSON.stringify({w:D.watch.filter(w=>!w.prov),s:D.series,p:pelTrue(),sub:Array.isArray(H.mis)?H.mis:H.spAp==null?D.subs:[],r:{sim:simEff(),ritmo:rEff(),dos:PL().dos||{}},e:D.espera||{},o:D.noOpt||{},dp:{d:D.dep||[],o:D.depOp||{},n:D.depNo||{}},hg:hgMiHg()})};
+const hgDatos=()=>{const H=D.hogar;return JSON.stringify({w:D.watch.filter(w=>!w.prov),s:D.series,p:pelTrue(),sub:Array.isArray(H.mis)?H.mis:H.spAp==null?D.subs:[],r:{sim:simEff(),ritmo:rEff(),dos:PL().dos||{}},e:D.espera||{},o:D.noOpt||{},c:D.cortar||{},nc:D.noCortar||{},dp:{d:D.dep||[],o:D.depOp||{},n:D.depNo||{}},hg:hgMiHg()})};
 /* quiénes están: yo y los que se sincronizaron alguna vez */
 function hgGente(){const H=D.hogar,L=[{mid:H.yo,n:H.n,hg:hgMiHg(),yo:true,t:Date.now()}];Object.entries(H.m||{}).forEach(([mid,z])=>L.push({mid,n:z.n,hg:(z.d&&z.d.hg)||{},t:z.t||0,z}));return L}
 /* quién administra (como en WhatsApp): quien creó el hogar y a quienes nombró un administrador; a un administrador no lo puede sacar nadie.
@@ -3336,17 +3410,20 @@ function hgNotifs(add){if(!hgOn()||!notiOn('plan'))return;const now=Date.now(),h
     add('hgs'+g.mid+g.t+k,f,'Hace '+(k*HG_DIAS)+' días que no te sincronizás con '+g.n,'Abran Mirá+ los dos con el mismo Wi-Fi para que el plan de la casa esté al día.',{hash:'ajustes'});break}})}
 /* ===== el plan de la casa: el de cada uno (con el motor de siempre, su ritmo y sus series a la vez) y, por plataforma, la unión: queda activa mientras alguien la necesite ===== */
 let PCH={k:'',v:null};const HGPC=new Map();
-function hgPlanDe(mid,d,hoyAct,vk){const k=mid+':'+vk+'|'+hid(cjs(D.subs.slice().sort(hgPorSk)))+'|'+[...hoyAct].sort().join(',')+'|'+today();if(HGPC.has(k))return HGPC.get(k);
-  const P=PL(),bk={w:D.watch,s:D.series,subs:D.subs,esp:D.espera,no:D.noOpt,dep:D.dep,depOp:D.depOp,depNo:D.depNo,P:JSON.parse(JSON.stringify(P)),pcc:PCC};
+function hgPlanDe(mid,d,hoyAct,vk,bl){const k0=mid+':'+vk+'|'+hid(cjs(D.subs.slice().sort(hgPorSk)))+'|'+[...hoyAct].sort().join(',')+'|',k=k0+(bl&&bl.size?[...bl].sort().join(','):'')+'|'+today();if(HGPC.has(k))return HGPC.get(k);
+  /* si su plan no cortaba ni sugería cortar ninguna de las que otro necesita, es el mismo */
+  if(bl&&bl.size){const v0=HGPC.get(k0+'|'+today());if(v0&&!(v0.cortes||[]).some(c=>bl.has(c.svc))&&!(v0.sugCorte||[]).some(c=>bl.has(c.svc))){HGPC.set(k,v0);return v0}}
+  const P=PL(),bk={w:D.watch,s:D.series,subs:D.subs,esp:D.espera,no:D.noOpt,ct:D.cortar,nct:D.noCortar,hc:HGCOMP,dep:D.dep,depOp:D.depOp,depNo:D.depNo,P:JSON.parse(JSON.stringify(P)),pcc:PCC};
   PHIPO++;HGOTRO++;let v=null;
   try{D.watch=JSON.parse(JSON.stringify(d.w||[]));D.series=JSON.parse(JSON.stringify(d.s||[]));D.espera=JSON.parse(JSON.stringify(d.e||{}));D.noOpt=JSON.parse(JSON.stringify(d.o||{}));
+    D.cortar=JSON.parse(JSON.stringify(d.c||{}));D.noCortar=JSON.parse(JSON.stringify(d.nc||{}));HGCOMP=bl&&bl.size?bl:null;
     const dp=d.dp||{};D.dep=(dp.d||[]).slice();D.depOp={...(dp.o||{})};D.depNo={...(dp.n||{})};
     /* lo que otro activa hoy, esta persona lo usa primero (así coinciden en la misma plataforma) */
     D.subs=D.subs.slice().sort(hgPorSk).map(x=>hoyAct.has(x.svc)&&x.rot&&!yaPaga(x.svc)?{...x,alta:today(),baja:undefined,hasta:undefined,pausa:undefined}:x);
     const r=d.r||{};P.sim=Math.max(1,+r.sim||2);P.ritmo=+r.ritmo||1;P.simFijo=1;P.ritmoFijo=1;delete P.simAuto;delete P.rAuto;P.dos={...(r.dos||{})};
     PCC={k:'',v:null};v=planCalcMio()}
   catch(e){v=null}
-  finally{D.watch=bk.w;D.series=bk.s;D.subs=bk.subs;D.espera=bk.esp;D.noOpt=bk.no;D.dep=bk.dep;D.depOp=bk.depOp;D.depNo=bk.depNo;Object.keys(P).forEach(q=>delete P[q]);Object.assign(P,bk.P);PCC=bk.pcc;PHIPO--;HGOTRO--}
+  finally{D.watch=bk.w;D.series=bk.s;D.subs=bk.subs;D.espera=bk.esp;D.noOpt=bk.no;D.cortar=bk.ct;D.noCortar=bk.nct;HGCOMP=bk.hc;D.dep=bk.dep;D.depOp=bk.depOp;D.depNo=bk.depNo;Object.keys(P).forEach(q=>delete P[q]);Object.assign(P,bk.P);PCC=bk.pcc;PHIPO--;HGOTRO--}
   if(HGPC.size>240)HGPC.clear();HGPC.set(k,v);return v}
 const hgCp=p=>({...p,it:p.it.slice()});
 /* dos pasos de la misma plataforma cuyos meses se pisan (o se tocan) son una sola suscripción: van juntos */
@@ -3370,19 +3447,33 @@ function planHogar(pm){if(!pm||!pm.pasos)return pm;const H=D.hogar,R=hgRoles(),O
   /* el orden es el mismo en todos los celulares: primero quien está hace más tiempo; cada uno usa primero lo que activan los de antes ese día */
   const G=[{mid:H.yo,n:H.n,ts:H.ts||0,d:JSON.parse(hgDatos()),vk:'y'+hid(PCC.k)}].concat(O.map(g=>({mid:g.mid,n:g.n,ts:g.hg.ts||0,d:g.z.d,vk:g.z.v})));
   G.sort((a,b)=>(a.ts||9e15)-(b.ts||9e15)||(a.mid<b.mid?-1:1));
-  const hoy=today(),mias=new Map(D.watch.map(w=>[w.id,w])),ha=new Set(),Rp={};let C=[];
-  G.forEach(g=>{const pg=hgPlanDe(g.mid,g.d,new Set(ha),g.vk);if(!pg||!pg.pasos)return;const yo=g.mid===H.yo;Rp[g.mid]=pg;
+  const hoy=today(),mias=new Map(D.watch.map(w=>[w.id,w]));
+  /* una plataforma en la que alguien está a mitad de una serie que no termina antes del corte: los demás no la dejan cortar (ni se prueba) */
+  const vePor={};D.subs.forEach(x=>{if(!x.svc||!x.rot||x.pausa)return;const c=corteSub(x);if(!c||c<hoy)return;const dd=entreD(hoy,c);
+    G.forEach(g=>{const r=g.d.r||{},rd=Math.max(.05,(+r.ritmo||1)/Math.max(1,+r.sim||1));if((g.d.c||{})[x.svc])return;
+      if((g.d.w||[]).some(w=>w&&w.svc===x.svc&&!w.visto&&(w.ahora||(w.prog&&w.prog.v>0))&&restEps(w).n/rd>dd))(vePor[x.svc]=vePor[x.svc]||new Set()).add(g.mid)})});
+  const blDe=(g,bl)=>{const o=new Set(bl);Object.entries(vePor).forEach(([sv,S])=>{if([...S].some(m=>m!==g.mid))o.add(sv)});return o};
+  const pasada=bl=>{const ha=new Set(),Rp={};let C=[];
+  G.forEach(g=>{const pg=hgPlanDe(g.mid,g.d,new Set(ha),g.vk,blDe(g,bl));if(!pg||!pg.pasos)return;const yo=g.mid===H.yo;Rp[g.mid]=pg;
     /* los pasos de cada uno, marcados con quién los ve (lo que otro activa hoy no lo cuenta como ya pago) */
     const S=pg.pasos.map(p=>{const fingido=ha.has(p.svc)&&!yaPaga(p.svc);
       return{...p,actual:fingido?false:p.actual,activa:fingido?false:p.activa,usa:fingido?false:p.usa,esperar:null,aj:yo?0:1,quien:[g.n],
         it:p.it.map(w=>yo?(!w.estr&&mias.get(w.id))||w:{...w,t0:w.t,t:w.t+' ('+g.n+')',aj:{mid:g.mid,n:g.n}})}});
-    C=hgMezclar(C.map(hgCp).concat(S));pg.pasos.forEach(p=>{if(p.start<=hoy&&!p.actual&&!p.activa)ha.add(p.svc)})});
+    C=hgMezclar(C.map(hgCp).concat(S));pg.pasos.forEach(p=>{if(p.start<=hoy&&!p.actual&&!p.activa)ha.add(p.svc)})});return{Rp,C}};
+  /* una plataforma de la casa se deja cortar solo si nadie más la necesita seguida después del corte */
+  const bl=new Set();let R0=pasada(bl);
+  for(let i=0;i<4;i++){let ch=false;G.forEach(g=>{const pg=R0.Rp[g.mid];((pg&&pg.cortes)||[]).forEach(c=>{if(bl.has(c.svc))return;
+      if(G.some(h=>{const ph=h.mid!==g.mid&&R0.Rp[h.mid];return !!ph&&!(ph.cortes||[]).some(z=>z.svc===c.svc)&&ph.pasos.some(p=>p.svc===c.svc&&p.start<=c.corte&&(p.finish>=c.corte||(p.meses||1)>1))})){bl.add(c.svc);ch=true}})});
+    if(!ch)break;R0=pasada(new Set(bl))}
+  const Rp=R0.Rp,C=R0.C;
   if(!C.length)return pm;
   const M=C.sort((a,b)=>a.start<b.start?-1:a.start>b.start?1:0),span=M.length?Math.max(1,Math.ceil(entreD(hoy,M.reduce((m,p)=>p.finish>m?p.finish:m,hoy))/30)):0;
   const juntas=[...new Set(M.map(p=>p.svc))].reduce((a,sv)=>a+(M.find(p=>p.svc===sv).precio||0),0)*span,rotando=M.reduce((a,p)=>a+(p.costo||0),0),mine=Rp[H.yo]||null;
   /* para controlar: qué series trajo el plan de cada uno y cuándo termina cada uno */
   const hgDet=G.filter(g=>Rp[g.mid]).map(g=>({mid:g.mid,ids:Rp[g.mid].pasos.flatMap(p=>p.it.map(w=>w.id)),fin:Rp[g.mid].pasos.filter(p=>p.it.some(w=>!w.estr)).reduce((m,p)=>p.finish>m?p.finish:m,'')}));
-  const v={...(mine||pm),pasos:M,juntas,rotando,span,hogar:G.filter(g=>g.mid!==H.yo).map(g=>g.n),mio:pm,hgDet};PCH={k,v};return v}
+  /* las que deja cortar alguien de la casa (y dónde se retoman en el plan de todos) */
+  const cortes=[];G.forEach(g=>{const pg=Rp[g.mid];((pg&&pg.cortes)||[]).forEach(c=>{if(cortes.some(z=>z.svc===c.svc))return;const q=pasoDe({pasos:M},c.svc,c.corte);cortes.push({...c,retoma:q?q.start:c.retoma,de:g.mid})})});
+  const v={...(mine||pm),pasos:M,juntas,rotando,span,hogar:G.filter(g=>g.mid!==H.yo).map(g=>g.n),mio:pm,hgDet,cortes,sugCorte:(mine&&mine.sugCorte)||[]};PCH={k,v};return v}
 /* publicar lo mío (si cambió) */
 let hgT=0;
 function hgPub(ya){if(!hgOn()||!HG())return Promise.resolve();
@@ -3919,7 +4010,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     case 'subact':S.act={i:+d.i,f:'',b:true};render();break;
     case 'actcancel':S.act=null;render();break;
     case 'actok':{const x=C.subs[+d.i],f=S.act&&S.act.f;if(!f)break;delete x.pausa;x.hasta=f;x.alta=addD(f,-1);if(S.act.b)x.baja=true;else delete x.baja;delete x.bajaSF;S.act=null;save();render();scheduleNotifs();toast('La tenés hasta el '+fDM(f)+'. Te aviso antes.');break}
-    case 'acthoy':{S.act=null;const x=C.subs[+d.i];delete x.pausa;delete x.hasta;x.alta=today();delete x.baja;delete x.bajaSF;save();render();toast('Activada: acordate de darte de baja hoy');break}
+    case 'acthoy':{S.act=null;const x=C.subs[+d.i];delete x.pausa;delete x.hasta;x.alta=today();delete x.baja;delete x.bajaSF;if(D.cortar)delete D.cortar[x.svc];if(D.noCortar)delete D.noCortar[x.svc];save();render();toast('Activada: acordate de darte de baja hoy');break}
     case 'subbaja':{const x=C.subs[+d.i];bajaMarcar(x,+d.i);save();if(S.route!=='plataformas')location.hash='plataformas';else render();toast('Confirmá hasta qué fecha la ves');break}
     case 'subpausa':{const x=C.subs[+d.i],R=x.renueva&&!x.alta?proxRenov(x,today()):'';if(!await ask(R?'¿Ya la diste de baja? La seguís viendo hasta el '+fDM(R)+' y no se cobra más.':'¿Ya la diste de baja? Desde el mes que viene no se cuenta.','Sí, la di de baja'))break;bajaMarcar(x,+d.i);save();render();scheduleNotifs();break}
     case 'bjopen':{const x=C.subs[+d.i];S.bj={i:+d.i,f:x.hasta||(x.bajaSF?'':subCorte(x))};render();break}
@@ -4005,7 +4096,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
       if(b.mover){const m=Math.min(0,...D.watch.filter(w=>w.pin&&w.ord!=null).map(w=>w.ord))-W.length-1;W.forEach((w,i)=>{w.ord=m+i;w.pin=1;delete w.sep})}
       const x=D.subs.find(z=>z.svc===b.p.svc);if(x){D.planUndo.promoAntes=x.promo||null;const pr=b.q.pct?{pct:+b.q.pct}:{m:+b.q.m};x.promo=Object.assign(pr,{meses:Math.max(1,+b.q.meses||1),desde:(b.mover?today():b.p.start).slice(0,7),nota:'Promo pública: '+b.q.t})}
       save();render();okFx();break}
-    case 'planundo':{const U=D.planUndo;if(U){undoAplicar(U.ords);if(U.espera)D.espera=U.espera;const x=D.subs.find(z=>z.svc===U.svc);if(x){if(U.promoAntes)x.promo=U.promoAntes;else delete x.promo}}D.planUndo=null;save();render();break}
+    case 'planundo':{const U=D.planUndo;if(U){undoAplicar(U.ords);if(U.espera)D.espera=U.espera;if(U.corte){D.cortar=U.corte.c;D.noCortar=U.corte.n}const x=D.subs.find(z=>z.svc===U.svc);if(x){if(U.promoAntes)x.promo=U.promoAntes;else delete x.promo}}D.planUndo=null;save();render();break}
     case 'arrluego':D.arrLuego=today();save();render();break;
     case 'irrec':{const e=$('#usarrec');if(e)e.scrollIntoView({behavior:'smooth',block:'center'});break}
     case 'ritmoauto':{const P=PL();delete P.ritmoFijo;delete P.simFijo;P.rAutoF='';P.simAutoF='';ritmoAjustar();save();render();toast('Listo: voy a aprender tu ritmo de lo que ves');break}
@@ -4055,6 +4146,11 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     case 'anivi':{const x=D.series[+d.i];if(x&&x.prox&&x.prox.ani){x.aniVis=(x.aniVis||[]).concat(x.prox.ani);x.prox=null;delete x.chk;save();render();toast('Listo. Busco qué sigue después');serCheck(x).then(()=>{save();render()}).catch(()=>{})}break}
     case 'esperar':{D.planUndo={ords:UNDO(),svc:null,promoAntes:null,nota:'La activás el '+fDM(d.f)+' para que te salga más barato.',espera:Object.assign({},D.espera||{})};D.espera=D.espera||{};D.espera[d.k]=d.f;save();render();toast('Listo: la activás el '+fDM(d.f));break}
     case 'esperarno':{if(D.espera)delete D.espera[d.k];save();render();break}
+    case 'cortarok':{if(!D.subs.some(z=>z.svc===d.svc))break;const N=svcName(d.svc);
+      D.planUndo={ords:UNDO(),svc:null,promoAntes:null,nota:'Dejás que '+N+' se corte el '+fDM(d.c)+' y la retomás el '+fDM(d.r)+'.',corte:{c:{...(D.cortar||{})},n:{...(D.noCortar||{})}}};
+      D.cortar={...(D.cortar||{}),[d.svc]:d.c};if(D.noCortar)delete D.noCortar[d.svc];D.watch.forEach(w=>{if(w.svc===d.svc&&w.ahora&&!w.visto)delete w.ahora});
+      save();render();toast(hgYoPago(d.svc)?'Listo: date de baja de '+N+' y la retomás el '+fDM(d.r):'Listo: '+N+' se corta el '+fDM(d.c)+' y la retomás el '+fDM(d.r));break}
+    case 'cortarno':{D.noCortar={...(D.noCortar||{}),[d.svc]:d.c};if(D.cortar)delete D.cortar[d.svc];save();render();toast('Listo: '+svcName(d.svc)+' sigue como estaba en el plan');break}
     case 'pausaok2':{D.pausaOk=D.pausaOk||{};D.pausaOk[d.k]=1;save();render();break}
     case 'estplan':break
     case 'revok':D.revisado=today();S.revisar=false;save();render();toast('¡Gracias! Te vuelvo a preguntar en una semana');break;
