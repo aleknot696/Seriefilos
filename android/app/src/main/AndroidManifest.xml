@@ -21,7 +21,16 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- invitación a un hogar: el QR lleva miramas://hogar?... (también se abre con la cámara del celular) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="miramas" android:host="hogar" />
+            </intent-filter>
         </activity>
+        <!-- el lector de QR de Google Play se baja junto con la app -->
+        <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode_ui" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

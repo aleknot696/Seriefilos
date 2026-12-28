@@ -836,6 +836,7 @@ public class TeleServicio extends Service {
         prefs(this).edit().putBoolean("activo", true).remove("error").remove("duerme").apply();
         inst = this;
         guardia(this);
+        try { HogarRed.get(this).servicio(true); } catch (Exception e) { }   // con el seguimiento prendido, el hogar también se sincroniza con la app cerrada
         if (hilo == null) {
             vivo = true;
             hilo = new Thread(this::bucle, "tele");
@@ -849,6 +850,7 @@ public class TeleServicio extends Service {
         vivo = false;
         synchronized (this) { enPrimerPlano = false; }  // los hilos que cierran sesiones no vuelven a poner la notificación
         if (inst == this) inst = null;
+        try { HogarRed.get(this).servicio(false); } catch (Exception e) { }
         if (!durmiendo) prefs(this).edit().remove("duerme").apply();
         despertar();
         if (hilo != null) hilo.interrupt();

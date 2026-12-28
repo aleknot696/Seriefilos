@@ -13,6 +13,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(AlarmaPlugin.class);
         registerPlugin(TelesPlugin.class);
+        registerPlugin(HogarPlugin.class);
         super.onCreate(savedInstanceState);
         // la app agranda todo parejo según el tamaño de letra del celular (ver zoomAplicar en index.html)
         try { getBridge().getWebView().getSettings().setTextZoom(100); } catch (Exception e) { }
