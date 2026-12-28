@@ -3347,7 +3347,8 @@ function hgPlanDe(mid,d,hoyAct,vk){const k=mid+':'+vk+'|'+hid(cjs(D.subs.slice()
     PCC={k:'',v:null};v=planCalcMio()}
   catch(e){v=null}
   finally{D.watch=bk.w;D.series=bk.s;D.subs=bk.subs;D.espera=bk.esp;D.noOpt=bk.no;D.dep=bk.dep;D.depOp=bk.depOp;D.depNo=bk.depNo;Object.keys(P).forEach(q=>delete P[q]);Object.assign(P,bk.P);PCC=bk.pcc;PHIPO--;HGOTRO--}
-  if(HGPC.size>40)HGPC.clear();HGPC.set(k,v);return v}
+  if(HGPC.size>240)HGPC.clear();HGPC.set(k,v);return v}
+const hgCp=p=>({...p,it:p.it.slice()});
 /* dos pasos de la misma plataforma cuyos meses se pisan (o se tocan) son una sola suscripción: van juntos */
 function hgMezclar(L){const fP=q=>addD(q.fin,Math.max(0,(q.meses||1)-1)),un=f=>addD(f,0,1);let ch=true;
   while(ch){ch=false;for(let i=0;i<L.length&&!ch;i++)for(let j=0;j<L.length&&!ch;j++){if(i===j)continue;let a=L[i],b=L[j];
@@ -3361,23 +3362,27 @@ function hgMezclar(L){const fP=q=>addD(q.fin,Math.max(0,(q.meses||1)-1)),un=f=>a
     a.pausa=(a.pausa||b.pausa)?(a.pausa||[]).concat(b.pausa||[]):null;a.junto=(a.junto||[]).concat(b.junto||[]);if(!a.estr&&b.estr)a.estr=b.estr;
     a.quien=[...new Set((a.quien||[]).concat(b.quien||[]))];a.aj=a.aj&&b.aj?1:0;
     {let m=1;while(addD(a.fin,m-1)<a.finish&&m<99)m++;if(m>(a.meses||1)){a.meses=m;a.costo=costoMeses(a.svc,a.an||a.start,m)}}
-    const e=fP(a);a.ok=a.finish<=e&&(a.actual||a.meses===1);a.dos=!a.ok&&a.meses===2;a.sobra=entreD(a.finish,e);a.falta=entreD(e,a.finish);a.alc=a.ok||(a.pm>1&&a.meses<=a.pm);
+    /* "alcanza" quiere decir lo mismo que en el plan de cada uno: entra en un solo mes (si hace falta más, se deja renovar y la baja va después del último cobro) */
+    const e=fP(a);a.ok=(a.meses||1)===1&&a.finish<=a.fin;a.dos=!a.ok&&a.meses===2;a.sobra=entreD(a.finish,e);a.falta=entreD(e,a.finish);a.alc=a.ok||(a.pm>1&&a.meses<=a.pm);
     a.unido=1;L.splice(L.indexOf(b),1);ch=true}}return L}
 function planHogar(pm){if(!pm||!pm.pasos)return pm;const H=D.hogar,R=hgRoles(),O=R.pres.filter(g=>!g.yo&&g.z&&g.z.d&&Array.isArray(g.z.d.w)&&g.z.d.w.length);if(!O.length||!PCC.k)return pm;
   const k=PCC.k+'|'+O.map(g=>g.mid+':'+g.z.v).join(',')+'|'+today();if(PCH.k===k&&PCH.v)return PCH.v;
-  /* el orden es el mismo en todos los celulares: primero quien está hace más tiempo; cada uno se acomoda a lo que activan los de antes */
+  /* el orden es el mismo en todos los celulares: primero quien está hace más tiempo; cada uno usa primero lo que activan los de antes ese día */
   const G=[{mid:H.yo,n:H.n,ts:H.ts||0,d:JSON.parse(hgDatos()),vk:'y'+hid(PCC.k)}].concat(O.map(g=>({mid:g.mid,n:g.n,ts:g.hg.ts||0,d:g.z.d,vk:g.z.v})));
   G.sort((a,b)=>(a.ts||9e15)-(b.ts||9e15)||(a.mid<b.mid?-1:1));
-  const hoy=today(),hoyAct=new Set(),pasos=[],mias=new Map(D.watch.map(w=>[w.id,w]));let mine=null;
-  G.forEach(g=>{const pg=hgPlanDe(g.mid,g.d,new Set(hoyAct),g.vk);if(!pg||!pg.pasos)return;const yo=g.mid===H.yo,nu=[];if(yo)mine=pg;
-    pg.pasos.forEach(p=>{const fingido=hoyAct.has(p.svc)&&!yaPaga(p.svc);if(p.start<=hoy&&!p.actual&&!p.activa)nu.push(p.svc);
-      pasos.push({...p,actual:fingido?false:p.actual,activa:fingido?false:p.activa,usa:fingido?false:p.usa,esperar:null,aj:yo?0:1,quien:[g.n],
-        it:p.it.map(w=>yo?(!w.estr&&mias.get(w.id))||w:{...w,t0:w.t,t:w.t+' ('+g.n+')',aj:{mid:g.mid,n:g.n}})})});
-    nu.forEach(sv=>hoyAct.add(sv))});
-  if(!pasos.length)return pm;
-  const M=hgMezclar(pasos).sort((a,b)=>a.start<b.start?-1:a.start>b.start?1:0),span=M.length?Math.max(1,Math.ceil(entreD(hoy,M.reduce((m,p)=>p.finish>m?p.finish:m,hoy))/30)):0;
-  const juntas=[...new Set(M.map(p=>p.svc))].reduce((a,sv)=>a+(M.find(p=>p.svc===sv).precio||0),0)*span,rotando=M.reduce((a,p)=>a+(p.costo||0),0);
-  const v={...(mine||pm),pasos:M,juntas,rotando,span,hogar:G.filter(g=>g.mid!==H.yo).map(g=>g.n),mio:pm};PCH={k,v};return v}
+  const hoy=today(),mias=new Map(D.watch.map(w=>[w.id,w])),ha=new Set(),Rp={};let C=[];
+  G.forEach(g=>{const pg=hgPlanDe(g.mid,g.d,new Set(ha),g.vk);if(!pg||!pg.pasos)return;const yo=g.mid===H.yo;Rp[g.mid]=pg;
+    /* los pasos de cada uno, marcados con quién los ve (lo que otro activa hoy no lo cuenta como ya pago) */
+    const S=pg.pasos.map(p=>{const fingido=ha.has(p.svc)&&!yaPaga(p.svc);
+      return{...p,actual:fingido?false:p.actual,activa:fingido?false:p.activa,usa:fingido?false:p.usa,esperar:null,aj:yo?0:1,quien:[g.n],
+        it:p.it.map(w=>yo?(!w.estr&&mias.get(w.id))||w:{...w,t0:w.t,t:w.t+' ('+g.n+')',aj:{mid:g.mid,n:g.n}})}});
+    C=hgMezclar(C.map(hgCp).concat(S));pg.pasos.forEach(p=>{if(p.start<=hoy&&!p.actual&&!p.activa)ha.add(p.svc)})});
+  if(!C.length)return pm;
+  const M=C.sort((a,b)=>a.start<b.start?-1:a.start>b.start?1:0),span=M.length?Math.max(1,Math.ceil(entreD(hoy,M.reduce((m,p)=>p.finish>m?p.finish:m,hoy))/30)):0;
+  const juntas=[...new Set(M.map(p=>p.svc))].reduce((a,sv)=>a+(M.find(p=>p.svc===sv).precio||0),0)*span,rotando=M.reduce((a,p)=>a+(p.costo||0),0),mine=Rp[H.yo]||null;
+  /* para controlar: qué series trajo el plan de cada uno y cuándo termina cada uno */
+  const hgDet=G.filter(g=>Rp[g.mid]).map(g=>({mid:g.mid,ids:Rp[g.mid].pasos.flatMap(p=>p.it.map(w=>w.id)),fin:Rp[g.mid].pasos.filter(p=>p.it.some(w=>!w.estr)).reduce((m,p)=>p.finish>m?p.finish:m,'')}));
+  const v={...(mine||pm),pasos:M,juntas,rotando,span,hogar:G.filter(g=>g.mid!==H.yo).map(g=>g.n),mio:pm,hgDet};PCH={k,v};return v}
 /* publicar lo mío (si cambió) */
 let hgT=0;
 function hgPub(ya){if(!hgOn()||!HG())return Promise.resolve();
