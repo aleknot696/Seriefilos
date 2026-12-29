@@ -643,5 +643,6 @@
   "samTol": 0.25,
   "evAntes": 15,
   "evDespues": 30
- }
+ },
+ "buzon": "https://miramas-buzon.aleknot-696.workers.dev"
 }
