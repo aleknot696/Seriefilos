@@ -16,19 +16,20 @@
    },
    "baja": {
     "nota": "Si la cancelás durante una prueba gratis, Apple puede cortarla en el momento.",
-    "url": "https://tv.apple.com/settings",
+    "url": "https://account.apple.com/account/manage/section/subscriptions",
     "reglas": {
      "margen": 1,
      "pruebaCorta": 1
     },
-    "paso": "En Suscripciones → Administrar, tocá “Cancelar suscripción”."
+    "paso": "Entrá con tu cuenta de Apple, elegí Apple TV y tocá “Cancelar suscripción”. Si no aparece, la pagás por Google Play: cambialo en “La pago por”."
    },
    "alta": {
-    "url": "https://tv.apple.com/"
+    "url": "https://tv.apple.com/",
+    "nota": "Si se abre la app de Apple TV y te suscribís ahí, la cobra Google Play: después elegí Google Play en “La pago por”."
    },
    "cuenta": {
-    "url": "https://tv.apple.com/settings",
-    "nota": "En Configuración, Suscripciones → Administrar: ahí está la fecha de renovación."
+    "url": "https://account.apple.com/account/manage/section/subscriptions",
+    "nota": "Entrá con tu cuenta de Apple: en Suscripciones está Apple TV con la fecha de renovación. Si no aparece, la pagás por Google Play."
    }
   },
   "crunchyroll": {
