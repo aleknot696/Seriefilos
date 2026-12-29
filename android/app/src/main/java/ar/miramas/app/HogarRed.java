@@ -22,8 +22,9 @@ import java.util.List;
  * El hogar en Android: cuándo y cómo buscar a los otros celulares en el Wi-Fi (ver HogarNucleo para lo demás).
  *
  * Con la app abierta escucha todo el tiempo y avisa "acá estoy" cada 4 segundos. Con la app cerrada solo si está
- * prendido el seguimiento de la tele (TeleServicio): una ventana de 5 segundos por minuto, para no gastar batería.
- * Un celular con la app abierta encuentra a otro en su próxima ventana (en menos de un minuto).
+ * prendido el seguimiento de la tele (TeleServicio): una ventana de 5 segundos al empezar cada minuto (por el reloj,
+ * igual en todos los celulares), para no gastar batería. Así dos celulares con la app cerrada se encuentran en su
+ * próxima ventana, y uno con la app abierta encuentra a los demás en menos de un minuto.
  */
 final class HogarRed implements HogarNucleo.Aviso {
     private static HogarRed inst;
@@ -88,7 +89,8 @@ final class HogarRed implements HogarNucleo.Aviso {
             ds.setBroadcast(true);
             ds.bind(new InetSocketAddress(HogarNucleo.PUERTO));
             ds.setSoTimeout(1000);
-            long proxBaliza = 0, ventanaHasta = 0, proxVentana = 0;
+            long proxBaliza = 0, ventanaHasta = 0;
+            boolean primera = true;
             byte[] buf = new byte[512];
             while (sigo()) {
                 n.abrir();   // si otro hilo lo cerró justo al irse, lo vuelvo a abrir
@@ -96,8 +98,10 @@ final class HogarRed implements HogarNucleo.Aviso {
                 boolean cont = continuo();
                 if (!cont && now >= ventanaHasta) {
                     soltarLock();
-                    if (now >= proxVentana) { ventanaHasta = now + 5000; proxVentana = now + 60000; proxBaliza = 0; continue; }
-                    Thread.sleep(Math.min(1000, Math.max(50, proxVentana - now)));
+                    long vh = HogarNucleo.ventana(now, primera);
+                    primera = false;
+                    if (vh > now) { ventanaHasta = vh; proxBaliza = 0; continue; }
+                    Thread.sleep(Math.min(1000, Math.max(50, HogarNucleo.proximaVentana(now) - now)));
                     continue;
                 }
                 if (!enWifi()) { soltarLock(); Thread.sleep(1000); continue; }

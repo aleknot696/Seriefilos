@@ -2263,7 +2263,7 @@ const AYU=[['inicio','Inicio','Tu resumen: cuánto gastás este mes (deslizá el
  ['descubrir','Descubrir','Se abre desde Mi lista, debajo del buscador (Series o Películas): estrenos de la semana, lo que vuelve pronto, las mejores de cada plataforma y el catálogo completo en Argentina, sin lo que ya tenés.'],
  ['novedades','Novedades','Tráilers nuevos de series y películas y fechas de estreno confirmadas. Te aviso cuando sale el tráiler de algo de tu lista o de Vuelven.']];
 const AYU2=[['Deportes','En Ajustes buscás lo que mirás: la app te dice en qué plataforma está, si conviene una, dos o un servicio aparte, y suma las temporadas al plan.'],
- ['Seguimiento automático','En prueba. En Ajustes conectás tu tele: la app anota qué plataforma estuvo abierta y marca sola los episodios que viste. Una vez por semana te pregunta “¿Vamos bien con el seguimiento?” para corregir lo que haga falta.'],
+ ['Seguimiento automático','En prueba. En Ajustes conectás tu tele: la app anota qué plataforma estuvo abierta y marca sola los episodios que viste. Si estás en un hogar, también se sincroniza sin abrir Mirá+. Una vez por semana te pregunta “¿Vamos bien con el seguimiento?” para corregir lo que haga falta.'],
  ['Teles de paso','Si conectás una tele fuera de casa (de viaje, en otra casa), elegís “De paso” y hasta cuándo: marca episodios igual, pero no cambia tu horario ni le saca el lugar a las de tu casa. Cuando el celular vuelve a ver una tele de tu casa, deja de usarla solo. Si vas seguido a ese lugar, tocá Recordarla y la próxima vez se activa sola.'],
  ['Avisos','Cada día, a la hora que elijas, te pregunto qué viste: respondés desde la notificación con un toque, sin abrir la app. También te aviso cuándo activar una plataforma, cuándo darte de baja y cuándo vuelven tus series.']];
 
@@ -3643,6 +3643,7 @@ async function hgLeer(){const H=D.hogar;if(!H||!HG())return;let r;try{r=await HG
   if(R.yoAdm){if(!H.sa){H.sa=1;cambio=true;toast('Ahora administrás el hogar')}if(hgEspejo(R))cambio=true}
   if(R.A.size&&!H.ex){H.ex=1;cambio=true}
   if(hgPlatsAplicar(hgRoles()))cambio=true;
+  if(S.hgNadie){const L=Object.values(M).filter(z=>z.t>=S.hgSyncT).map(z=>z.n);if(L.length){S.hgNadie=false;S.hgMsg='Listo: me sincronicé con '+nombres(L)+'.';cambio=true}}
   if(cambio){save();if(!(S.route==='ajustes'&&S.aj==='hogar'&&S.hgNomEd))render()}
   if(nu.length)toast(nombres(nu)+(nu.length>1?' se sumaron':' se sumó')+' al hogar')}
 const hgUrl=()=>{const H=D.hogar;return H?'miramas://hogar?h='+H.h+'&k='+H.k+'&n='+encodeURIComponent(H.n):''};
@@ -3667,12 +3668,14 @@ async function hgEscanear(){if(!HG()){toast('El lector funciona en la app de And
   let r=null;try{r=await HG().escanear()}catch(e){S.hgUnir=true;render();toast('No pude abrir el lector de QR: pegá el código que te mandaron');return}
   if(!r||r.cancelado||!r.texto)return;const inv=hgInvit(r.texto);if(!inv){toast('Ese QR no es de un hogar de Mirá+');return}hgLink(inv)}
 /* "Sincronizar ahora": unos segundos buscando en el Wi-Fi */
-async function hgSync(){const H=D.hogar;if(!H||!HG()||S.hgBusy)return;S.hgBusy=true;S.hgMsg='';render();
+async function hgSync(){const H=D.hogar;if(!H||!HG()||S.hgBusy)return;S.hgBusy=true;S.hgMsg='';S.hgNadie=false;render();
   if(TL()&&TL().wifi){let w=null;try{w=await TL().wifi()}catch(e){}if(w&&w.conectado===false){S.hgBusy=false;S.hgMsg='wifi';render();return}}
   if(TL()&&!await redLocalOk()){S.hgBusy=false;S.hgMsg='Para sincronizar necesito el permiso de “Dispositivos cercanos” (red local). Tocá Sincronizar de nuevo y aceptalo.';render();return}
-  await hgPub(true);let r=null;try{r=await HG().sincronizar({ms:8000})}catch(e){}await hgLeer();S.hgBusy=false;
+  /* los que tienen la app cerrada (con el seguimiento de la tele) escuchan los primeros 5 segundos de cada minuto: si eso está cerca, lo espero */
+  const f=60000-Date.now()%60000,ms=f<=13000?f+6500:8000;S.hgSyncT=Date.now();
+  await hgPub(true);let r=null;try{r=await HG().sincronizar({ms})}catch(e){}await hgLeer();S.hgBusy=false;
   const L=((r&&r.vistos)||[]).map(mid=>((D.hogar&&D.hogar.m[mid])||{}).n).filter(Boolean);
-  S.hgMsg=L.length?'Listo: me sincronicé con '+nombres(L)+'.':'No encontré a nadie del hogar en este Wi-Fi. Para sincronizar, tienen que estar en el mismo Wi-Fi y con Mirá+ abierta (o con el seguimiento de la tele prendido).';render()}
+  S.hgNadie=!L.length;S.hgMsg=L.length?'Listo: me sincronicé con '+nombres(L)+'.':'No encontré a nadie del hogar en este Wi-Fi. Si alguien tiene el seguimiento de la tele prendido, dejá Mirá+ abierta: se sincroniza en menos de un minuto.';render()}
 /* lo que hace quien administra */
 async function hgQuitar(mid){const H=D.hogar,z=H&&H.m[mid],R=hgRoles();if(!z)return;if(!R.yoAdm){toast('Solo quien administra puede sacar a alguien');return}if(R.A.has(mid)){toast('A quien administra no se lo puede sacar');return}
   if(!await ask('¿Sacar a '+z.n+' del hogar? Deja de ver lo de la casa y la casa deja de ver lo suyo.','Sacar'))return;
@@ -3713,7 +3716,7 @@ function vHogar(){const H=D.hogar,nom=S.hgNom!=null?S.hgNom:'',inp='<label>Tu no
     return '<div class="card"><h3 style="margin:0">'+(inv.n?'Te invitaron al hogar de '+esc(inv.n):'Te invitaron a un hogar')+'</h3><p class="hint">Cada uno sigue usando Mirá+ en su celular. Lo que ven se pasa solo por el Wi-Fi de la casa y arman un plan entre todos.</p>'+inp+'<div class="acts"><button class="btn" data-act="hgunirok">Unirme</button><button class="btn ghost" data-act="hginvno">Cancelar</button></div></div>'}
   if(!H){
     if(S.hgUnir)return '<div class="card"><h3 style="margin:0">Unirme a un hogar</h3><p class="hint">Pedile a quien administra el hogar que toque <b>Sumar a alguien</b> y escaneá el código que le aparece.</p><div class="acts"><button class="btn" data-act="hgescanear">Escanear el código</button></div><p class="hint" style="margin-top:16px">O pegá el código que te mandaron:</p><textarea data-hgcod rows="3" placeholder="miramas://hogar?…">'+esc(S.hgCod||'')+'</textarea><div class="acts"><button class="btn ghost" data-act="hgpegar">Usar este código</button><button class="btn ghost" data-act="hgunirno">Cancelar</button></div></div>';
-    return '<div class="card"><p style="margin:0">Si en tu casa comparten las plataformas, cada uno usa Mirá+ en su celular, se pasan lo que ven por el Wi-Fi y arman un solo plan para la casa. Sin cuentas ni contraseñas.</p><p class="hint">Quien crea el hogar lo administra: suma o saca gente y decide las plataformas y quién paga cada una.</p>'+inp+'<div class="acts"><button class="btn" data-act="hgcrear">Crear un hogar</button><button class="btn ghost" data-act="hgunir">Unirme a un hogar</button></div></div>'}
+    return '<div class="card"><p style="margin:0">Si en tu casa comparten las plataformas, cada uno usa Mirá+ en su celular, se pasan lo que ven por el Wi-Fi y arman un solo plan para la casa. Sin cuentas ni contraseñas.</p><p class="hint">La sincronización se realiza con Mirá+ abiertos y conectados al mismo Wi-Fi.</p><p class="hint">Quien crea el hogar lo administra: suma o saca gente y decide las plataformas y quién paga cada una.</p>'+inp+'<div class="acts"><button class="btn" data-act="hgcrear">Crear un hogar</button><button class="btn ghost" data-act="hgunir">Unirme a un hogar</button></div></div>'}
   if(S.hgInv&&S.hgInv.h!==H.h)h+='<div class="alert"><p style="margin:0">Te invitaron a otro hogar. Para sumarte, primero salí de este.</p><div class="acts"><button class="btn ghost sm" data-act="hginvno">Entendido</button></div></div>';
   const R=hgRoles(),now=Date.now(),M=Object.entries(H.m||{}).filter(([mid])=>!R.F.has(mid)).sort((a,b)=>(R.A.has(b[0])-R.A.has(a[0]))||(a[1].n||'').localeCompare(b[1].n||''));
   if(R.sinAdm&&M.length)h+='<div class="alert"><p style="margin:0"><b>Este hogar no tiene quien lo administre.</b> Quien administra suma o saca gente y decide las plataformas y quién paga cada una.</p><div class="acts"><button class="btn sm" data-act="hgreclamar">Administrarlo yo</button></div></div>';
@@ -3728,7 +3731,7 @@ function vHogar(){const H=D.hogar,nom=S.hgNom!=null?S.hgNom:'',inp='<label>Tu no
   h+='<div class="acts"><button class="btn" data-act="hgsync"'+(S.hgBusy?' disabled':'')+'>'+(S.hgBusy?'Buscando en el Wi-Fi…':'Sincronizar ahora')+'</button>'+(R.yoAdm?'<button class="btn ghost" data-act="hgqr">'+(S.hgQR?'Ocultar el código':'Sumar a alguien')+'</button>':'')+'</div>';
   if(S.hgMsg)h+=S.hgMsg==='wifi'?'<div class="alert"><p style="margin:0">Para sincronizar, conectate al Wi-Fi de tu casa.</p><div class="acts"><button class="btn sm" data-act="abrirwifi">Abrir Wi-Fi</button></div></div>':'<p class="hint hgmsg">'+esc(S.hgMsg)+'</p>';
   if(S.hgQR&&R.yoAdm)h+='<div class="card hgqrc"><p style="margin:0">Que lo escaneen desde Mirá+ en su celular: <b>Ajustes › Hogar › Unirme a un hogar</b>.</p>'+qrSVG(hgUrl())+'<p class="hint" style="margin:0">Si no están juntos, mandales el código. Quien lo tenga puede entrar al hogar.</p><div class="acts"><button class="btn ghost sm" data-act="hgcompartir">Mandar el código</button></div></div>';
-  h+='<p class="hint">'+(R.yoAdm?'Administrás el hogar: sumás o sacás gente, nombrás a quien administra y decidís las plataformas y quién paga cada una.':'Quien administra el hogar suma o saca gente y decide las plataformas y quién paga cada una'+(R.A.size?' ('+esc(nombres([...R.A].map(hgNom).filter(Boolean)))+')':'')+'.')+' Se sincroniza cuando están en el mismo Wi-Fi con Mirá+ abierta (o con el seguimiento de la tele prendido); si alguien no se sincroniza en '+HG_DIAS+' días, te aviso.</p>';
+  h+='<p class="hint">'+(R.yoAdm?'Administrás el hogar: sumás o sacás gente, nombrás a quien administra y decidís las plataformas y quién paga cada una.':'Quien administra el hogar suma o saca gente y decide las plataformas y quién paga cada una'+(R.A.size?' ('+esc(nombres([...R.A].map(hgNom).filter(Boolean)))+')':'')+'.')+'</p><p class="hint">La sincronización se realiza con Mirá+ abiertos y conectados al mismo Wi-Fi. Con el seguimiento de la tele prendido se realizan sincronizaciones sin tener Mirá+ abierto. Si alguien no se sincroniza en '+HG_DIAS+' días, te aviso.</p>';
   h+='<div class="acts"><button class="btn ghost sm" data-act="hgnomed">Cambiar mi nombre</button><button class="btn ghost sm hgsacar" data-act="hgsalir"'+(S.hgBusy?' disabled':'')+'>Salir del hogar</button></div>';
   return h}
 /* la misma serie en la lista de varios (mismo id de TVmaze o, si no hay, mismo título; los estrenos aparte): una sola fila con quiénes la ven */

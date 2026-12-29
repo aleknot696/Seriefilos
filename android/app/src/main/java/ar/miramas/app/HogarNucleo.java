@@ -327,6 +327,22 @@ final class HogarNucleo {
         return t;
     }
 
+    /* ===== con la app cerrada: una ventana de 5 segundos al empezar cada minuto, por el reloj ===== */
+    /* Todos los celulares abren la ventana a la misma hora (la del reloj, que el celular pone en hora solo), así dos con
+       la app cerrada se encuentran siempre en el minuto. La primera vez (al arrancar) se abre enseguida, por si hay alguien
+       con la app abierta: en las revisiones cortas de la tele el servicio dura unos segundos y quizás no llega al minuto. */
+    static final long VENTANA = 5000, CADA = 60000;
+
+    /** Hasta cuándo escucho si arranco una ventana ahora; 0 si ahora no toca (y espero hasta proximaVentana). */
+    static long ventana(long now, boolean primera) {
+        if (primera) return now + VENTANA;
+        long r = Math.floorMod(now, CADA);
+        return r < VENTANA ? now - r + VENTANA : 0;
+    }
+
+    /** Cuándo empieza la próxima ventana (el comienzo del minuto que sigue). */
+    static long proximaVentana(long now) { return now - Math.floorMod(now, CADA) + CADA; }
+
     /* ===== guardado: un archivo de texto chico ===== */
 
     private synchronized void cargar() {
