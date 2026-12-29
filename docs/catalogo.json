@@ -20,10 +20,15 @@
     "reglas": {
      "margen": 1,
      "pruebaCorta": 1
-    }
+    },
+    "paso": "En Suscripciones → Administrar, tocá “Cancelar suscripción”."
    },
    "alta": {
     "url": "https://tv.apple.com/"
+   },
+   "cuenta": {
+    "url": "https://tv.apple.com/settings",
+    "nota": "En Configuración, Suscripciones → Administrar: ahí está la fecha de renovación."
    }
   },
   "crunchyroll": {
@@ -45,10 +50,15 @@
     "reglas": {
      "margen": 1,
      "pruebaCorta": 1
-    }
+    },
+    "paso": "En Información de membresía, tocá Cancelar."
    },
    "alta": {
     "url": "https://www.crunchyroll.com/premium"
+   },
+   "cuenta": {
+    "url": "https://www.crunchyroll.com/account/membership",
+    "nota": "En Información de membresía está la fecha de renovación."
    }
   },
   "disney": {
@@ -70,7 +80,8 @@
    },
    "baja": {
     "url": "https://www.disneyplus.com/account",
-    "nota": "Si te arrepentís antes de que termine el período, la reactivás sin cortes. En algunos planes podés pausarla en vez de cancelar."
+    "nota": "Si te arrepentís antes de que termine el período, la reactivás sin cortes. En algunos planes podés pausarla en vez de cancelar.",
+    "paso": "En Cuenta, tocá tu plan en Suscripción y después “Cancelar suscripción”."
    },
    "via": {
     "meli": {
@@ -79,6 +90,10 @@
    },
    "alta": {
     "url": "https://www.disneyplus.com/es-ar"
+   },
+   "cuenta": {
+    "url": "https://www.disneyplus.com/account",
+    "nota": "En Cuenta, tocá tu plan en Suscripción: ahí está la próxima fecha de facturación."
    }
   },
   "hbo": {
@@ -103,7 +118,8 @@
     "nota": "Cancelá al menos 24 horas antes del cobro. Seguís viendo hasta el fin del período.",
     "reglas": {
      "margen": 1
-    }
+    },
+    "paso": "Tocá “Cancelar suscripción” y fijate hasta qué fecha la ves."
    },
    "via": {
     "meli": {
@@ -113,6 +129,10 @@
    },
    "alta": {
     "url": "https://www.hbomax.com/"
+   },
+   "cuenta": {
+    "url": "https://www.hbomax.com/subscription",
+    "nota": "En Suscripción está la fecha de tu próximo pago."
    }
   },
   "netflix": {
@@ -134,10 +154,15 @@
    },
    "baja": {
     "nota": "Netflix tiene “Pausar por 1 mes” en Cuenta → Cancelar membresía: seguís viendo hasta la fecha de cobro y no te cobra el mes siguiente. Para rotar es más cómodo que cancelar.",
-    "url": "https://www.netflix.com/cancelplan"
+    "url": "https://www.netflix.com/cancelplan",
+    "paso": "En esa página tocá “Completar cancelación”."
    },
    "alta": {
     "url": "https://www.netflix.com/signup"
+   },
+   "cuenta": {
+    "url": "https://www.netflix.com/BillingActivity",
+    "nota": "En Historial de pagos está tu fecha de facturación: es el mismo día todos los meses."
    }
   },
   "paramount": {
@@ -158,7 +183,8 @@
     "nota": "Cancelá al menos 24 horas antes del cobro o del fin de la prueba.",
     "reglas": {
      "margen": 1
-    }
+    },
+    "paso": "En Suscripción y facturación, tocá “Cancelar suscripción”."
    },
    "via": {
     "meli": {
@@ -167,6 +193,10 @@
    },
    "alta": {
     "url": "https://www.paramountplus.com/"
+   },
+   "cuenta": {
+    "url": "https://www.paramountplus.com/account/",
+    "nota": "En Suscripción y facturación está la fecha de la próxima renovación."
    }
   },
   "prime": {
@@ -180,10 +210,15 @@
    },
    "baja": {
     "nota": "Al cancelar Prime elegí terminar al final del período. Si tocás “Finalizar mis beneficios”, se corta en el momento. Si no lo usaste en el período, Amazon puede devolverte el mes.",
-    "url": "https://www.primevideo.com/settings"
+    "url": "https://www.primevideo.com/settings",
+    "paso": "En Tu cuenta tocá “Terminar suscripción” y elegí que termine al final del período."
    },
    "alta": {
     "url": "https://www.primevideo.com/"
+   },
+   "cuenta": {
+    "url": "https://www.primevideo.com/settings",
+    "nota": "En Cuenta y configuración, en Tu cuenta, está la fecha de facturación."
    }
   }
  },

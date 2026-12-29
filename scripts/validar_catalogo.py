@@ -100,6 +100,14 @@ def validar(c):
                 E.append(f"{r}.baja: tiene que ser un objeto")
             elif "url" in b and not (isinstance(b["url"], str) and b["url"].startswith("https://")):
                 E.append(f"{r}.baja.url: tiene que empezar con https://")
+        for q in ("alta", "cuenta"):
+            o = v.get(q)
+            if o is None:
+                continue
+            if not isinstance(o, dict):
+                E.append(f"{r}.{q}: tiene que ser un objeto")
+            elif "url" in o and not (isinstance(o["url"], str) and o["url"].startswith("https://")):
+                E.append(f"{r}.{q}.url: tiene que empezar con https://")
         if "via" in v and not isinstance(v["via"], dict):
             E.append(f"{r}.via: tiene que ser un objeto")
     texto(S, "servicios")
