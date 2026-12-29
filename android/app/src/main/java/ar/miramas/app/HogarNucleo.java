@@ -1,5 +1,6 @@
 package ar.miramas.app;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
@@ -17,6 +18,8 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.GZIPOutputStream;
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
@@ -33,11 +36,15 @@ import javax.crypto.spec.SecretKeySpec;
  * Las balizas (para encontrarse en el Wi-Fi) no llevan datos: solo una seña del hogar, el puerto y un resumen
  * de las versiones, para no conectarse si ya están al día.
  *
+ * Lo mismo viaja también por internet, por el buzón (ver HogarBuzon): ahí cada uno deja todo lo que conoce,
+ * comprimido y cifrado, y se lleva lo de los demás.
+ *
  * Esta clase no usa nada de Android: se prueba en una computadora (ver HogarRed para la parte de Android).
  */
 final class HogarNucleo {
     static final int PUERTO = 47474;           // balizas (UDP)
     private static final String VER = "MH1";   // versión del mensaje
+    private static final String VER_B = "MB1"; // lo que se deja en el buzón
     private static final int MAX = 8 << 20;    // un mensaje no puede pasar de 8 MB
 
     interface Aviso { void cambio(boolean fuera); }
@@ -140,14 +147,18 @@ final class HogarNucleo {
     }
 
     /** Me quedo con la versión más nueva de cada uno. Devuelve si cambió algo. Lo mío solo lo cambio yo (salvo una baja más nueva: me sacaron). */
-    synchronized boolean fusionar(String txt) {
+    synchronized boolean fusionar(String txt) { return fusionar(txt, System.currentTimeMillis(), null); }
+
+    /** Lo mismo, con la hora en que lo mandó (en el buzón, cuando lo dejó) y, si se sabe, de quién tiene que ser. */
+    synchronized boolean fusionar(String txt, long cuando, String quien) {
         String[] L = txt.split("\n");
         if (L.length == 0) return false;
         String[] h = L[0].split(" ");
         if (h.length < 3 || !VER.equals(h[0]) || !hogar.equals(h[1])) return false;
         String de = h[2];
+        if (quien != null && !quien.equals(de)) return false;
         boolean cambio = false;
-        long now = System.currentTimeMillis();
+        final boolean red = quien == null;
         for (int i = 1; i < L.length; i++) {
             String[] c = L[i].split(" ", -1);
             if (c.length < 6 || !"M".equals(c[0]) || c[1].isEmpty()) continue;
@@ -172,37 +183,111 @@ final class HogarNucleo {
             cambio = true;
         }
         Miembro d = m.get(de);
-        if (d != null && !d.baja && !de.equals(yo)) { d.visto = now; cambio = true; }
+        if (d != null && !d.baja && !de.equals(yo) && (red || cuando > d.visto)) { d.visto = red ? cuando : Math.max(d.visto, cuando); cambio = true; }
         if (cambio) guardar();
         return cambio;
+    }
+
+    /* ===== el buzón (por internet) ===== */
+
+    /** La dirección del hogar en el buzón: sale de la clave, así solo la conoce quien está en el hogar (las balizas no la dejan deducir). */
+    synchronized String buzonId() { return listo() ? hex(sha("miramas-buzon " + hogar + " " + B64.enc(clave))) : ""; }
+
+    /** Si esto cambia, tengo que volver a dejar lo mío: mi versión y las bajas que conozco. */
+    synchronized String digestMio() {
+        List<String> L = new ArrayList<>();
+        for (Miembro x : m.values()) if (x.mid.equals(yo) || x.baja) L.add(x.mid + ":" + x.v + ":" + (x.baja ? 1 : 0));
+        Collections.sort(L);
+        return hex(sha(String.join(",", L))).substring(0, 12);
+    }
+
+    /** ¿Ya publiqué algo (o hay alguna baja)? Si no, no hay nada que dejar. */
+    synchronized boolean tengoAlgo() {
+        for (Miembro x : m.values()) if ((x.mid.equals(yo) && x.v > 0) || x.baja) return true;
+        return false;
+    }
+
+    /** Lo que dejo en el buzón: todo lo que conozco, comprimido y cifrado (base64url). null si no estoy en un hogar. */
+    String paraBuzon() throws Exception {
+        String txt, aad;
+        synchronized (this) {
+            if (!listo()) return null;
+            txt = mensaje();
+            aad = VER_B + " " + hogar + " " + yo;
+        }
+        return B64.enc(cifrarB(gzip(txt.getBytes(StandardCharsets.UTF_8)), aad));
+    }
+
+    /** Lo que dejó otro en el buzón, a la hora del buzón. Devuelve si cambió algo (y avisa a la app). */
+    boolean deBuzon(String quien, String d, long cuando) {
+        String aad;
+        synchronized (this) {
+            if (!listo() || quien == null || quien.equals(yo)) return false;
+            aad = VER_B + " " + hogar + " " + quien;
+        }
+        String txt;
+        try { txt = new String(gunzip(descifrarB(B64.dec(d), aad)), StandardCharsets.UTF_8); } catch (Exception e) { return false; }
+        boolean c = fusionar(txt, cuando, quien);
+        if (c) avisar();
+        return c;
+    }
+
+    private static byte[] gzip(byte[] b) throws Exception {
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        try (GZIPOutputStream z = new GZIPOutputStream(o)) { z.write(b); }
+        return o.toByteArray();
+    }
+
+    private static byte[] gunzip(byte[] b) throws Exception {
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        try (GZIPInputStream z = new GZIPInputStream(new ByteArrayInputStream(b))) {
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = z.read(buf)) > 0) {
+                o.write(buf, 0, n);
+                if (o.size() > MAX) throw new Exception("largo");
+            }
+        }
+        return o.toByteArray();
     }
 
     /* ===== cifrado: AES-256-GCM con la clave del hogar ===== */
 
     byte[] cifrar(String txt) throws Exception {
-        byte[] k, iv = new byte[12];
         String h;
-        synchronized (this) { k = clave; h = hogar; }
+        synchronized (this) { h = hogar; }
+        return cifrarB(txt.getBytes(StandardCharsets.UTF_8), VER + " " + h);
+    }
+
+    String descifrar(byte[] b) throws Exception {
+        String h;
+        synchronized (this) { h = hogar; }
+        return new String(descifrarB(b, VER + " " + h), StandardCharsets.UTF_8);
+    }
+
+    private byte[] cifrarB(byte[] pt, String aad) throws Exception {
+        byte[] k, iv = new byte[12];
+        synchronized (this) { k = clave; }
         rnd.nextBytes(iv);
         Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
         c.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(k, "AES"), new GCMParameterSpec(128, iv));
-        c.updateAAD((VER + " " + h).getBytes(StandardCharsets.UTF_8));
-        byte[] ct = c.doFinal(txt.getBytes(StandardCharsets.UTF_8));
+        c.updateAAD(aad.getBytes(StandardCharsets.UTF_8));
+        byte[] ct = c.doFinal(pt);
         byte[] out = new byte[12 + ct.length];
         System.arraycopy(iv, 0, out, 0, 12);
         System.arraycopy(ct, 0, out, 12, ct.length);
         return out;
     }
 
-    String descifrar(byte[] b) throws Exception {
-        if (b.length < 12 + 16) throw new Exception("corto");
+    private byte[] descifrarB(byte[] b, String aad) throws Exception {
+        if (b == null || b.length < 12 + 16) throw new Exception("corto");
         byte[] k;
-        String h;
-        synchronized (this) { k = clave; h = hogar; }
+        synchronized (this) { k = clave; }
+        if (k == null) throw new Exception("sin clave");
         Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
         c.init(Cipher.DECRYPT_MODE, new SecretKeySpec(k, "AES"), new GCMParameterSpec(128, b, 0, 12));
-        c.updateAAD((VER + " " + h).getBytes(StandardCharsets.UTF_8));
-        return new String(c.doFinal(b, 12, b.length - 12), StandardCharsets.UTF_8);
+        c.updateAAD(aad.getBytes(StandardCharsets.UTF_8));
+        return c.doFinal(b, 12, b.length - 12);
     }
 
     private static void escribir(DataOutputStream o, byte[] b) throws Exception { o.writeInt(b.length); o.write(b); o.flush(); }

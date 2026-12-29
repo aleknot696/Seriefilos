@@ -61,6 +61,9 @@ def validar(c):
         E.append("mes: tiene que ser aaaa-mm")
     if not (_num(c.get("dolar")) and c["dolar"] > 0):
         E.append("dolar: tiene que ser un número mayor que 0")
+    # la dirección del buzón del hogar (la anota el workflow buzon.yml cuando lo publica)
+    if "buzon" in c and not (isinstance(c["buzon"], str) and re.match(r"^https://[\w.-]+(/[\w./-]*)?$", c["buzon"])):
+        E.append("buzon: tiene que ser una dirección https:// sin parámetros")
     if "rec" in c and not (_num(c["rec"]) and 0 <= c["rec"] <= 200):
         E.append("rec: tiene que ser un número entre 0 y 200")
 

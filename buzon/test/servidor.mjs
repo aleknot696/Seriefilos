@@ -1,0 +1,54 @@
+// Prueba del buzón contra un servidor andando: local (wrangler dev) o el publicado.
+// Uso: BASE=http://127.0.0.1:8787 node test/servidor.mjs
+const BASE = (process.env.BASE || "http://127.0.0.1:8787").replace(/\/$/, "");
+let mal = 0, n = 0;
+const ok = (nom, c, info) => { n++; if (!c) mal++; console.log((c ? "OK  " : "MAL ") + nom + (c ? "" : "  -> " + JSON.stringify(info).slice(0, 300))); };
+const hex = k => [...crypto.getRandomValues(new Uint8Array(k))].map(b => b.toString(16).padStart(2, "0")).join("");
+const H = hex(32), H2 = hex(32), A = hex(8), B = hex(8);
+/* la respuesta en texto: "MB1 <ahora>" y una línea por persona */
+const leer = t => { const L = t.trim().split("\n"), [v, ahora] = L[0].split(" ");
+  return { v, ahora: +ahora, m: L.slice(1).filter(Boolean).map(x => { const [m, t, d] = x.split(" "); return { m, t: +t, d }; }) }; };
+const get = async (h, q = "") => { const r = await fetch(`${BASE}/v1/${h}${q}`); const t = await r.text(); return [r.status, r.status === 200 ? leer(t) : t]; };
+const put = async (h, m, d) => { const r = await fetch(`${BASE}/v1/${h}/${m}`, { method: "PUT", body: d }); const t = (await r.text()).trim(); return [r.status, { t: +t, txt: t }]; };
+const hola = async (h, m) => { const r = await fetch(`${BASE}/v1/${h}/${m}/hola`, { method: "POST" }); const t = (await r.text()).trim(); return [r.status, { t: +t, txt: t }]; };
+const espera = ms => new Promise(r => setTimeout(r, ms));
+
+let r = await fetch(BASE + "/");
+ok("1 la raíz responde", r.status === 200 && (await r.text()).includes("Mirá+ buzón"));
+r = await fetch(BASE + "/v1/cualquiera");
+ok("2 una dirección que no es de un hogar: 404", r.status === 404);
+let [s, j] = await get(H);
+ok("3 hogar nuevo: vacío", s === 200 && j.v === "MB1" && j.m.length === 0 && j.ahora > 0, j);
+[s, j] = await put(H, A, "AAAA_bbb-ccc");
+const t1 = j.t;
+ok("4 dejo lo mío", s === 200 && t1 > 0, j);
+[s, j] = await get(H);
+ok("5 se lee", s === 200 && j.m.length === 1 && j.m[0].m === A && j.m[0].d === "AAAA_bbb-ccc" && j.m[0].t === t1, j);
+[s, j] = await get(H, "?desde=" + (t1 + 1));
+ok("6 desde después: no trae nada", j.m.length === 0, j);
+[s, j] = await get(H, "?desde=" + t1);
+ok("7 desde ese momento: lo trae", j.m.length === 1, j);
+await espera(20);
+[s, j] = await hola(H, A);
+ok("8 \"sigo acá\": la hora avanza", s === 200 && j.t > t1, j);
+[s, j] = await get(H);
+ok("9 y lo guardado no cambia", j.m[0].d === "AAAA_bbb-ccc" && j.m[0].t > t1, j);
+[s, j] = await hola(H, B);
+ok("10 \"sigo acá\" de alguien sin casillero: 404", s === 404, j);
+[s, j] = await put(H, A, "no+vale/esto");
+ok("11 texto con otros caracteres: 400", s === 400, j);
+[s, j] = await put(H, A, "x".repeat(1000001));
+ok("12 demasiado largo: 413", s === 413, j);
+[s, j] = await put(H, "no vale", "AAAA");
+ok("13 quién inválido: 400", s === 400, j);
+for (let i = 0; i < 15; i++) await put(H, hex(8), "AAAA");
+[s, j] = await put(H, hex(8), "AAAA");
+ok("14 más de 16 en un hogar: 409", s === 409, j);
+[s, j] = await put(H, A, "BBBB");
+ok("15 los que ya están siguen pudiendo dejar lo suyo", s === 200, j);
+[s, j] = await get(H2);
+ok("16 otro hogar no ve nada del primero", j.m.length === 0, j);
+[s, j] = await get(H);
+ok("17 el primero tiene sus 16", j.m.length === 16 && j.m.find(x => x.m === A).d === "BBBB", j.m.length);
+console.log(`RESULTADO: ${n - mal} de ${n}`);
+process.exit(mal ? 1 : 0);

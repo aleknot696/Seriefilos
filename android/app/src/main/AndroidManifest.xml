@@ -62,6 +62,7 @@
         <service android:name=".EstrenosMazo" android:exported="false" android:permission="android.permission.BIND_REMOTEVIEWS" />
         <activity android:name=".WidToque" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:noHistory="true" android:taskAffinity="" android:launchMode="singleInstance" />
         <service android:name=".EstrenosJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+        <service android:name=".HogarBuzonJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 
     <queries>

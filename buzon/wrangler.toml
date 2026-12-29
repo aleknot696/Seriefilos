@@ -1,0 +1,15 @@
+# El buzón del hogar de Mirá+: un Worker de Cloudflare con un Durable Object por hogar.
+# Lo publica el workflow .github/workflows/buzon.yml (con los secretos CLOUDFLARE_API_TOKEN y CLOUDFLARE_ACCOUNT_ID).
+name = "miramas-buzon"
+main = "src/index.js"
+compatibility_date = "2025-12-01"
+workers_dev = true
+
+[[durable_objects.bindings]]
+name = "HOGAR"
+class_name = "Hogar"
+
+# En el plan gratis solo se pueden usar Durable Objects con SQLite
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Hogar"]

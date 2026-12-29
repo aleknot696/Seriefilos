@@ -1,0 +1,66 @@
+name: Buzón del hogar (Cloudflare)
+
+# Publica el servidor del buzón (carpeta buzon/) en Cloudflare, lo prueba y anota su dirección en el catálogo:
+# la app la toma de ahí, sin necesidad de un APK nuevo.
+# Necesita los secretos CLOUDFLARE_API_TOKEN y CLOUDFLARE_ACCOUNT_ID. Sin ellos no hace nada (queda en verde).
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'buzon/**'
+      - '.github/workflows/buzon.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: buzon
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    env:
+      CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CF_CUENTA: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sin los secretos de Cloudflare no publico
+        if: env.CF_TOKEN == '' || env.CF_CUENTA == ''
+        run: echo "::notice::Faltan los secretos CLOUDFLARE_API_TOKEN y CLOUDFLARE_ACCOUNT_ID, así que no publico el buzón."
+
+      - uses: actions/setup-node@v4
+        if: env.CF_TOKEN != '' && env.CF_CUENTA != ''
+        with:
+          node-version: 22
+
+      - name: Publicar en Cloudflare
+        id: pub
+        if: env.CF_TOKEN != '' && env.CF_CUENTA != ''
+        working-directory: buzon
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          set -o pipefail
+          npx --yes wrangler@4 deploy 2>&1 | tee salida.txt
+          url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' salida.txt | head -1)
+          if [ -z "$url" ]; then echo "::error::No encontré la dirección del buzón en lo que dijo wrangler"; exit 1; fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Probar el buzón publicado
+        if: steps.pub.outputs.url != ''
+        run: |
+          sleep 10
+          BASE="${{ steps.pub.outputs.url }}" node buzon/test/servidor.mjs
+
+      - name: Anotar la dirección en el catálogo
+        if: steps.pub.outputs.url != ''
+        run: |
+          python3 scripts/buzon_catalogo.py "${{ steps.pub.outputs.url }}"
+          python3 scripts/validar_catalogo.py docs/catalogo.json www/catalogo.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/catalogo.json www/catalogo.json
+          git diff --cached --quiet || (git commit -m "Buzón del hogar: dirección en el catálogo" && git pull --rebase && git push)

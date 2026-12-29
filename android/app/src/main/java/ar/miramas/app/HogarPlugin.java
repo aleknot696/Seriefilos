@@ -10,6 +10,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 /**
  * El hogar visto desde la app: configurarlo, publicar lo mío, leer lo de los demás, sincronizar ahora,
  * salir, y escanear el QR para sumarse (con el lector de Google, que no pide permiso de cámara).
+ * Además del Wi-Fi, si la app manda la dirección del buzón, también por internet (ver HogarBuzonJob).
  */
 @CapacitorPlugin(name = "Hogar")
 public class HogarPlugin extends Plugin {
@@ -23,7 +24,7 @@ public class HogarPlugin extends Plugin {
     }
 
     @Override
-    protected void handleOnResume() { red().primerPlano(true); }
+    protected void handleOnResume() { red().primerPlano(true); HogarBuzonJob.programar(getContext(), 0); }
 
     @Override
     protected void handleOnPause() { red().primerPlano(false); }
@@ -33,6 +34,7 @@ public class HogarPlugin extends Plugin {
         try {
             red().n.config(call.getString("hogar"), call.getString("clave"), call.getString("yo"), call.getString("nombre", ""));
             red().revisar();
+            HogarBuzonJob.programar(getContext(), 0);
             call.resolve();
         } catch (Exception e) { call.reject("No pude configurar el hogar"); }
     }
@@ -41,6 +43,7 @@ public class HogarPlugin extends Plugin {
     public void publicar(PluginCall call) {
         Double v = call.getDouble("v");
         long q = red().n.publicar(v == null ? System.currentTimeMillis() : v.longValue(), call.getString("nombre", ""), call.getString("datos", ""));
+        if (q > 0) HogarBuzonJob.programar(getContext(), 4000);   // al buzón, un ratito después (si publica varias veces seguidas, va una sola)
         JSObject r = new JSObject();
         r.put("ok", q > 0);
         r.put("v", (double) q);
@@ -75,18 +78,33 @@ public class HogarPlugin extends Plugin {
         call.resolve();
     }
 
-    /** "Sincronizar ahora": unos segundos avisando seguido; devuelve con quiénes hablé. */
+    /** La dirección del buzón (sale del catálogo; "" lo apaga). */
+    @PluginMethod
+    public void buzon(PluginCall call) {
+        HogarBuzonJob.config(getContext(), call.getString("url", ""));
+        call.resolve();
+    }
+
+    /** "Sincronizar ahora": unos segundos avisando seguido por el Wi-Fi (ms 0: sin Wi-Fi) y una vuelta por el buzón;
+     *  devuelve con quiénes hablé por el Wi-Fi y si anduvo el buzón. */
     @PluginMethod
     public void sincronizar(final PluginCall call) {
-        final int ms = Math.max(2000, Math.min(20000, call.getInt("ms", 8000)));
+        int pedido = call.getInt("ms", 8000);
+        final int ms = pedido <= 0 ? 0 : Math.max(2000, Math.min(20000, pedido));
         new Thread(() -> {
             long t0 = System.currentTimeMillis();
             HogarRed r = red();
-            r.forzar(ms);
-            try { Thread.sleep(ms); } catch (InterruptedException e) { }
-            JSArray L = new JSArray();
-            for (HogarNucleo.Miembro x : r.n.miembros()) if (!x.mid.equals(r.n.yo()) && x.visto >= t0) L.put(x.mid);
+            if (ms > 0) r.forzar(ms);
             JSObject o = new JSObject();
+            if (!HogarBuzonJob.url(getContext()).isEmpty()) {
+                HogarBuzon.Res b = HogarBuzonJob.correr(getContext(), true);
+                o.put("buzon", b.ok);
+                o.put("nuevos", b.nuevos);
+            }
+            long falta = t0 + ms - System.currentTimeMillis();
+            if (falta > 0) try { Thread.sleep(falta); } catch (InterruptedException e) { }
+            JSArray L = new JSArray();
+            for (HogarNucleo.Miembro x : r.n.miembros()) if (!x.mid.equals(r.n.yo()) && x.visto >= t0 && ms > 0) L.put(x.mid);
             o.put("vistos", L);
             call.resolve(o);
         }, "hogar-ahora").start();
@@ -96,7 +114,7 @@ public class HogarPlugin extends Plugin {
     @PluginMethod
     public void baja(PluginCall call) {
         String mid = call.getString("mid", "");
-        if (!mid.isEmpty() && !mid.equals(red().n.yo())) { red().n.baja(mid, System.currentTimeMillis()); red().forzar(6000); }
+        if (!mid.isEmpty() && !mid.equals(red().n.yo())) { red().n.baja(mid, System.currentTimeMillis()); red().forzar(6000); HogarBuzonJob.programar(getContext(), 0); }
         call.resolve();
     }
 
@@ -108,12 +126,16 @@ public class HogarPlugin extends Plugin {
             HogarRed r = red();
             String yo = r.n.yo();
             if (avisar && r.n.listo() && !yo.isEmpty()) {
-                r.n.baja(yo, System.currentTimeMillis());
+                long t0 = System.currentTimeMillis();
+                r.n.baja(yo, t0);
                 r.forzar(4000);
-                try { Thread.sleep(4000); } catch (InterruptedException e) { }
+                if (!HogarBuzonJob.url(getContext()).isEmpty()) HogarBuzonJob.correr(getContext(), true);   // mi baja también al buzón
+                long falta = t0 + 4000 - System.currentTimeMillis();
+                if (falta > 0) try { Thread.sleep(falta); } catch (InterruptedException e) { }
             }
             r.n.salir();
             r.revisar();
+            HogarBuzonJob.olvidar(getContext());
             call.resolve();
         }, "hogar-salir").start();
     }
