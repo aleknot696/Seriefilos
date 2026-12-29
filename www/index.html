@@ -477,7 +477,16 @@ function planesArreglar(){let ch=false;D.subs.forEach(x=>{const sv=x.svc&&catS()
 function subInfo(x){if(x.svc){const sv=catS()[x.svc],p=planDe(sv,x.plan);return{n:sv?sv.n:x.svc,plan:p?p.n:x.plan,m:p?+p.m||0:0,mon:sv?sv.mon:'ARS',ok:!!p}}return{n:x.n,m:+x.m||0,mon:x.mon||'ARS',ok:true}}
 /* medio de pago: Meli+ hace descuento o la incluye, en cable o celular el precio es el de la factura; si la persona puso cuánto paga, manda eso */
 const viaReg=x=>x&&x.via&&x.svc?((((catS()[x.svc]||{}).via)||{})[x.via]||null):null;
-const viaEst=(x,v)=>{const r=viaReg(x);if(!r)return v;if(r.incl)return 0;if(+r.pct)return Math.round(v*(1-Math.min(100,+r.pct)/100));if(+r.m)return +r.m;return v};
+/* lo que figura en la web de la plataforma (w): sin impuestos, o solo con IVA si la plataforma lo muestra así (wIva).
+   Al pagar con tarjeta argentina se suman IVA, la percepción del 30% e Ingresos Brutos: el precio del catálogo (m) es ese total */
+const IVA=21;
+const planW=x=>{if(!x||!x.svc)return null;const sv=catS()[x.svc];if(!sv||sv.mon!=='ARS')return null;const p=planDe(sv,x.plan);return p&&+p.w>0&&+p.w<+p.m?{w:+p.w,m:+p.m,iva:!!+sv.wIva,n:sv.n}:null};
+/* Mercado Libre cobra el precio con IVA, sin la percepción del 30%: el descuento de Meli+ va sobre ese precio */
+const viaEst=(x,v)=>{const r=viaReg(x);if(!r)return v;if(r.incl)return 0;if(+r.pct){const W=x.via==='meli'?planW(x):null,b=W?(W.iva?W.w:W.w*(1+IVA/100)):v;return Math.round(b*(1-Math.min(100,+r.pct)/100))}if(+r.m)return +r.m;return v};
+/* al lado del precio: cuánto figura en la web (solo si la pagás directo, sin promo ni plan anual) */
+const webVa=x=>!!x&&(!x.via||x.via==='directo')&&!x.anual&&!(x.promo&&promoAct(x,nowK()));
+const webCab=x=>{const W=webVa(x)&&planW(x);return W?'<small class="subpr">'+fmt(W.w)+' en la web + impuestos</small>':''};
+function webNotaHTML(x){const W=webVa(x)&&planW(x);if(!W)return '';return '<p class="mut webnota" style="margin:6px 0 0;font-size:12.5px">En la web de '+esc(W.n)+' figura '+fmt(W.w)+(W.iva?', ya con IVA':'')+'. Acá ves '+fmt(W.m)+' porque al pagar con tarjeta se suman '+(W.iva?'':'el IVA, ')+'la percepción del 30% e Ingresos Brutos.</p>'}
 const viaM=x=>x&&x.via&&x.mVia!=null&&x.mVia!==''&&!isNaN(+x.mVia)?+x.mVia:null;
 const subBase=x=>{const i=subInfo(x);return toARS(i.m,i.mon)};
 const subFin=x=>{if(x.anual&&+x.anual.precio)return +x.anual.precio;if(x.via&&!x.anual){const m=viaM(x);return m!=null?m:viaEst(x,subBase(x))}return subBase(x)*(x.anual?12:1)};
@@ -849,7 +858,7 @@ function vPlataformas(){subVencidas();const cs=catS(),ids=Object.keys(cs).filter
   $('#hero').innerHTML='';
   /* "Otra" queda elegida solo si la elegiste vos (si el catálogo todavía no cargó, no se queda pegada) */if(!S.ns||(S.ns!=='otra'&&!cs[S.ns])||(S.ns==='otra'&&!S.nsU&&ids.length))S.ns=ids[0]||'otra';const sv=cs[S.ns],pls=sv?Object.keys(sv.planes||{}):[];if(sv&&!sv.planes[S.np])S.np=pls[0]||'';
   let h=D.subs.map((x,i)=>{const inf=subInfo(x),sv2=x.svc&&cs[x.svc],pr=subFinK(x),pa=subPaga(x),R_=subResumen(x,i),ab=S.subOpen===i||S.ofq===i||(S.bj&&S.bj.i===i)||(S.act&&S.act.i===i)||(S.pf&&S.pf.i===i);
-    const cab='<button type="button" class="ith subtg" data-subtg="'+i+'" aria-expanded="'+ab+'"><span class="mono" aria-hidden="true">'+esc(mono(x.svc,inf.n))+'</span><span class="subn"><b>'+esc(inf.n)+(inf.mon==='USD'?' <small class="mut">USD '+esc(String(inf.m).replace('.',','))+'</small>':'')+'</b>'+R_.promo+'</span><span class="price"'+(pa?'':' style="opacity:.5"')+'>'+fmt(pr)+'</span><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>';
+    const cab='<button type="button" class="ith subtg" data-subtg="'+i+'" aria-expanded="'+ab+'"><span class="mono" aria-hidden="true">'+esc(mono(x.svc,inf.n))+'</span><span class="subn"><b>'+esc(inf.n)+(inf.mon==='USD'?' <small class="mut">USD '+esc(String(inf.m).replace('.',','))+'</small>':'')+'</b>'+R_.promo+(R_.promo?'':webCab(x))+'</span><span class="price"'+(pa?'':' style="opacity:.5"')+'>'+fmt(pr)+'</span><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>';
     const res='<div class="subres"><span>'+R_.t+(hgOn()&&x.paga&&hgNom(x.paga)?' · '+(x.paga===D.hogar.yo?'a cargo tuyo':'a cargo de '+esc(hgNom(x.paga))):'')+'</span>'+(hgPuedo(x)?R_.b:'')+'</div>';
     if(!ab)return '<div class="it st-'+R_.e+'">'+cab+res+'</div>';
     const HGx=hgOn()&&hgHayPlats(),HGa=HGx&&hgRoles().yoAdm,yoP=HGx&&!HGa&&x.paga===D.hogar.yo;
@@ -857,16 +866,16 @@ function vPlataformas(){subVencidas();const cs=catS(),ids=Object.keys(cs).filter
     /* quien paga (sin administrar) anota todo lo de su plataforma; si se rota o se saca de la casa lo decide quien administra */
     const sinRot=t=>yoP?t.replace(/<label(?:(?!<\/label>)[\s\S])*?data-subrot=(?:(?!<\/label>)[\s\S])*?<\/label>/g,''):t;
     return '<div class="it st-'+R_.e+' open">'+cab+res+(yoP?'<p class="mut" style="margin:8px 0 0;font-size:14px">La pagás vos: acá anotás cuándo la activás o la das de baja, cómo la pagás, hasta cuándo está paga y las promos. Si se rota o se saca de la casa lo decide quien administra.</p>':'')+(HGa?'<label style="margin-top:6px">¿Quién paga?<select data-subpaga="'+i+'">'+hgRoles().pres.map(g=>'<option value="'+esc(g.mid)+'"'+(g.mid===x.paga?' selected':'')+'>'+esc(g.yo?g.n+' (vos)':g.n)+'</option>').join('')+(x.paga&&!hgRoles().pres.some(g=>g.mid===x.paga)?'<option value="" selected>Nadie (ya no está en el hogar)</option>':'')+'</select></label>':'')+
-     (x.svc?'<label style="margin-top:6px">Plan<select data-subplan="'+i+'">'+(sv2?Object.keys(sv2.planes).map(p=>'<option value="'+esc(p)+'"'+(p===x.plan?' selected':'')+'>'+esc(sv2.planes[p].n)+'</option>').join(''):'')+'</select></label>':manualHTML(x,i))+
+     (x.svc?'<label style="margin-top:6px">Plan<select data-subplan="'+i+'">'+(sv2?Object.keys(sv2.planes).map(p=>'<option value="'+esc(p)+'"'+(p===x.plan?' selected':'')+'>'+esc(sv2.planes[p].n)+'</option>').join(''):'')+'</select></label>'+webNotaHTML(x):manualHTML(x,i))+
      sinRot(rotHTML(x,i))+promoHTML(x,i)+(yoP?'':'<div class="sep"><button class="btn ghost sm quitar" data-delsub="'+i+'">Quitar plataforma</button></div>')+'</div>'}).join('');
   if(!D.subs.length)h='<div class="card empty">Todavía no cargaste plataformas.</div>';
   /* el total del mes ya está en Inicio: acá solo la aclaración de los precios */
-  else h+='<p class="mut" style="margin:12px 4px 0;font-size:12px">'+(CAT&&CAT.actualizado?'Precios de referencia en Argentina al '+esc(CAT.actualizado)+', con impuestos.':'Precios de referencia.')+'</p>';
+  else h+='<p class="mut" style="margin:12px 4px 0;font-size:12px">'+(CAT&&CAT.actualizado?'Precios de referencia en Argentina al '+esc(CAT.actualizado)+': lo que te cobra la tarjeta, con impuestos. Por eso casi siempre dan más que en la web de cada plataforma.':'Precios de referencia.')+'</p>';
   h=hgDupHTML()+hgSinPagaHTML()+fechasGPHTML()+h;
   if(hgOn()&&hgHayPlats()&&!hgRoles().yoAdm){const R0=hgRoles(),yoP=D.subs.filter(x=>x.paga===D.hogar.yo).map(x=>svcName(x.svc));return '<p class="hint hgplan">Las plataformas de la casa las decide quien administra'+(R0.A.size?' ('+esc(nombres([...R0.A].map(hgNom).filter(Boolean)))+')':'')+'.'+(yoP.length?' Vos pagás '+esc(nombres(yoP))+': te llegan sus avisos.':'')+'</p>'+h}
   if(!S.addPlat&&D.subs.length)h+='<button class="btn ghost addp" data-act="addplat">'+ico('plus',18)+'Activar plataforma</button>';else h+='<div class="card" style="margin-top:14px"><h2>Activar plataforma</h2><div class="form ancho" style="margin-top:10px"><label>Plataforma<select data-ns>'+ids.map(id=>'<option value="'+esc(id)+'"'+(id===S.ns?' selected':'')+'>'+esc(cs[id].n)+'</option>').join('')+'<option value="otra"'+(S.ns==='otra'?' selected':'')+'>Otra (la cargo a mano)</option></select></label>'+
    (S.ns==='otra'?'<label>Nombre<input data-nc="n" value="'+esc(S.nc.n)+'"></label><label>Precio por mes<input inputmode="decimal" data-nc="m" value="'+esc(S.nc.m)+'"></label><label>Moneda<select data-nc="mon"><option'+(S.nc.mon!=='USD'?' selected':'')+'>ARS</option><option'+(S.nc.mon==='USD'?' selected':'')+'>USD</option></select></label>'
-     :'<label>Plan<select data-np>'+pls.map(p=>'<option value="'+esc(p)+'"'+(p===S.np?' selected':'')+'>'+esc(sv.planes[p].n)+' · '+fmt(toARS(+sv.planes[p].m,sv.mon))+'</option>').join('')+'</select></label>')+
+     :'<label>Plan<select data-np>'+pls.map(p=>'<option value="'+esc(p)+'"'+(p===S.np?' selected':'')+'>'+esc(sv.planes[p].n)+' · '+fmt(toARS(+sv.planes[p].m,sv.mon))+'</option>').join('')+'</select></label><div id="npweb" style="grid-column:1/-1">'+webNotaHTML({svc:S.ns,plan:S.np})+'</div>')+
    (S.ns==='otra'?'<button class="btn" data-act="addsub">Agregar</button>':
      (altaUrl(S.ns)?'<button class="btn" data-act="altasub">Activar</button><p class="mut" style="margin:0;font-size:12.5px;grid-column:1/-1">Activar te lleva a la página de '+esc(sv.n)+' para suscribirte y la anoto como activada hoy.</p>':'')+
      '<p style="margin:10px 0 0;grid-column:1/-1"><b>Si ya la pagás:</b></p><label>¿Cómo la pagás?<select data-nrot><option value="rot"'+(S.nrot!=='fija'?' selected':'')+'>La roto según lo que veo</option><option value="fija"'+(S.nrot==='fija'?' selected':'')+'>Todos los meses, siempre (fija)</option></select></label>'+
@@ -3961,7 +3970,7 @@ V.addEventListener('input',e=>{const t=e.target,d=t.dataset;
   if(d.ssvc!=null){S.ssel.svc=t.value;return}
   if(d.nc){S.nc[d.nc]=t.value;if(d.nc==='mon')render();return}
   if(d.ns!=null){S.ns=t.value;S.nsU=1;S.np='';render();return}
-  if(d.np!=null){S.np=t.value;return}
+  if(d.np!=null){S.np=t.value;const el=$('#npweb');if(el)el.innerHTML=webNotaHTML({svc:S.ns,plan:S.np});return}
   if(d.bj!=null&&S.bj){S.bj.f=t.value;return}
   if(d.pf&&S.pf){S.pf[d.pf]=t.value;const x=D.subs[S.pf.i],el=$('#pfv');if(x&&el)el.innerHTML=pfVerdict(x);return}
   if(d.wv!=null){D.watch[+d.wv].visto=t.checked;save();render();return}

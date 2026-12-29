@@ -1,8 +1,8 @@
 {
- "actualizado": "01/12/2026",
+ "actualizado": "29/12/2026",
  "mes": "2026-12",
  "promosActualizado": "01/12/2026",
- "dolar": 1630,
+ "dolar": 1655,
  "rec": 51,
  "servicios": {
   "appletv": {
@@ -37,11 +37,13 @@
    "planes": {
     "fan": {
      "n": "Fan",
-     "m": 5199
+     "m": 7955,
+     "w": 5199
     },
     "megafan": {
      "n": "Mega Fan",
-     "m": 6099
+     "m": 9332,
+     "w": 6099
     }
    },
    "baja": {
@@ -102,15 +104,18 @@
    "planes": {
     "basico": {
      "n": "Básico con anuncios",
-     "m": 8942
+     "m": 15744,
+     "w": 10290
     },
     "estandar": {
      "n": "Estándar",
-     "m": 11604
+     "m": 20487,
+     "w": 13390
     },
     "platino": {
      "n": "Platino",
-     "m": 13903
+     "m": 24465,
+     "w": 15990
     }
    },
    "baja": {
@@ -141,15 +146,18 @@
    "planes": {
     "basico": {
      "n": "Básico",
-     "m": 13769
+     "m": 13769,
+     "w": 8999
     },
     "estandar": {
      "n": "Estándar",
-     "m": 22949
+     "m": 22949,
+     "w": 14999
     },
     "premium": {
      "n": "Premium",
-     "m": 30599
+     "m": 30599,
+     "w": 19999
     }
    },
    "baja": {
@@ -171,11 +179,13 @@
    "planes": {
     "estandar": {
      "n": "Estándar",
-     "m": 6862
+     "m": 8536,
+     "w": 6750
     },
     "premium": {
      "n": "Premium",
-     "m": 9555
+     "m": 11886,
+     "w": 9400
     }
    },
    "baja": {
@@ -197,7 +207,8 @@
    "cuenta": {
     "url": "https://www.paramountplus.com/account/",
     "nota": "En Suscripción y facturación está la fecha de la próxima renovación."
-   }
+   },
+   "wIva": 1
   },
   "prime": {
    "n": "Prime Video",
@@ -205,7 +216,8 @@
    "planes": {
     "unico": {
      "n": "Plan único",
-     "m": 7994
+     "m": 12239,
+     "w": 7999
     }
    },
    "baja": {

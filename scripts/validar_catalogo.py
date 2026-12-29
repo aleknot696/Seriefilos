@@ -94,6 +94,8 @@ def validar(c):
                 E.append(f"{r}.planes.{pid}.n: falta el nombre")
             if not (_num(p.get("m")) and p["m"] > 0):
                 E.append(f"{r}.planes.{pid}.m: el precio tiene que ser mayor que 0")
+            elif "w" in p and not (_num(p["w"]) and 0 < p["w"] < p["m"]):
+                E.append(f"{r}.planes.{pid}.w: el precio de la web tiene que ser mayor que 0 y menor que el precio con impuestos")
         b = v.get("baja")
         if b is not None:
             if not isinstance(b, dict):
@@ -108,6 +110,8 @@ def validar(c):
                 E.append(f"{r}.{q}: tiene que ser un objeto")
             elif "url" in o and not (isinstance(o["url"], str) and o["url"].startswith("https://")):
                 E.append(f"{r}.{q}.url: tiene que empezar con https://")
+        if "wIva" in v and v["wIva"] not in (0, 1):
+            E.append(f"{r}.wIva: tiene que ser 0 o 1")
         if "via" in v and not isinstance(v["via"], dict):
             E.append(f"{r}.via: tiene que ser un objeto")
     texto(S, "servicios")
