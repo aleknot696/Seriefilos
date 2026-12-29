@@ -62,11 +62,15 @@ public class TelesPlugin extends Plugin {
         call.resolve(r);
     }
 
-    /** Muestra el cartel de Android para dejar a Mirá+ sin restricciones de batería (o la pantalla de ajustes). */
+    /** Abre los ajustes de Android donde se deja la batería de Mirá+ "Sin restricciones": desde Android 12 es la
+     *  ficha de la app (Batería); antes, la lista de optimización de batería. No usa el cartel directo
+     *  (REQUEST_IGNORE_BATTERY_OPTIMIZATIONS): Google Play lo permite solo para chats, apps de seguridad o accesorios. */
     @PluginMethod
     public void bateriaPedir(PluginCall call) {
         try {
-            Intent i = new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:" + getContext().getPackageName()));
+            Intent i = android.os.Build.VERSION.SDK_INT >= 31
+                ? new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + getContext().getPackageName()))
+                : new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             getContext().startActivity(i);
         } catch (Exception e) {

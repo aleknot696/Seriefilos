@@ -1982,9 +1982,12 @@ async function regAsignar(w,min,t,sam,tv){let E=null;try{E=await epLoad(w.tvm)}c
   D.regHechos=(D.regHechos||[]).concat({id:uid(),wid:w.id,eps:hechos.map(e=>e.id),min,t,sam,tv,ult:'T'+hechos[hechos.length-1].s+'·E'+hechos[hechos.length-1].n,fin:aVuelven(w,E,false,'solo')||undefined});return true}
 /* batería: con "Optimizado" Android duerme el seguimiento de noche */
 let BAT=null;function batLeer(){if(!TL()||!TL().bateria)return;TL().bateria().then(r=>{const v=!!(r&&r.libre);if(v!==BAT){BAT=v;render()}}).catch(()=>{})}
-function batPedir(solo){if(!TL()||!TL().bateriaPedir)return;if(solo&&BAT!==false)return;TL().bateriaPedir().catch(()=>{});setTimeout(batLeer,4000)}
+/* abre los ajustes de Android (Play no deja usar el cartel directo); al activar el seguimiento solo se revisa: si hace falta, el aviso lo explica */
+function bat12(){const m=navigator.userAgent.match(/Android (\d+)/);return !m||+m[1]>=12}
+function batPaso(){return bat12()?'tocá <b>Batería</b> y elegí <b>Sin restricciones</b>':'elegí <b>Todas las apps</b>, buscá Mirá+ y marcá <b>No optimizar</b>'}
+function batPedir(solo){if(!TL()||!TL().bateriaPedir)return;if(solo){batLeer();return}TL().bateriaPedir().then(()=>toast(bat12()?'Tocá Batería y elegí “Sin restricciones”':'Buscá Mirá+ y marcá “No optimizar”'),()=>{});setTimeout(batLeer,4000)}
 addEventListener('focus',()=>setTimeout(batLeer,600));document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(batLeer,600)});
-function batAviso(){return BAT===false&&(S.reg&&S.reg.activo)?'<div class="alert urg"><p><b>Tu celular puede dormir el seguimiento de noche.</b> La batería de Mirá+ está en "Optimizada": dejala "Sin restricciones" para que no se pierda lo que ves.</p><div class="acts"><button class="btn sm" data-act="batpedir">Dejar sin restricciones</button></div></div>':''}
+function batAviso(){return BAT===false&&(S.reg&&S.reg.activo)?'<div class="alert urg"><p><b>Tu celular puede dormir el seguimiento de noche.</b> La batería de Mirá+ está en "Optimizada": dejala "Sin restricciones" para que no se pierda lo que ves. Con el botón te abro los ajustes: ahí '+batPaso()+'.</p><div class="acts"><button class="btn sm" data-act="batpedir">Abrir los ajustes de batería</button></div></div>':''}
 /* qué tele lo vio: la que vino con el dato o, en lo guardado antes de que se supiera, la única de ese tipo que hay conectada */
 function tvArt(h,may){const N={samsung:'Samsung',google:'Google TV',roku:'Roku'};let n=h&&h.tid&&tvIpDe(h.tid)?tvNomId(h.tid):N[h&&h.tv];if(!n){const c=[D.teleSam&&'Samsung',D.teleGtv&&'Google TV',D.teleRoku&&'Roku'].filter(Boolean);n=c.length===1?c[0]:''}
   const r=n?'la '+n:'la tele';return may?r[0].toUpperCase()+r.slice(1):r}
