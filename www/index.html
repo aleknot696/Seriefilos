@@ -878,8 +878,7 @@ function vPlataformas(){subVencidas();const cs=catS(),ids=Object.keys(cs).filter
      :'<label>Plan<select data-np>'+pls.map(p=>'<option value="'+esc(p)+'"'+(p===S.np?' selected':'')+'>'+esc(sv.planes[p].n)+' · '+fmt(toARS(+sv.planes[p].m,sv.mon))+'</option>').join('')+'</select></label><div id="npweb" style="grid-column:1/-1">'+webNotaHTML({svc:S.ns,plan:S.np})+'</div>')+
    (S.ns==='otra'?'<button class="btn" data-act="addsub">Agregar</button>':
      (altaUrl(S.ns)?'<button class="btn" data-act="altasub">Activar</button><p class="mut" style="margin:0;font-size:12.5px;grid-column:1/-1">Activar te lleva a la página de '+esc(sv.n)+' para suscribirte y la anoto como activada hoy.</p>':'')+
-     '<p style="margin:10px 0 0;grid-column:1/-1"><b>Si ya la pagás:</b></p><label>¿Cómo la pagás?<select data-nrot><option value="rot"'+(S.nrot!=='fija'?' selected':'')+'>La roto según lo que veo</option><option value="fija"'+(S.nrot==='fija'?' selected':'')+'>Todos los meses, siempre (fija)</option></select></label>'+
-     (S.nrot!=='fija'?'<label>Paga hasta<input type="date" data-nhasta min="'+today()+'" max="'+addD(today(),0,31)+'" value="'+esc(S.nhasta||'')+'"></label>'+(platDest({svc:S.ns},'fecha').url?'<p class="mut" style="margin:0;font-size:12.5px;grid-column:1/-1">Es la fecha del próximo cobro. <button type="button" class="tlink" style="margin:0" data-act="irfechanueva">¿Dónde la veo?</button></p>':''):'')+
+     '<p style="margin:10px 0 0;grid-column:1/-1"><b>Si ya la pagás:</b></p><label>Paga hasta<input type="date" data-nhasta min="'+today()+'" max="'+addD(today(),0,31)+'" value="'+esc(S.nhasta||'')+'"></label>'+(platDest({svc:S.ns},'fecha').url?'<p class="mut" style="margin:0;font-size:12.5px;grid-column:1/-1">Es la fecha del próximo cobro. <button type="button" class="tlink" style="margin:0" data-act="irfechanueva">¿Dónde la veo?</button></p>':'')+
      '<button class="btn ghost" data-act="addsub">Ya la pago, cargarla</button>')+'</div></div>';
   return h}
 /* dónde suscribirse a cada plataforma (el catálogo de internet puede traer otra dirección) */
@@ -3941,7 +3940,6 @@ V.addEventListener('input',e=>{const t=e.target,d=t.dataset;
   if(d.submon!=null){const x=D.subs[+d.submon];if(!x||x.svc)return;x.mon=t.value==='USD'?'USD':'ARS';save();render();return}
   if(d.actpr!=null&&S.act){S.act.pr=t.checked;render();return}
   if(d.actprf!=null&&S.act){const was=!!S.act.prf;S.act.prf=t.value;if(!was!==!t.value)render();return}
-  if(d.nrot!=null){S.nrot=t.value;render();return}
   if(d.ndia!=null){S.ndia=t.value;return}
   if(d.nhasta!=null){S.nhasta=t.value;return}
   if(d.subpaga!=null){const x=D.subs[+d.subpaga];if(!x)return;x.paga=t.value||undefined;save();render();toast(x.paga?'Listo: '+svcName(x.svc)+' la paga '+(x.paga===D.hogar.yo?'vos':hgNom(x.paga)):'Listo');return}
@@ -4118,8 +4116,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     case 'notifs':askNotifs();break;
     case 'addsub':{let msg='Plataforma agregada';if(S.ns==='otra'){if(!S.nc.n.trim()){toast('Poné el nombre');break}const v=S.nc.mon==='USD'?(parseFloat(String(S.nc.m).replace(',','.'))||0):pn(S.nc.m);C.subs.push({n:S.nc.n.trim(),m:v,mon:S.nc.mon});S.nc={n:'',m:'',mon:'ARS'};msg='Plataforma agregada: la pagás todos los meses'}
       else{if(C.subs.some(x=>x.svc===S.ns)){toast('Ya tenés '+catS()[S.ns].n);break}const o={svc:S.ns,plan:S.np};
-        if(S.nrot==='fija')msg='Plataforma agregada: la pagás todos los meses';
-        else{o.rot=true;const f=S.nhasta,v=+S.ndia;if(/^\d{4}-\d{2}-\d{2}$/.test(f||'')&&f>=today()&&f<=addD(today(),0,31)){o.alta=addD(f,-1);msg='Listo: la tenés paga hasta el '+fDM(f)+' y te aviso cuándo darte de baja'}else if(v>=1&&v<=31){o.renueva=v;msg='Listo: la rotás y te aviso cuándo darte de baja'}else msg='Listo. Decime hasta cuándo la tenés paga y armo bien el plan'}
+        {o.rot=true;const f=S.nhasta,v=+S.ndia;if(/^\d{4}-\d{2}-\d{2}$/.test(f||'')&&f>=today()&&f<=addD(today(),0,31)){o.alta=addD(f,-1);msg='Listo: la tenés paga hasta el '+fDM(f)+' y te aviso cuándo darte de baja'}else if(v>=1&&v<=31){o.renueva=v;msg='Listo: la rotás y te aviso cuándo darte de baja'}else msg='Listo. Decime hasta cuándo la tenés paga y armo bien el plan'}
         C.subs.push(o);if(o.rot&&!o.renueva&&!o.alta)S.subOpen=C.subs.length-1}
       D.intro=false;S.addPlat=false;S.ndia='';S.nhasta='';save();render();scheduleNotifs();toast(msg);break}
     case 'iralta':{if(d.svc)irAlta(d.svc);break}
