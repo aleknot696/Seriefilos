@@ -3346,7 +3346,7 @@ function vQR(){if(!QR.L.length&&!QR.busy)setTimeout(qrLoad,0);const n=QR.sel.siz
     '<div class="qrg">'+QR.L.map(z=>'<button type="button" class="qri'+(QR.sel.has(z.id)?' on':'')+'" data-qr="'+z.id+'" aria-pressed="'+QR.sel.has(z.id)+'"><img src="'+esc(z.img)+'" alt="" loading="lazy"><span>'+esc(z.n)+'</span><i><svg viewBox="0 0 24 24" width="62%" height="62%" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i></button>').join('')+'</div>'+
     (QR.busy?'<p class="mut" style="text-align:center">Cargando…</p>':QR.p<QR.tp?'<div class="acts" style="justify-content:center"><button class="btn ghost" data-act="qrmas">Ver más</button></div>':'')+
     '<p class="mut" style="font-size:13px;text-align:center">¿No está? Buscala arriba por el nombre.</p>')+
-    (S.ssel||S.sres||S.sbusy?'':'<div class="qrbar"><button class="btn" data-act="qrok"'+(n?'':' disabled')+'>'+(n?'Agregar '+pl(n,'serie'):'Elegí las series')+'</button></div>')}
+    (S.ssel||S.sres||S.sbusy||!n?'':'<div class="qrbar"><button class="btn" data-act="qrok">Agregar '+pl(n,'serie')+'</button></div>')}
 function proxLbl(x,larga){const P=x.prox||{};if(P.peli)return(larga?'La historia sigue en una película: ':'Película: ')+esc(P.t||'');return +x.ult?'Temporada '+esc(P.temp||+x.ult+1):'Estreno'}
 function vGrupos(L){const G={salio:[],fecha:[],conf:[],sin:[],term:[]},h=today();
   L.forEach(x=>{const P=x.prox;if(P&&P.estado==='terminada')G.term.push(x);else if(P&&P.f)(P.f<=h?G.salio:G.fecha).push(x);else if(P)G.conf.push(x);else G.sin.push(x)});
