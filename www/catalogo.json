@@ -1,5 +1,5 @@
 {
- "actualizado": "29/12/2026",
+ "actualizado": "30/12/2026",
  "mes": "2026-12",
  "promosActualizado": "01/12/2026",
  "dolar": 1655,
@@ -62,7 +62,8 @@
    "cuenta": {
     "url": "https://www.crunchyroll.com/account/membership",
     "nota": "En Información de membresía está la fecha de renovación."
-   }
+   },
+   "anual": 1
   },
   "disney": {
    "n": "Disney+",
@@ -74,11 +75,13 @@
     },
     "estandar": {
      "n": "Estándar",
-     "m": 15599
+     "m": 15999,
+     "a": 129999
     },
     "premium": {
      "n": "Premium",
-     "m": 23999
+     "m": 23999,
+     "a": 199999
     }
    },
    "baja": {
@@ -97,7 +100,8 @@
    "cuenta": {
     "url": "https://www.disneyplus.com/account",
     "nota": "En Cuenta, tocá tu plan en Suscripción: ahí está la próxima fecha de facturación."
-   }
+   },
+   "anual": 1
   },
   "hbo": {
    "n": "HBO Max",
@@ -106,17 +110,20 @@
     "basico": {
      "n": "Básico con anuncios",
      "m": 15744,
-     "w": 10290
+     "w": 10290,
+     "a": 132011
     },
     "estandar": {
      "n": "Estándar",
      "m": 20487,
-     "w": 13390
+     "w": 13390,
+     "a": 172403
     },
     "platino": {
      "n": "Platino",
      "m": 24465,
-     "w": 15990
+     "w": 15990,
+     "a": 205451
     }
    },
    "baja": {
@@ -139,7 +146,8 @@
    "cuenta": {
     "url": "https://www.hbomax.com/subscription",
     "nota": "En Suscripción está la fecha de tu próximo pago."
-   }
+   },
+   "anual": "cuotas"
   },
   "netflix": {
    "n": "Netflix",
@@ -209,7 +217,8 @@
     "url": "https://www.paramountplus.com/account/",
     "nota": "En Suscripción y facturación está la fecha de la próxima renovación."
    },
-   "wIva": 1
+   "wIva": 1,
+   "anual": 1
   },
   "prime": {
    "n": "Prime Video",
