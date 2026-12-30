@@ -3,8 +3,8 @@ package ar.miramas.app;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
-import android.os.VibrationEffect;
-import android.os.Vibrator;
+import android.view.HapticFeedbackConstants;
+import android.view.View;
 import android.net.wifi.WifiManager;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -91,16 +91,21 @@ public class TelesPlugin extends Plugin {
         call.resolve(r);
     }
 
-    /** Vibración corta al tocar: la del WebView (navigator.vibrate) en muchos celulares no se siente. */
+    /** Vibración corta al tocar: la del sistema (la misma de los botones de Android), así respeta si el usuario
+     *  apagó la vibración al tocar en el teléfono. La del WebView (navigator.vibrate) en muchos celulares no se siente. */
     @PluginMethod
     public void vibrar(PluginCall call) {
+        final int ms = call.getInt("ms", 12);
         try {
-            Vibrator v = (Vibrator) getContext().getSystemService(Context.VIBRATOR_SERVICE);
-            if (v == null || !v.hasVibrator()) { call.resolve(); return; }
-            int ms = call.getInt("ms", 12);
-            if (Build.VERSION.SDK_INT >= 29) v.vibrate(VibrationEffect.createPredefined(ms <= 10 ? VibrationEffect.EFFECT_TICK : ms <= 15 ? VibrationEffect.EFFECT_CLICK : VibrationEffect.EFFECT_HEAVY_CLICK));
-            else if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createOneShot(Math.max(25, ms * 2), VibrationEffect.DEFAULT_AMPLITUDE));
-            else v.vibrate(Math.max(25, ms * 2));
+            getActivity().runOnUiThread(() -> {
+                try {
+                    View v = getBridge().getWebView();
+                    int c = ms <= 10 ? HapticFeedbackConstants.CLOCK_TICK
+                        : ms <= 15 ? (Build.VERSION.SDK_INT >= 23 ? HapticFeedbackConstants.CONTEXT_CLICK : HapticFeedbackConstants.VIRTUAL_KEY)
+                        : (Build.VERSION.SDK_INT >= 30 ? HapticFeedbackConstants.CONFIRM : HapticFeedbackConstants.LONG_PRESS);
+                    if (v != null) v.performHapticFeedback(c);
+                } catch (Exception e) { }
+            });
         } catch (Exception e) { }
         call.resolve();
     }
