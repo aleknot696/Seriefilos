@@ -1,0 +1,34 @@
+name: Te sobran (series por plataforma)
+
+# Una vez por semana arma docs/sobran/<plataforma>.json: todas las series de cada plataforma en
+# Argentina, con cuántos capítulos tienen. "Te sobran X días" las usa para mostrar todas las que entran.
+# Si TMDB no responde o trae muchas menos que antes, deja la lista anterior y el workflow falla (llega el mail).
+on:
+  schedule:
+    - cron: "23 8 * * 2"   # martes 5:23 en Argentina
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sobran:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Armar las listas
+        id: armar
+        continue-on-error: true
+        env:
+          TMDB_KEY: ${{ secrets.TMDB_KEY }}
+        run: python3 scripts/sobran.py
+      - name: Guardar si cambió
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/sobran
+          git diff --cached --quiet || (git commit -m "Te sobran: listas de series actualizadas desde TMDB" && git pull -q --rebase && git push)
+      - name: Avisar si alguna plataforma falló
+        if: steps.armar.outcome == 'failure'
+        run: exit 1
