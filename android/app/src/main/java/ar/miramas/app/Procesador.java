@@ -56,6 +56,13 @@ public class Procesador {
         return b;
     }
 
+    /** La tele la comparten varios del hogar: lo que se ve ahí se pregunta. */
+    static boolean compartida(JSONObject D, String k) {
+        JSONArray c = D.optJSONArray("comp");
+        for (int i = 0; c != null && i < c.length(); i++) if (k.equals(c.optString(i))) return true;
+        return false;
+    }
+
     /** De qué tele es la sesión: su identificador (o, en las guardadas antes de que hubiera varias teles, la marca). */
     static String clave(JSONObject s) {
         String t = s.optString("tid", "");
@@ -137,8 +144,10 @@ public class Procesador {
                 }
                 if (serie == 0) continue;
                 long min = Math.round(serie / 60000.0);
+                /* una tele compartida en el hogar: no se anota sola, se pregunta de quién era */
+                boolean comp = compartida(D, clave(s));
                 /* películas pendientes en esa plataforma: un rato largo y seguido es la película */
-                JSONObject peli = peliDe(D, svc);
+                JSONObject peli = comp ? null : peliDe(D, svc);
                 if (peli != null) {
                     long largo = 0;
                     for (int k = 0; k < TS.length(); k++) largo = Math.max(largo, TS.getJSONArray(k).getLong(1) - TS.getJSONArray(k).getLong(0));
@@ -156,7 +165,7 @@ public class Procesador {
                         continue;
                     }
                 }
-                JSONObject w = unica(D, svc);
+                JSONObject w = comp ? null : unica(D, svc);
                 JSONArray eps = w != null ? w.optJSONArray("eps") : null;
                 long mm = 0;
                 if (w != null && eps != null && eps.length() > 0) mm = sam ? samMin(D, eps, min) : min;

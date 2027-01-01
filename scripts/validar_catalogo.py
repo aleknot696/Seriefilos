@@ -99,6 +99,8 @@ def validar(c):
                 E.append(f"{r}.planes.{pid}.m: el precio tiene que ser mayor que 0")
             elif "w" in p and not (_num(p["w"]) and 0 < p["w"] < p["m"]):
                 E.append(f"{r}.planes.{pid}.w: el precio de la web tiene que ser mayor que 0 y menor que el precio con impuestos")
+            if "p" in p and not (isinstance(p["p"], int) and not isinstance(p["p"], bool) and 1 <= p["p"] <= 10):
+                E.append(f"{r}.planes.{pid}.p: las pantallas a la vez tienen que ser un número entero de 1 a 10")
             if "a" in p:
                 if not (_num(p.get("m")) and _num(p["a"]) and p["m"] < p["a"] < 12 * p["m"]):
                     E.append(f"{r}.planes.{pid}.a: el precio anual tiene que ser mayor que un mes y menor que 12")
@@ -125,6 +127,28 @@ def validar(c):
         if "via" in v and not isinstance(v["via"], dict):
             E.append(f"{r}.via: tiene que ser un objeto")
     texto(S, "servicios")
+
+    # ---------- lo que se va del catálogo (lo cargamos cada mes de lo que publican los medios) ----------
+    SV = c.get("seVan")
+    if SV is not None:
+        if not isinstance(SV, dict) or not isinstance(SV.get("l"), list):
+            E.append("seVan: tiene que ser un objeto con la lista en \"l\"")
+        else:
+            if not FECHA_AR.match(str(SV.get("actualizado", ""))):
+                E.append("seVan.actualizado: tiene que ser dd/mm/aaaa")
+            for i, o in enumerate(SV["l"]):
+                r = f"seVan.l[{i}]"
+                if not isinstance(o, dict):
+                    E.append(f"{r}: tiene que ser un objeto"); continue
+                if o.get("svc") not in S:
+                    E.append(f"{r}.svc: no es una plataforma del catálogo")
+                if not (isinstance(o.get("t"), str) and o["t"].strip()):
+                    E.append(f"{r}.t: falta el título")
+                if not (isinstance(o.get("f"), str) and _fecha(o["f"])):
+                    E.append(f"{r}.f: tiene que ser una fecha aaaa-mm-dd")
+                if "a" in o and not (isinstance(o["a"], list) and all(isinstance(x, str) and x.strip() for x in o["a"])):
+                    E.append(f"{r}.a: tiene que ser una lista de títulos")
+            texto(SV, "seVan")
 
     # ---------- deportes ----------
     D = c.get("deportes", [])

@@ -125,6 +125,21 @@ s{color:var(--mut);font-weight:400}
 .eps label{flex-direction:row;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line);color:var(--ink);font-size:15px}
 .eps label:first-child{border-top:0}.eps label span{flex:1}.eps label small{color:var(--mut);font-size:13px}.eps label.fut span{color:var(--mut)}
 .eps input{width:22px;height:22px;min-height:0;margin:0;flex:none;padding:0}
+.detcorte{display:flex;gap:8px;align-items:flex-start;margin:12px 2px 0;font-size:14px;line-height:1.45;color:#d4d4d8}.detcorte svg{flex:none;margin-top:1px;color:var(--amb)}.detcorte.mal svg,.detcorte.mal b{color:var(--bad)}
+.temps{margin-top:14px;padding:0 14px 0 6px}.tmp{border-top:1px solid var(--line)}.tmp:first-child{border-top:0}.tmpc{display:flex;align-items:center;gap:4px}
+.tcirc{flex:none;width:44px;height:52px;display:flex;align-items:center;justify-content:center;background:none;border:0;padding:0;min-height:0}
+.tnom{flex:1;display:flex;align-items:center;gap:8px;min-height:52px;background:none;border:0;padding:0;color:var(--ink);text-align:left;font:inherit}.tnom b{font-size:16px}.tnom small{margin-left:auto;color:var(--mut);font-size:13px;text-align:right}.tnom .chev{flex:none;color:var(--mut);transition:transform .15s}.tmp.ab .tnom .chev{transform:rotate(180deg)}
+.tmp .eps{margin-left:48px;padding-bottom:4px}
+.pantl{display:flex;align-items:center;gap:8px;margin:10px 0 0;font-size:14px;color:#d4d4d8}.pantl svg{color:var(--mut)}
+.pantsug{margin-top:10px;padding:12px 14px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}.pantsug p{margin:6px 0 0;font-size:14px;line-height:1.45;color:var(--mut)}.pantsug p b{color:var(--ok)}
+.seg.tvquien{margin:10px 0 6px;width:100%}
+.gi b.seva{color:var(--amb)}
+.cuentas{padding:14px 16px 16px;margin-bottom:12px}.cuhd{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:4px}.cuhd span,.cuhd2{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}.cuhd b{font-family:var(--disp);font-size:16px}
+.curow{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:10px 0;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);text-align:left;font:inherit}
+.cut{flex:1;min-width:0}.cut b{display:block;font-size:15px}.cut small,.cuc small{display:block;margin-top:2px;font-size:12.5px;line-height:1.35;color:var(--mut)}.cuc{text-align:right}.cuc b{font-size:15px}
+.cuhd2{margin:12px 0 2px}.cutr{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.cutr.ok .cut{opacity:.6}
+.cuedit{padding:4px 0 12px 48px}.cuq{margin:4px 0 4px;font-weight:700;font-size:14.5px}.curad{display:flex;flex-direction:row;gap:10px;align-items:flex-start;padding:8px 0;color:var(--ink)}.curad input{width:20px;height:20px;min-height:0;margin:2px 0 0;accent-color:var(--amb)}.curad b{display:block;font-size:14.5px}.curad small{display:block;font-size:12.5px;color:var(--mut);line-height:1.35}
+.cuchips{display:flex;flex-wrap:wrap;gap:8px}.cuchip{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--ink);font:inherit;font-weight:600}.cuchip[aria-pressed=true]{border-color:var(--amb)}
 .dsec{margin-bottom:18px}.dsec .hint{margin:2px 0 10px}
 .dsec .hrow>div{width:132px}.cfil{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 12px}.cfil .w{grid-column:1/-1}.cgrid>div>a{display:block;color:inherit;text-decoration:none}.dnom{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:6px;font-size:13px;line-height:1.25;font-weight:700;color:var(--ink);word-break:break-word}.cgrid .meta{display:flex;align-items:flex-start;justify-content:space-between;gap:4px;margin-top:6px}
 .hrow{display:flex;gap:10px;overflow-x:auto;margin:0 -16px;padding:0 16px 4px;scrollbar-width:none}.hrow>div{width:104px;flex:none}
@@ -567,6 +582,26 @@ function dQuitar(v){const k=v[0],id=+v.slice(1);let w=D.watch.find(z=>!z.visto&&
   toast('Saqué “'+w.t+'” de tu lista','Deshacer',()=>{if(!D[L].includes(w))D[L].splice(Math.min(i,D[L].length),0,w);save();render();scheduleNotifs()})}
 function cheapest(svc){const sv=catS()[svc];if(!sv)return 0;const v=Object.values(sv.planes||{}).map(p=>toARS(+p.m||0,sv.mon)).filter(v=>v>0);return v.length?Math.min(...v):0}
 const svcName=svc=>svc&&catS()[svc]?catS()[svc].n:(svc?svc:'Otra plataforma');
+/* pantallas a la vez de cada plan (el catálogo las trae en p; sin el dato no se avisa nada). No cambia el plan: solo sugiere y avisa */
+const planAnuncios=p=>/anuncio/i.test((p&&p.n)||'');
+const planPant=(svc,pid)=>{const sv=catS()[svc],p=sv&&planDe(sv,pid);return(p&&+p.p)||0};
+/* si la mirás solo: el plan más barato con menos pantallas (sin pasarte a uno con anuncios si hoy no los tenés) */
+function pantMenos(x){const sv=x&&x.svc&&catS()[x.svc];if(!sv||!sv.planes)return null;const cur=planDe(sv,x.plan);if(!cur||!(+cur.p>1))return null;
+  const L=Object.entries(sv.planes).filter(([k,p])=>+p.p>=1&&+p.p<+cur.p&&+p.m<+cur.m&&(planAnuncios(cur)||!planAnuncios(p))).sort((a,b)=>+a[1].m-+b[1].m);
+  return L.length?{k:L[0][0],p:L[0][1],ah:toARS(+cur.m-+L[0][1].m,sv.mon)}:null}
+function pantHTML(x,i){if(!x||!x.svc)return '';const n=planPant(x.svc,x.plan);if(!n)return '';
+  let h='<p class="pantl">'+ico('tele',16)+pl(n,'pantalla')+' a la vez</p>';const M=!hgOn()&&!x.pantOtros&&pantMenos(x),N=esc(svcName(x.svc));
+  if(M)h+='<div class="pantsug"><b>¿Alguien más mira tu '+N+'?</b><p>Si la mirás solo, te alcanza el '+esc(M.p.n)+': '+pl(+M.p.p,'pantalla')+' a la vez'+(+M.p.p<2?' y menos calidad de imagen':'')+'. Ahorrás <b>'+fmt(M.ah)+' por mes</b>.</p><div class="acts"><button type="button" class="btn sm" data-pantsolo="'+i+'">Solo yo: pasarme al '+esc(M.p.n)+'</button><button type="button" class="btn ghost sm" data-pantotros="'+i+'">La usan otros también</button></div><p class="mut" style="margin:8px 0 0;font-size:13px">Si te pasás, cambialo también en '+N+'.</p></div>';
+  return h}
+/* en el hogar: dos o más van a tener la misma plataforma a la vez y el plan deja mirar en menos pantallas */
+function pantCasa(){if(!hgOn()||!hgConOtros())return [];let P=[];try{P=planCalc().pasos||[]}catch(e){return []}const out=[],vis=new Set(),hoy=today();
+  P.forEach(p=>{if(!p.svc||vis.has(p.svc)||!p.quien||p.quien.length<2||(D.pantOk||{})[p.svc])return;const fin=p.finish||p.fin;if(fin&&fin<hoy)return;
+    const sv=catS()[p.svc];if(!sv||!sv.planes)return;const x=D.subs.find(z=>z.svc===p.svc),pk=x?x.plan:Object.keys(sv.planes).sort((a,b)=>+sv.planes[a].m-+sv.planes[b].m)[0],cur=planDe(sv,pk),n=(cur&&+cur.p)||0;
+    if(!n||n>=p.quien.length)return;vis.add(p.svc);
+    const mj=Object.entries(sv.planes).filter(([k,q])=>+q.p>=p.quien.length&&+q.m>+cur.m&&(planAnuncios(cur)||!planAnuncios(q))).sort((a,b)=>+a[1].m-+b[1].m)[0];
+    out.push({svc:p.svc,x,quien:p.quien,ini:p.start,fin,cur,n,mej:mj?{k:mj[0],p:mj[1],mas:toARS(+mj[1].m-+cur.m,sv.mon)}:null})});return out}
+function pantCasaHTML(){return pantCasa().map(c=>{const N=esc(svcName(c.svc)),adm=hgRoles().yoAdm;
+  return '<div class="alert"><p><b>'+esc(nombres(c.quien))+' van a tener '+N+' a la vez</b>'+(c.ini&&c.fin?' (del '+fDM(c.ini>today()?c.ini:today())+' al '+fDM(c.fin)+')':'')+'. El '+esc(c.cur.n)+' deja mirar en '+pl(c.n,'pantalla')+': si miran al mismo tiempo, una de las teles se corta.'+(c.mej?' El '+esc(c.mej.p.n)+' permite '+c.mej.p.p+' y cuesta <b>'+fmt(c.mej.mas)+' más por mes</b>.':'')+(c.mej&&!c.x?' Cuando la activen, elijan el '+esc(c.mej.p.n)+'.':c.mej&&!adm?' El plan lo cambia quien administra el hogar.':'')+'</p><div class="acts">'+(c.mej&&c.x&&adm?'<button type="button" class="btn sm" data-pantsub="'+esc(c.svc)+'|'+esc(c.mej.k)+'">Pasar al '+esc(c.mej.p.n)+'</button>':'')+'<button type="button" class="btn ghost sm" data-pantok="'+esc(c.svc)+'">No miramos a la vez</button></div></div>'}).join('')}
 
 /* ===== series (TVmaze) ===== */
 const TVM='https://api.tvmaze.com';
@@ -683,7 +718,7 @@ function notifPlan(){const out=[],now=Date.now(),at=(f,h)=>{const d=dObj(f);d.se
     if(x.promo&&!x.baja&&notiOn('promos')&&hgYoPago(x.svc)&&!(()=>{try{const b=bajaInfo(x);return b&&b.corte&&b.corte.slice(0,7)<=addM(promoFin(x),1)}catch(e){return false}})()){const fk=promoFin(x);add('p'+nm+fk,fk+'-01',x.promo.ret?'Termina tu descuento de '+nm:'Termina tu promo de '+nm,'Desde '+labF(addM(fk,1))+' vuelve a '+fmt(subFin(x))+' por mes.'+(x.promo.ret?' Si te toca darte de baja, probá: capaz te lo ofrecen otra vez.':''),{hash:'plataformas'})}});
   {const hm=horaAviso().split(':').map(Number);if(notiOn('bajas'))out.unshift(...bajaNotifs(now,f=>{const d=dObj(f);d.setHours(hm[0],hm[1],0,0);return d}));if(notiOn('depTemp'))out.unshift(...depNotifs(now,f=>{const d=dObj(f);d.setHours(hm[0],hm[1],0,0);return d}))}
   if(notiOn('depPart'))out.unshift(...depEvNotifs(now));try{hgNotifs(addH)}catch(e){}if(notiOn('hab'))out.push(...habNotifs(now));
-  try{pelNotifs(add,planCalc())}catch(e){}
+  try{pelNotifs(add,planCalc())}catch(e){} try{if(notiOn('plan'))seVaAvisos().forEach(a=>{const f0=addD(a.e.f,0,-5),f=f0<today()?today():f0,dd=entreD(f,a.e.f);addH('seva'+a.w.id+a.e.f,f,(dd>0?'Faltan '+pl(dd,'día')+': ':'Hoy: ')+a.w.t+' se va de '+svcName(a.w.svc),'El '+fDM(a.e.f)+' deja el catálogo. Tocá para verla antes.',{hash:'inicio'})})}catch(e){}
   return planNotifs(now).concat(notiOn('anual')?anualNotifs(now):[],out).sort((a,b)=>+new Date(a.schedule.at)-+new Date(b.schedule.at)).slice(0,60)}
 /* Avisos del plan: a la hora que eligió el usuario */
 function hoyAbrir(){S.hoy=1;S.hoyN={};if(location.hash==='#hoy')render();else location.hash='hoy'}
@@ -734,6 +769,8 @@ async function askNotifs(){if(!LN){toast('Las notificaciones funcionan en la app
 
 /* ===== vistas ===== */
 function alerts(){const al=regAlerts().concat(planAlerts(),depAlerts()),k=nowK(),av=+D.avisoEstreno||7;
+  try{const pc=pantCasaHTML();if(pc)al.push(pc)}catch(e){}
+  try{const sv=seVaHTML();if(sv)al.push(sv)}catch(e){}
   al.unshift(...bajaAlerts());
   D.subs.forEach(x=>{if(!x.baja||retActivo(x)||cortePlan(x.svc))return;const f=subCorte(x);if(!f||(x.bajaSF&&!x.hasta))return;const d=dias(f);if(d<0||d>(+D.aviso||7))return;const pw=pend(x.svc);if(!pw.length)return;
     const tl=pw.slice(0,3).map(w=>esc(w.t)+(w.prog&&w.prog.t>w.prog.v?' ('+pl(w.prog.t-w.prog.v,'episodio')+')':'')).join(', ')+(pw.length>3?' y '+(pw.length-3)+' más':'');const pc=pw.find(w=>w.img)||pw[0];
@@ -836,6 +873,53 @@ function hgDupHTML(){const H=D.hogar;if(!H||!(H.un||!H.creo)||!Array.isArray(H.m
   return H.mis.filter(x=>x.svc&&!x.pausa&&!x.baja&&!ok[x.svc]&&D.subs.some(y=>y.svc===x.svc&&!y.pausa&&y.paga&&y.paga!==H.yo)).map(x=>{const y=D.subs.find(z=>z.svc===x.svc),c=x.rot&&x.alta?subCorte(x):x.rot&&x.renueva?proxRenov(x,today()):'';
     return '<div class="alert"><p><b>Antes de entrar pagabas '+esc(svcName(x.svc))+' por tu cuenta, y en la casa ya está</b> (la paga '+esc(hgNom(y.paga)||'otra persona')+'). Si van a usar la de la casa, date de baja de la tuya'+(c&&c>=today()?' antes del '+fDM(c):'')+'.</p><div class="acts"><button class="btn ghost sm" data-act="dupok" data-svc="'+esc(x.svc)+'">Entendido</button></div></div>'}).join('')}
 /* para quien administra: plataformas que pagaba alguien que se fue del hogar */
+/* ===== Cuentas del hogar: cada uno le paga a quien paga lo que ve, y entre dos se compensa. La app no mueve plata: solo hace las cuentas ===== */
+function cuVen(svc,k){const H=D.hogar,V=new Set(),i0=k+'-01',i1=addD(i0,1,-1);
+  try{(planCalc().pasos||[]).forEach(p=>{if(p.svc!==svc||!p.start||p.start>i1||(p.finish||p.fin||p.start)<i0)return;(p.it||[]).forEach(w=>V.add(w&&w.aj&&w.aj.mid?w.aj.mid:H.yo))})}catch(e){}
+  hgRoles().pres.forEach(g=>{const W=g.yo?D.watch:((g.z&&g.z.d&&g.z.d.w)||[]);if(W.some(w=>w&&!w.visto&&w.svc===svc&&w.ahora))V.add(g.mid)});return V}
+function cuentas(k){k=k||nowK();if(!hgOn()||!hgHayPlats())return null;const R=hgRoles(),ids=R.pres.map(g=>g.mid);if(ids.length<2)return null;const P=[];
+  D.subs.forEach(x=>{if(!x.svc||!x.paga||!ids.includes(x.paga)||!subPaga(x,k))return;const pr=Math.round(subFinK(x,k));if(!(pr>0))return;const rep=x.rep||'ve';let en;
+    if(rep==='paga')en=[x.paga];else if(rep==='igual')en=ids.slice();else{const v=cuVen(x.svc,k);en=ids.filter(m=>v.has(m));if(!en.length)en=ids.slice()}
+    if(rep!=='paga')Object.entries((x.repMes&&x.repMes[k])||{}).forEach(([m,on])=>{if(!ids.includes(m))return;if(on&&!en.includes(m))en.push(m);if(!on)en=en.filter(z=>z!==m)});
+    if(!en.length)en=[x.paga];P.push({x,svc:x.svc,pr,paga:x.paga,en,rep,c:pr/en.length})});
+  if(!P.length)return null;const deb={},por={};
+  P.forEach(p=>p.en.forEach(m=>{if(m===p.paga)return;const kk=m+'>'+p.paga;deb[kk]=(deb[kk]||0)+p.c;(por[kk]=por[kk]||[]).push(svcName(p.svc))}));
+  const T=[],vis=new Set();Object.keys(deb).forEach(kk=>{const[a,b]=kk.split('>'),par=[a,b].sort().join('|');if(vis.has(par))return;vis.add(par);const n=(deb[a+'>'+b]||0)-(deb[b+'>'+a]||0),de=n>0?a:b,aa=n>0?b:a,m=Math.round(Math.abs(n));
+    if(m>0)T.push({de,a:aa,m,mas:por[de+'>'+aa]||[],menos:por[aa+'>'+de]||[],key:k+'|'+de+'|'+aa+'|'+m})});
+  return{k,P,T,ids,tot:P.reduce((s2,p)=>s2+p.pr,0)}}
+const cuYo=m=>m===D.hogar.yo,cuN=m=>cuYo(m)?'vos':hgNom(m)||'Alguien';
+const cuListo=key=>hgRoles().pres.some(g=>((g.yo?D.hogar.cu:g.hg&&g.hg.cu)||{})[key]);
+function cuEntre(p,ids){if(p.en.length===ids.length&&ids.length>2)return 'entre todos';const L=p.en.slice().sort((a,b)=>cuYo(a)?-1:cuYo(b)?1:0).map(cuN);return 'entre '+nombres(L)}
+function cuTr(t){return cuYo(t.a)?esc(cuN(t.de))+' te pasa '+fmt(t.m):cuYo(t.de)?'Le pasás '+fmt(t.m)+' a '+esc(cuN(t.a)):esc(cuN(t.de))+' le pasa '+fmt(t.m)+' a '+esc(cuN(t.a))}
+function cuentasHTML(){let C=null;try{C=cuentas()}catch(e){return ''}if(!C)return '';const adm=hgRoles().yoAdm,mes=MESES[+C.k.slice(5,7)-1];
+  let h='<div class="card cuentas"><div class="cuhd"><span>Cuentas de '+mes+'</span><b>'+fmt(C.tot)+'</b></div>';
+  C.P.forEach(p=>{const ab=S.cuAb===p.svc,N=esc(svcName(p.svc));
+    h+='<button type="button" class="curow" data-cuplat="'+esc(p.svc)+'" aria-expanded="'+ab+'"><span class="mono" aria-hidden="true">'+esc(mono(p.svc,svcName(p.svc)))+'</span><span class="cut"><b>'+N+' · '+fmt(p.pr)+'</b><small>'+(cuYo(p.paga)?'La pagás vos':'La paga '+esc(cuN(p.paga)))+' · '+(p.rep==='paga'?'no se reparte':cuEntre(p,C.ids))+'</small></span>'+(p.rep==='paga'||p.en.length<2?'':'<span class="cuc"><b>'+fmt(Math.round(p.c))+'</b><small>cada uno</small></span>')+'</button>';
+    if(ab){const o=(v,t,d)=>'<label class="curad"><input type="radio" name="cu_'+esc(p.svc)+'" data-curep="'+esc(p.svc)+'|'+v+'"'+(p.rep===v?' checked':'')+(adm?'':' disabled')+'><span><b>'+t+'</b><small>'+d+'</small></span></label>';
+      h+='<div class="cuedit"><p class="cuq">¿Cómo se reparte '+N+'?</p>'+o('ve','Según quién la ve','Este mes tienen algo para ver ahí: '+esc(nombres(p.en.map(cuN)))+'. Si alguien no tiene nada, ese mes no paga.')+o('igual','En partes iguales entre todos','Todos los del hogar, la vean o no.')+o('paga','La paga entera '+(cuYo(p.paga)?'quien la paga (vos)':esc(cuN(p.paga))),'No entra en las cuentas.')
+        +(p.rep!=='paga'?'<p class="cuq" style="margin-top:12px">Este mes entran</p><div class="cuchips">'+C.ids.map(m=>'<button type="button" class="cuchip" data-cuen="'+esc(p.svc)+'|'+esc(m)+'" aria-pressed="'+p.en.includes(m)+'"'+(adm?'':' disabled')+'>'+esc(cuYo(m)?'Vos':cuN(m))+'</button>').join('')+'</div>':'')
+        +'<p class="mut" style="margin:8px 0 0;font-size:13px">'+(adm?'Tocá a alguien para sacarlo o sumarlo solo este mes.':'Lo decide quien administra el hogar, como quién paga cada plataforma.')+'</p></div>'}});
+  h+='<p class="cuhd2">Para quedar a mano</p>';
+  if(!C.T.length)h+='<p class="mut" style="margin:6px 0 10px;font-size:14px">Están a mano: nadie le tiene que pasar nada a nadie.</p>';
+  C.T.forEach(t=>{const ok=cuListo(t.key),yo=cuYo(t.de)||cuYo(t.a);h+='<div class="cutr'+(ok?' ok':'')+'"><span class="cut"><b>'+cuTr(t)+'</b><small>Por '+esc(nombres(t.mas))+(t.menos.length?' (menos '+esc(nombres(t.menos))+')':'')+'</small></span>'+(yo||ok?'<button type="button" class="btn ghost sm" data-culisto="'+esc(t.key)+'" aria-pressed="'+ok+'">'+(ok?'Listo ✓':'Listo')+'</button>':'')+'</div>'});
+  h+='<button type="button" class="btn ghost" style="width:100%;margin-top:10px" data-act="cuwa">Mandar el resumen por WhatsApp</button></div><p class="mut" style="margin:6px 4px 12px;font-size:12.5px">Cada uno le paga a quien paga lo que ve. La app no mueve plata: solo hace las cuentas.</p>';
+  return h}
+function cuTexto(){const C=cuentas();if(!C)return '';const mes=MESES[+C.k.slice(5,7)-1],nn=m=>m===D.hogar.yo?D.hogar.n:hgNom(m);
+  let t='Cuentas de '+mes+' (Mirá+):\n'+C.P.map(p=>'• '+svcName(p.svc)+' '+fmt(p.pr)+': la paga '+nn(p.paga)+(p.rep==='paga'||p.en.length<2?'':', entre '+nombres(p.en.map(nn))+' ('+fmt(Math.round(p.c))+' cada uno)')).join('\n');
+  t+='\n\nPara quedar a mano:\n'+(C.T.length?C.T.map(x=>'• '+nn(x.de)+' le pasa '+fmt(x.m)+' a '+nn(x.a)+(cuListo(x.key)?' (listo)':'')).join('\n'):'Estamos a mano.');return t.replace(/\u00a0/g,' ')}
+/* ===== Lo que se va del catálogo: la lista la cargamos cada mes en el catálogo (seVan). Solo avisa por series de tu lista que no llegás a ver; el plan no se reordena solo ===== */
+function seVaDe(w){const L=(CAT&&CAT.seVan&&CAT.seVan.l)||[];if(!w||!w.svc||w.visto)return null;const ts=[sinT(w.t),sinT(w.t0)].filter(Boolean),hoy=today();
+  return L.find(e=>e&&e.svc===w.svc&&e.f>=hoy&&[e.t].concat(e.a||[]).some(t=>ts.includes(sinT(t))))||null}
+function seVaAvisos(){const out=[];let P=[];try{P=planCalc().pasos||[]}catch(e){}
+  D.watch.forEach(w=>{const e=seVaDe(w);if(!e||(D.seVaNo||{})[w.id]===e.f||dias(e.f)>45)return;const p=P.find(q=>(q.it||[]).some(z=>z.id===w.id)),fin=p&&(p.finish||p.fin);
+    if(p&&p.start<=e.f&&fin&&fin<=e.f)return;const n=restEps(w).n;
+    out.push({w,e,p,por:!p?'fuera':p.start>e.f?'tarde':'nollega',n})});return out}
+function seVaHTML(){return seVaAvisos().map(a=>{const N=esc(svcName(a.w.svc));
+  return '<div class="alert alp">'+poster(a.w.img,a.w.t)+'<div><p><b>'+esc(sinT(a.w.t)===a.w.t?a.w.t:a.w.t)+' se va de '+N+' el '+fDM(a.e.f)+'</b>. '+(a.por==='tarde'?'La tenés en tu lista, pero en tu plan '+N+' se activa el '+fDM(a.p.start)+': para esa fecha ya no está.':a.por==='nollega'?'Con tu ritmo no llegás a terminarla antes'+(a.n?': te falta'+(a.n>1?'n '+a.n+' episodios':' 1 episodio'):'')+'.':'La tenés en tu lista y todavía no está en tu plan.')+'</p><div class="acts"><button type="button" class="btn sm" data-sevaver="'+esc(a.w.id)+'">Verla antes</button><button type="button" class="btn ghost sm" data-sevano="'+esc(a.w.id)+'">No me importa</button></div></div></div>'}).join('')}
+function seVaVer(id){const w=D.watch.find(z=>z.id===id);if(!w)return;const e=seVaDe(w);let c0=0;try{c0=Math.round(planCalc().rotando||0)}catch(x){}
+  /* como arrastrarla a "Hoy": la empezás ahora. Se compara con lo que pagabas antes y se puede deshacer */
+  D.planUndo={ords:UNDO(),svc:null,promoAntes:null,mov:1,seVa:1,costoAntes:c0,nota:'Pusiste '+w.t+' para ver ahora'+(e?': se va de '+svcName(w.svc)+' el '+fDM(e.f):'')+'.'};
+  w.ahora=true;delete w.diferir;save();location.hash='plan';render();okFx();pregAbrir(w)}
 function hgSinPagaHTML(){if(!hgOn()||!hgHayPlats())return '';const R=hgRoles();if(!R.yoAdm)return '';const L=D.subs.filter(x=>x.paga&&!R.pres.some(g=>g.mid===x.paga));if(!L.length)return '';
   return '<div class="alert"><p><b>'+esc(nombres(L.map(x=>subInfo(x).n)))+(L.length>1?' las pagaba':' la pagaba')+' alguien que ya no está en el hogar.</b> Abrí '+(L.length>1?'cada una':'la plataforma')+' y elegí quién la paga, o sacala si ya no la tienen.</p></div>'}
 function rotHTML(x,i){const pw=pend(x.svc).length,pt=pw?' <span class="tag">'+pw+' para ver</span>':'';
@@ -890,12 +974,12 @@ function vPlataformas(){subVencidas();const cs=catS(),ids=Object.keys(cs).filter
     /* quien paga (sin administrar) anota todo lo de su plataforma; si se rota o se saca de la casa lo decide quien administra */
     const sinRot=t=>yoP?t.replace(/<label(?:(?!<\/label>)[\s\S])*?data-subrot=(?:(?!<\/label>)[\s\S])*?<\/label>/g,''):t;
     return '<div class="it st-'+R_.e+' open">'+cab+res+(yoP?'<p class="mut" style="margin:8px 0 0;font-size:14px">La pagás vos: acá anotás cuándo la activás o la das de baja, cómo la pagás, hasta cuándo está paga y las promos. Si se rota o se saca de la casa lo decide quien administra.</p>':'')+(HGa?'<label style="margin-top:6px">¿Quién paga?<select data-subpaga="'+i+'">'+hgRoles().pres.map(g=>'<option value="'+esc(g.mid)+'"'+(g.mid===x.paga?' selected':'')+'>'+esc(g.yo?g.n+' (vos)':g.n)+'</option>').join('')+(x.paga&&!hgRoles().pres.some(g=>g.mid===x.paga)?'<option value="" selected>Nadie (ya no está en el hogar)</option>':'')+'</select></label>':'')+
-     (x.svc?'<label style="margin-top:6px">Plan<select data-subplan="'+i+'">'+(sv2?Object.keys(sv2.planes).map(p=>'<option value="'+esc(p)+'"'+(p===x.plan?' selected':'')+'>'+esc(sv2.planes[p].n)+'</option>').join(''):'')+'</select></label>'+webNotaHTML(x):manualHTML(x,i))+
+     (x.svc?'<label style="margin-top:6px">Plan<select data-subplan="'+i+'">'+(sv2?Object.keys(sv2.planes).map(p=>'<option value="'+esc(p)+'"'+(p===x.plan?' selected':'')+'>'+esc(sv2.planes[p].n)+'</option>').join(''):'')+'</select></label>'+webNotaHTML(x)+pantHTML(x,i):manualHTML(x,i))+
      sinRot(rotHTML(x,i))+promoHTML(x,i)+(yoP?'':'<div class="sep"><button class="btn ghost sm quitar" data-delsub="'+i+'">Quitar plataforma</button></div>')+'</div>'}).join('');
   if(!D.subs.length)h='<div class="card empty">Todavía no cargaste plataformas.</div>';
   /* el total del mes ya está en Inicio: acá solo la aclaración de los precios */
   else h+='<p class="mut" style="margin:12px 4px 0;font-size:12px">'+(CAT&&CAT.actualizado?'Precios de referencia en Argentina al '+esc(CAT.actualizado)+': lo que te cobra la tarjeta, con impuestos. Por eso casi siempre dan más que en la web de cada plataforma.':'Precios de referencia.')+'</p>';
-  h=hgDupHTML()+hgSinPagaHTML()+fechasGPHTML()+h;
+  h=hgDupHTML()+hgSinPagaHTML()+fechasGPHTML()+cuentasHTML()+h;
   if(hgOn()&&hgHayPlats()&&!hgRoles().yoAdm){const R0=hgRoles(),yoP=D.subs.filter(x=>x.paga===D.hogar.yo).map(x=>svcName(x.svc));return '<p class="hint hgplan">Las plataformas de la casa las decide quien administra'+(R0.A.size?' ('+esc(nombres([...R0.A].map(hgNom).filter(Boolean)))+')':'')+'.'+(yoP.length?' Vos pagás '+esc(nombres(yoP))+': te llegan sus avisos.':'')+'</p>'+h}
   if(!S.addPlat&&D.subs.length)h+='<button class="btn ghost addp" data-act="addplat">'+ico('plus',18)+'Activar plataforma</button>';else h+='<div class="card" style="margin-top:14px"><h2>Activar plataforma</h2><div class="form ancho" style="margin-top:10px"><label>Plataforma<select data-ns>'+ids.map(id=>'<option value="'+esc(id)+'"'+(id===S.ns?' selected':'')+'>'+esc(cs[id].n)+'</option>').join('')+'<option value="otra"'+(S.ns==='otra'?' selected':'')+'>Otra (la cargo a mano)</option></select></label>'+
    (S.ns==='otra'?'<label>Nombre<input data-nc="n" value="'+esc(S.nc.n)+'"></label><label>Precio por mes<input inputmode="decimal" data-nc="m" value="'+esc(S.nc.m)+'"></label><label>Moneda<select data-nc="mon"><option'+(S.nc.mon!=='USD'?' selected':'')+'>ARS</option><option'+(S.nc.mon==='USD'?' selected':'')+'>USD</option></select></label>'
@@ -962,7 +1046,7 @@ const MONO={netflix:'N',hbo:'HM',disney:'D+',prime:'PV',appletv:'A',crunchyroll:
 const mono=(svc,n)=>MONO[svc]||String(n||'?').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
 const PCOL=['#3a2f22','#23323d','#3b2430','#26372c','#2f2a3f','#3d3420','#22303a','#3a2626','#2c3530'];
 const pcol=t=>{let h=0;for(const c of String(t||''))h=(h*31+c.charCodeAt(0))>>>0;return PCOL[h%PCOL.length]};
-const ICO={play:'<path d="M7 4.5v15l13-7.5z" fill="currentColor" stroke="none"/>',back:'<path d="M15 18l-6-6 6-6"/>',plus:'<path d="M12 5v14M5 12h14"/>',check:'<path d="M5 12l5 5 9-10"/>',search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',brujula:'<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',sig:'<path d="M9 6l6 6-6 6"/>',marca:'<path d="M5 4h14v17l-7-4-7 4z"/>',vuelve:'<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/>'};
+const ICO={play:'<path d="M7 4.5v15l13-7.5z" fill="currentColor" stroke="none"/>',back:'<path d="M15 18l-6-6 6-6"/>',plus:'<path d="M12 5v14M5 12h14"/>',check:'<path d="M5 12l5 5 9-10"/>',reloj:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>',tele:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',brujula:'<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',sig:'<path d="M9 6l6 6-6 6"/>',marca:'<path d="M5 4h14v17l-7-4-7 4z"/>',vuelve:'<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/>'};
 const ico=(k,s)=>'<svg width="'+(s||20)+'" height="'+(s||20)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICO[k]+'</svg>';
 function poster(img,t,bd){return '<div class="pst" style="background:'+pcol(t)+'"><span>'+esc(t)+'</span>'+(img?'<img src="'+esc(img)+'" alt="" decoding="async" onerror="this.remove()">':'')+(bd?'<em>'+esc(bd)+'</em>':'')+'</div>'}
 const dNom=n=>'<b class="dnom">'+esc(n)+'</b>';
@@ -1064,7 +1148,7 @@ function vParaver(){$('#hero').innerHTML='';if(S.det)return vDet();if(S.info)ret
   if(PL().cfg)h+=vUrgente();
   else if(sg)h+='<div class="verd" style="margin:0 0 12px">'+sg+(sin.length?'<p style="margin:6px 0 0">No tenés nada pendiente en '+sin.map(x=>'<b>'+esc(subInfo(x).n)+'</b>').join(', ')+': podés darla'+(sin.length>1?'s':'')+' de baja.</p>':'')+'</div>';
   const L=pd.filter(x=>S.wf==null||(x.svc||'')===S.wf).sort((a,b)=>{const ca=a.svc?svcCorte(a.svc):'',cb=b.svc?svcCorte(b.svc):'';return(ca?0:1)-(cb?0:1)||(ca<cb?-1:ca>cb?1:0)||svcName(a.svc).localeCompare(svcName(b.svc))});
-  const gi=x=>{const cf=x.svc?svcCorte(x.svc):'';return '<a class="gi" href="#ver/'+esc(x.id)+'" aria-label="'+esc(x.t)+'">'+poster(x.img,x.t,x.svc?svcName(x.svc):'')+'<small>'+(cancW(x)?'<b class="bad">Cancelada</b><br>':'')+(cf?'<b class="bad">Hasta el '+fDM(cf)+'</b><br>':'')+(x.enpausa?'<b style="color:var(--amb)">Para retomar</b><br>':'')+esc(progTxt(x))+'</small>'+progBar(x)+'</a>'};
+  const gi=x=>{const cf=x.svc?svcCorte(x.svc):'';return '<a class="gi" href="#ver/'+esc(x.id)+'" aria-label="'+esc(x.t)+'">'+poster(x.img,x.t,x.svc?svcName(x.svc):'')+'<small>'+(cancW(x)?'<b class="bad">Cancelada</b><br>':'')+(cf?'<b class="bad">Hasta el '+fDM(cf)+'</b><br>':'')+(()=>{const e=seVaDe(x);return e?'<b class="seva">Se va el '+fDM(e.f)+'</b><br>':''})()+(x.enpausa?'<b style="color:var(--amb)">Para retomar</b><br>':'')+esc(progTxt(x))+'</small>'+progBar(x)+'</a>'};
   const vie=x=>x.ahora||(!x.enpausa&&x.vistos&&x.vistos.length>0),LV=L.filter(vie),LP=L.filter(x=>!vie(x));
   if(LV.length)h+='<header class="sh"><h2>Viendo</h2><b>'+pl(LV.length,'título')+'</b></header><div class="grid3">'+LV.map(gi).join('')+'</div>';
   if(LP.length||!LV.length)h+='<header class="sh"'+(LV.length?' style="margin-top:18px"':'')+'><h2>Pendientes</h2><b>'+pl(LP.length,'título')+'</b></header>';
@@ -1082,17 +1166,24 @@ function vDet(){const x=D.watch.find(z=>z.id===S.det);if(!x){S.det=null;return v
     h+='<p style="margin:10px 0 0;font-size:14px">'+(lw?'Vas por <b>T'+lw.s+' · E'+lw.n+'</b>':'Todavía no empezaste')+'</p>'+progBar(x)+'<p class="mut" style="margin:4px 0 0;font-size:12.5px">'+w.length+' de '+pl(a.length,'episodio')+(a.length>w.length?' · te faltan '+(a.length-w.length):'')+(fut.length?' · '+fut.length+' por salir':'')+'</p>'}
   else if(x.tvm)h+='<p class="mut" style="margin:10px 0 0;font-size:14px">'+(epBusy[x.tvm]==='err'?'No pude cargar los capítulos (¿sin conexión?).':'Cargando capítulos…')+'</p>';
   h+='</div></div>';
-  if(E&&a.length&&(!x.tipo||x.tipo==='Serie')){const ss=[...new Set(a.map(e=>e.s))],v0=new Set(x.vistos||[]),comp=n=>a.filter(e=>e.s===n).every(e=>v0.has(e.id));
-    h+='<div class="card" style="margin-top:12px"><h3 style="margin:0 0 4px">Vi hasta</h3><p class="hint" style="margin:0 0 8px">Tocá la última temporada que viste completa'+(ss.length>1?'; “Todas” es todo lo que salió':'')+'. Si vas por la mitad, marcá los episodios abajo.</p><div class="chips">'+ss.map(n=>'<button class="chip" data-dett="'+n+'" aria-pressed="'+comp(n)+'">'+(n===ss[ss.length-1]?(ss.length>1?'Todas (T'+n+')':'Toda la temporada '+n):'T'+n)+'</button>').join('')+'</div></div>'}
-  if(E){const fut=E.find(e=>e.f&&e.f>today());
-    if(nx)h+='<button class="btn" style="width:100%;min-height:48px" data-act="epnext">'+ico('check',18)+'Marcar T'+nx.s+'E'+nx.n+' como visto</button>';
-    else if(a.length)h+='<div class="verd"><b>Estás al día.</b> '+(fut?'El próximo episodio sale el '+fDM(fut.f)+'.':'No hay episodios nuevos anunciados.')+'</div>';
+  if(E){const fut=E.find(e=>e.f&&e.f>today()),hoy=today();
+    /* cuándo se corta la plataforma: una línea debajo del progreso, no una caja en el medio */
     const cf=x.svc?svcCorte(x.svc):'',falta=a.length-(x.prog?x.prog.v:0);
-    if(cf&&falta>0){const d=dias(cf)+1,pd=Math.ceil(falta/d);h+='<div class="alert" style="margin-top:12px"><p><b>'+esc(svcName(x.svc))+' se corta el '+fDM(cf)+' ('+(d>1?'en '+pl(d-1,'día'):'hoy')+').</b> Te '+(falta===1?'falta 1 episodio':'faltan '+falta+' episodios')+': '+(falta*2<=d?'te alcanza de sobra (con 1 cada '+Math.floor(d/falta)+' días llegás).':pd<=3?'te alcanza si ves '+pl(pd,'episodio')+' por día.':'son unos '+pd+' por día. Pensá si te conviene pagar un mes más.')+'</p></div>'}
-    const ss=[...new Set(E.map(e=>e.s))];let sel=S.dseas;if(!ss.includes(sel))sel=(nx||a[a.length-1]||E[0]).s;
-    h+='<div class="chips" role="group" aria-label="Temporada" style="margin-top:14px">'+ss.map(s=>'<button class="chip" data-es="'+s+'" aria-pressed="'+(s===sel)+'">Temporada '+s+'</button>').join('')+'</div>';
-    const v=new Set(x.vistos||[]),es=E.filter(e=>e.s===sel),pend2=es.filter(e=>e.f&&e.f<=today()&&!v.has(e.id));
-    h+='<div class="card eps" style="padding:2px 14px">'+es.map(e=>{const ok=e.f&&e.f<=today();return '<label'+(ok?'':' class="fut"')+'><input type="checkbox" data-ep="'+e.id+'"'+(v.has(e.id)?' checked':'')+(ok?'':' disabled')+'><span>E'+e.n+(e.t?' · '+esc(e.t):'')+'</span><small>'+(e.f?fDM(e.f):'sin fecha')+'</small></label>'}).join('')+'</div>'}
+    if(cf&&falta>0){const d=dias(cf)+1,pd=Math.ceil(falta/d),holg=falta*2<=d;h+='<p class="detcorte'+(!holg&&pd>3?' mal':'')+'">'+ico('reloj',18)+'<span><b>'+esc(svcName(x.svc))+' se corta el '+fDM(cf)+'</b> ('+(d>1?'en '+pl(d-1,'día'):'hoy')+'). Te '+(falta===1?'falta 1 episodio':'faltan '+falta+' episodios')+': '+(holg?'te alcanza de sobra (con 1 cada '+Math.floor(d/falta)+' días llegás).':pd<=3?'te alcanza si ves '+pl(pd,'episodio')+' por día.':'son unos '+pd+' por día. Pensá si te conviene pagar un mes más.')+'</span></p>'}
+    if(nx)h+='<button class="btn" style="width:100%;min-height:48px;margin-top:12px" data-act="epnext">'+ico('check',18)+'Marcar T'+nx.s+'E'+nx.n+' como visto</button>';
+    else if(a.length)h+='<div class="verd"><b>Estás al día.</b> '+(fut?'El próximo episodio sale el '+fDM(fut.f)+'.':'No hay episodios nuevos anunciados.')+'</div>';
+    /* las temporadas, una debajo de la otra: el círculo marca la entera (y las anteriores), el nombre la abre con sus episodios */
+    const ss=[...new Set(E.map(e=>e.s))].sort((p,q)=>p-q),v=new Set(x.vistos||[]);
+    if(S.dseasId!==x.id){S.dseasId=x.id;S.dseas=null}
+    let ab=S.dseas;if(ab==null||(ab!==-1&&!ss.includes(ab)))ab=(nx||a[a.length-1]||E[0]).s;S.dseasAb=ab;
+    const circ=(st,fr)=>st==='ok'?'<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="var(--ok)"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#111" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+      :'<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="#3a3a40" stroke-width="2.5"/>'+(st==='mid'?'<circle cx="12" cy="12" r="10" fill="none" stroke="var(--amb)" stroke-width="2.5" stroke-linecap="round" pathLength="100" stroke-dasharray="'+Math.max(4,Math.round(fr*100))+' 100" transform="rotate(-90 12 12)"/>':'')+'</svg>';
+    h+='<div class="card temps">'+ss.map(sn=>{const es=E.filter(e=>e.s===sn),ae=es.filter(e=>e.f&&e.f<=hoy),vv=ae.filter(e=>v.has(e.id)).length,comp=ae.length>0&&vv===ae.length,abierta=sn===ab,st=comp?'ok':vv?'mid':'no',
+        lab=!ae.length?(es[0]&&es[0].f?'sale el '+fDM(es[0].f):'por salir'):vv+' de '+ae.length+(es.length>ae.length?' · '+(es.length-ae.length)+' por salir':'');
+      return '<div class="tmp'+(abierta?' ab':'')+'"><div class="tmpc">'+(ae.length?'<button type="button" class="tcirc" data-tcirc="'+sn+'" aria-label="'+(comp?'Temporada '+sn+' vista. Tocá para desmarcarla':'Marcar la temporada '+sn+' entera'+(sn>ss[0]?' (y las anteriores)':''))+'">'+circ(st,ae.length?vv/ae.length:0)+'</button>':'<span class="tcirc">'+circ('no',0)+'</span>')
+        +'<button type="button" class="tnom" data-es="'+sn+'" aria-expanded="'+abierta+'"><b>Temporada '+sn+'</b><small>'+lab+'</small><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>'
+        +(abierta?'<div class="eps">'+es.map(e=>{const ok=e.f&&e.f<=hoy;return '<label'+(ok?'':' class="fut"')+'><input type="checkbox" data-ep="'+e.id+'"'+(v.has(e.id)?' checked':'')+(ok?'':' disabled')+'><span>E'+e.n+(e.t?' · '+esc(e.t):'')+'</span><small>'+(e.f?fDM(e.f):'sin fecha')+'</small></label>'}).join('')+'</div>':'')+'</div>'}).join('')+'</div>';
+    if(a.length)h+='<p class="hint" style="margin:8px 4px 0">El círculo marca la temporada entera'+(ss.length>1?' y las anteriores':'')+'. Tocá el nombre para ver sus episodios.</p>'}
   if(!x.tvm&&(x.tipo||'Serie')!=='Película'){h+='<div class="card"><p style="margin:0 0 8px">Buscá la serie para ver su carátula y seguir los capítulos.</p>';
     if(S.lbusy)h+='<p class="mut">Buscando…</p>';else if(S.lres)h+=(S.lres.length?S.lres.map((s,j)=>'<button class="res" data-lr="'+j+'">'+(s.image&&s.image.medium?'<img src="'+esc(s.image.medium)+'" alt="" loading="lazy">':'<img alt="">')+'<span><b>'+esc(s.name)+'</b>'+(s._es?' <small class="mut">('+esc(s._es)+')</small>':'')+'<br><small class="mut">'+esc([s.premiered&&s.premiered.slice(0,4),(s.webChannel&&s.webChannel.name)||(s.network&&s.network.name)].filter(Boolean).join(' · '))+'</small></span></button>').join(''):'<p class="mut">No encontré resultados.</p>');
     else h+='<button class="btn ghost" data-act="wlink">Buscar “'+esc(x.t)+'”</button>';h+='</div>'}
@@ -1799,7 +1890,8 @@ function tvLista(ob){const T=S.tv=S.tv||{tvs:[],log:[],res:{}};setTimeout(tvVivo
     (g==='paso'&&R.lejos?'<p class="mut" style="margin:4px 0 0;font-size:13px">Estás fuera de casa: no busco las teles de tu casa hasta que vuelvas.</p><div class="acts"><button class="btn ghost sm" data-act="tvvolvi">Ya volví</button></div>':'')+
     LT.filter(t=>g==='todo'||tvGrupo(t.ip)===g).map(t=>{const viv=S.tvVivo[t.ip],ok=tvOk(t.ip),sam=t.marca==='Samsung',gtv=t.marca==='Google TV',rok=t.marca==='Roku',uso=tvEnUso(t.ip),M=(D.teles||{})[t.ip]||{},P=M.paso,cls=!ob&&TL().regTeles?tvClsHTML(t.ip):'';
       const bts=(T.pin===t.ip||cls?'':'<button class="btn '+(ok?'ghost ':'')+'sm" data-tvver="'+esc(t.ip)+'"'+(T.busy?' disabled':'')+'>'+(T.busy===t.ip?'Conectando…':ok?'Probar conexión':'Conectar')+'</button>')+
-      (!ob&&!cls&&ok&&TL().regTeles&&tvFija(M)?'<button class="btn ghost sm" data-tvusar="'+esc(t.ip)+'">'+(M.usar&&!D.regOff?'Dejar de usarla':'Usarla para marcar')+'</button><button class="btn ghost sm" data-tvpasar="'+esc(t.ip)+'">Es de paso</button>':'')+
+      (!ob&&!cls&&ok&&TL().regTeles&&tvFija(M)&&hgOn()?(()=>{const u=M.usar&&!D.regOff,q=!u?'no':M.comp?'comp':'mia',o=(k,lb)=>'<button type="button" data-tvquien="'+esc(t.ip)+'|'+k+'" aria-pressed="'+(q===k)+'">'+lb+'</button>';return '<div class="seg tvquien" role="group" aria-label="¿Quién mira '+esc(t.nombre)+'?">'+o('mia','Mía')+o('comp','Compartida')+o('no','No la miro')+'</div><button class="btn ghost sm" data-tvpasar="'+esc(t.ip)+'">Es de paso</button>'})():'')+
+      (!ob&&!cls&&ok&&TL().regTeles&&tvFija(M)&&!hgOn()?'<button class="btn ghost sm" data-tvusar="'+esc(t.ip)+'">'+(M.usar&&!D.regOff?'Dejar de usarla':'Usarla para marcar')+'</button><button class="btn ghost sm" data-tvpasar="'+esc(t.ip)+'">Es de paso</button>':'')+
       (!ob&&!cls&&ok&&TL().regTeles&&P&&P.act?'<button class="btn ghost sm" data-tvfin="'+esc(t.ip)+'">Terminar</button>':'')+
       (!ob&&!cls&&ok&&TL().regTeles&&P&&!P.act?'<button class="btn ghost sm" data-tvreusar="'+esc(t.ip)+'">Usarla de nuevo</button>':'')+
       (!ob&&!cls&&ok&&TL().regTeles&&P?'<button class="btn ghost sm" data-tvrec="'+esc(t.ip)+'">'+(P.rec?'No recordarla':'Recordarla')+'</button><button class="btn ghost sm" data-tvcasa="'+esc(t.ip)+'">Pasar a mi casa</button>':'')+
@@ -2001,7 +2093,7 @@ async function regDatosYa(){if(S.prueba)return;if(!TL()||!TL().regDatos)return;c
     const a=Date.parse(e.ini)-REG('evAntes')*6e4,b=Date.parse(e.fin)+REG('evDespues')*6e4;if(b<now-2*864e5||a>now+14*864e5)return;ev.push([a,b,e.n,sv])});
   const apps=netMap().filter(([r,id])=>C[id]).map(([r,id])=>[r.source,id]),nombres={};Object.keys(C).forEach(k=>nombres[k]=svcName(k));
   const EPx=pelAsig(planCalc()).E,pelis=pelTrue().filter(x=>!x.vista&&x.svc).map(x=>({id:x.tmdb,svc:(EPx[x.tmdb]&&EPx[x.tmdb].svc)||x.svc,t:x.t,dur:x.dur||110,ahora:!!(EPx[x.tmdb]&&EPx[x.tmdb].k==='ya')}));
-  try{const PP=PL();await TL().regDatos({datos:JSON.stringify({aviso:PP.cfg&&PP.aviso?horaAviso():'',noti:{preg:notiOn('telePreg'),marc:notiOn('teleMarc'),ver:notiOn('teleVer')},corte:REG('corte'),tramoMin:REG('tramoMin'),samMin:REG('samMin'),epFrac:REG('epFrac'),samTol:REG('samTol'),restoMax:REG('restoMax'),desde:D.regHasta,apps,nombres,series,ev,pelis})})}
+  try{const PP=PL();await TL().regDatos({datos:JSON.stringify({aviso:PP.cfg&&PP.aviso?horaAviso():'',comp:hgOn()?Object.values(D.teles||{}).filter(m=>m.comp&&m.id&&m.usar).map(m=>m.id):[],noti:{preg:notiOn('telePreg'),marc:notiOn('teleMarc'),ver:notiOn('teleVer')},corte:REG('corte'),tramoMin:REG('tramoMin'),samMin:REG('samMin'),epFrac:REG('epFrac'),samTol:REG('samTol'),restoMax:REG('restoMax'),desde:D.regHasta,apps,nombres,series,ev,pelis})})}
   catch(e){if(/sin aplicar/.test(e.message||''))regProcesar()}}
 const SAMIDS_=()=>((CAT&&CAT.samsung)||[]).concat(SAMIDS0);
 async function regAsignar(w,min,t,sam,tv){let E=null;try{E=await epLoad(w.tvm)}catch(e){}if(!E)return false;
@@ -2047,7 +2139,7 @@ function regAlerts(){const out=[];
     out.push('<div class="alert"><p>'+(eps?'<b>Marqué '+pl(eps,'episodio')+' de '+esc(w.t)+'</b> en '+L.length+' veces, desde '+fHora(t0)+' ('+min+' min en total).'+(u?' Vas por '+esc(u.ult)+'.':''):'<b>Vi '+min+' min de '+esc(w.t)+'</b> en '+L.length+' veces: no alcanza para un episodio entero, lo sumo a la próxima.')+'</p><div class="acts"><button class="btn sm" data-regokw="'+esc(h.wid)+'">Bien</button>'+(eps?'<a class="btn ghost sm" href="#ver/'+esc(h.wid)+'">Corregir</a>':'')+'</div></div>')})}
   (D.regPreg||[]).forEach(q=>{const C=D.watch.filter(w=>!w.visto&&w.svc===q.svc&&w.tvm&&tienePend(w)).sort((a,b)=>(b.ahora?1:0)-(a.ahora?1:0)).slice(0,3),hs=q.ev&&habEs(q.t);
     out.push('<div class="alert"><p><b>'+(q.ev?'¿Viste '+esc(q.ev.n)+'?':'¿Qué viste en '+esc(svcName(q.svc))+'?')+'</b> '+(q.sam?tvArt(q,true)+' tuvo '+esc(svcName(q.svc))+' en pantalla '+q.min+' min ':'La tele reprodujo '+q.min+' min de '+esc(svcName(q.svc))+' ')+fHora(q.t)+'.'+(q.ev?(hs?' Coincide con el horario, pero también es tu horario de series.':' Coincide con el horario.'):'')+'</p><div class="acts">'+
-      (q.peli&&pelEn(q.peli)?'<button class="btn sm" data-regp="'+q.id+'|p'+q.peli+'">'+esc(pelEn(q.peli).t)+'</button>':'')+(q.ev&&!hs?'<button class="btn sm" data-regp="'+q.id+'|dep">Sí, '+esc(q.ev.n.split(' · ')[1]||'eso')+'</button>':'')+C.map((w,j)=>'<button class="btn '+(q.ev&&!hs||j>0?'ghost ':'')+'sm" data-regp="'+q.id+'|'+esc(w.id)+'">'+esc(w.t)+'</button>').join('')+(q.ev&&hs?'<button class="btn ghost sm" data-regp="'+q.id+'|dep">'+esc(q.ev.n.split(' · ')[1]||'El deporte')+'</button>':'')+'<button class="btn ghost sm" data-regp="'+q.id+'|no">Otra cosa</button></div></div>')});
+      (q.peli&&pelEn(q.peli)?'<button class="btn sm" data-regp="'+q.id+'|p'+q.peli+'">'+esc(pelEn(q.peli).t)+'</button>':'')+(q.ev&&!hs?'<button class="btn sm" data-regp="'+q.id+'|dep">Sí, '+esc(q.ev.n.split(' · ')[1]||'eso')+'</button>':'')+C.map((w,j)=>'<button class="btn '+(q.ev&&!hs||j>0?'ghost ':'')+'sm" data-regp="'+q.id+'|'+esc(w.id)+'">'+esc(w.t)+'</button>').join('')+(q.ev&&hs?'<button class="btn ghost sm" data-regp="'+q.id+'|dep">'+esc(q.ev.n.split(' · ')[1]||'El deporte')+'</button>':'')+'<button class="btn ghost sm" data-regp="'+q.id+'|no">'+(hgOn()&&q.tid&&Object.values(D.teles||{}).some(m=>m.id===q.tid&&m.comp)?'Lo vio otro de la casa':'Otra cosa')+'</button></div></div>')});
   return out}
 async function regResp(v){const [qid,r]=v.split('|'),q=(D.regPreg||[]).find(z=>z.id===qid);if(!q)return;D.regPreg=D.regPreg.filter(z=>z!==q);
   if(/^p\d+$/.test(r)){const x=pelEn(+r.slice(1));if(x){x.vista=true;x.vistaF=today();if(!q.paso)habSumar(q.T)}save();render();scheduleNotifs();regDatosEnviar();return}
@@ -2293,14 +2385,15 @@ let gmTouch=false;function gmSwipe(){if(gmTouch)return;const h=$('#hero');if(!h)
   h.addEventListener('touchend',e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0;x0=null;if(dir!=='x')return;gmIr(S.gm+(Math.abs(dx)>w*.2?(dx<0?1:-1):0))},{passive:true})}
 /* ===== Ayuda: una línea por sección (hasta tocar Entendido) y la página Cómo funciona ===== */
 const AYU=[['inicio','Inicio','Tu resumen: cuánto gastás este mes (deslizá el número para ver otros meses), qué estás viendo, lo que sigue y qué entra en tus días libres.'],
- ['plataformas','Plataformas','Las que pagás, con el precio que te cobra la tarjeta (y al lado, el de la web). Cargás hasta cuándo tenés paga cada una, promos, si alguna la pagás por año (el anual no se rota: antes de que se renueve te aviso para pasarla a mensual) o siempre, y te llevo a la página justa para activarla o darte de baja.'],
- ['lista','Para ver · Mi lista','Lo que estás viendo y lo que querés ver. Arriba buscás series o películas para sumar: si ya la tenés, te dice dónde está. Tocá una serie para marcar episodios o decir hasta qué temporada viste. Si la dejaste porque no te gustó, tocá “La dejé”. Cuando te ponés al día, pasa sola a Vuelven.'],
+ ['plataformas','Plataformas','Las que pagás, con el precio que te cobra la tarjeta (y al lado, el de la web). Cargás hasta cuándo tenés paga cada una, promos, si alguna la pagás por año (el anual no se rota: antes de que se renueve te aviso para pasarla a mensual) o siempre, y te llevo a la página justa para activarla o darte de baja. Cada plan dice cuántas pantallas permite a la vez: si la mirás solo y te alcanza uno más barato, te lo digo. En un hogar, arriba están las cuentas del mes.'],
+ ['lista','Para ver · Mi lista','Lo que estás viendo y lo que querés ver. Arriba buscás series o películas para sumar: si ya la tenés, te dice dónde está. Tocá una serie para marcar lo que viste: el círculo de cada temporada la marca entera (y las anteriores) y tocando el nombre marcás episodios sueltos. Si algo de tu lista se va del catálogo, te aviso antes. Si la dejaste porque no te gustó, tocá “La dejé”. Cuando te ponés al día, pasa sola a Vuelven.'],
  ['plan','Para ver · Plan','El orden en que conviene activar cada plataforma según lo que te falta ver y tu ritmo. Los estrenos de Vuelven tienen prioridad; si se pisan con lo que estás viendo, te pregunto cómo preferís verlos. Con ⋮⋮ cambiás el orden o llevás una serie a un paso nuevo: si sale más caro, te digo cuánto. En “Te sobran” ves todas las series que entran en esos días sin pagar más.'],
  ['vuelven','Vuelven','Las series y animes que esperan temporada nueva o todavía no se estrenaron: las sumás con + (buscándolas o entre las más vistas). Te aviso si confirman otra, cuándo sale (con un resumen para refrescar la memoria) y si la cancelan. Tocá “¿Cómo terminó?” si no sabés si tiene final.'],
  ['descubrir','Descubrir','Se abre desde Mi lista, debajo del buscador (Series o Películas): estrenos de la semana, lo que vuelve pronto, las mejores de cada plataforma y el catálogo completo en Argentina, sin lo que ya tenés.'],
  ['novedades','Novedades','Tráilers nuevos de series y películas y fechas de estreno confirmadas. Te aviso cuando sale el tráiler de algo de tu lista o de Vuelven.']];
 const AYU2=[['Deportes','En Ajustes buscás lo que mirás: la app te dice en qué plataforma está, si conviene una, dos o un servicio aparte, y suma las temporadas al plan.'],
  ['Seguimiento automático','En prueba. En Ajustes conectás tu tele: la app anota qué plataforma estuvo abierta y marca sola los episodios que viste. Si estás en un hogar, también se sincroniza sin abrir Mirá+. Una vez por semana te pregunta “¿Vamos bien con el seguimiento?” para corregir lo que haga falta.'],
+ ['Cuentas del hogar','Si comparten plataformas en un hogar, en Plataformas ven las cuentas del mes: cada uno le paga a quien paga lo que ve y entre dos se compensa (la app no mueve plata, solo hace las cuentas). Si dos van a mirar a la vez con un plan de una sola pantalla, te aviso. En Ajustes › Tele marcás qué teles son tuyas y cuáles compartidas: en las compartidas te pregunto de quién era lo que se vio.'],
  ['Teles de paso','Si conectás una tele fuera de casa (de viaje, en otra casa), elegís “De paso” y hasta cuándo: marca episodios igual, pero no cambia tu horario ni le saca el lugar a las de tu casa. Cuando el celular vuelve a ver una tele de tu casa, deja de usarla solo. Si vas seguido a ese lugar, tocá Recordarla y la próxima vez se activa sola.'],
  ['Avisos','Cada día, a la hora que elijas, te pregunto qué viste: respondés desde la notificación con un toque, sin abrir la app. También te aviso cuándo activar una plataforma, cuándo darte de baja y cuándo vuelven tus series.']];
 
@@ -3138,7 +3231,7 @@ function vTuPlan(pc){const U=D.planUndo,rc=pc.pins?pc.rec:null,PC=D.planCambio&&
   cmp=!rc?'':caro?'Así pagás <b>'+fmt(a-b)+' más</b> que el recomendado.':b>a?'Así ahorrás <b class="ok">'+fmt(b-a)+'</b> más que el recomendado.':'Cuesta lo mismo que el recomendado.';
   /* la llevaste a un paso nuevo: esa plataforma se activa dos veces */
   /* cancelaste una espera: se compara con lo que pagabas antes de moverla */
-  if(U&&U.costoAntes!=null&&U.espera){const n=Math.round(pc.rotando||0)-U.costoAntes;cmp=n>0?'Así pagás <b>'+fmt(n)+' más</b> que antes.':'Cuesta lo mismo que antes.'}
+  if(U&&U.costoAntes!=null&&(U.espera||U.seVa)){const n=Math.round(pc.rotando||0)-U.costoAntes;cmp=n>0?'Así pagás <b>'+fmt(n)+' más</b> que antes.':'Cuesta lo mismo que antes.'}
   else if(U&&U.dos&&cmp&&pc.pasos.filter(p=>p.svc===U.dos).length>1)cmp=esc(svcName(U.dos))+' se activa dos veces: '+cmp.charAt(0).toLowerCase()+cmp.slice(1);
   if(U)return '<div class="card ttuplan"><div style="font-size:14px"><b>'+esc(U.nota||'Plan reacomodado')+'</b>'+(cmp?'<br><span class="mut">'+cmp+'</span>':'')+'</div><div class="acts" style="margin-top:8px"><button class="btn sm" data-act="planundook">Dejar así</button><button class="btn ghost sm" data-act="planundo">Deshacer</button></div></div>';
   return vPC()}
@@ -3561,7 +3654,7 @@ const hexR=n=>[...hgRnd(n)].map(x=>x.toString(16).padStart(2,'0')).join('');
 const cjs=o=>o&&typeof o==='object'?(Array.isArray(o)?'['+o.map(cjs).join(',')+']':'{'+Object.keys(o).sort().filter(k=>o[k]!==undefined).map(k=>JSON.stringify(k)+':'+cjs(o[k])).join(',')+'}'):JSON.stringify(o===undefined?null:o);
 const hgOn=()=>!!(D.hogar&&D.hogar.h);
 const hgSk=x=>x?x.svc||('otra:'+(x.n||'')):'',hgPorSk=(a,b)=>hgSk(a)<hgSk(b)?-1:hgSk(a)>hgSk(b)?1:0;
-const hgMiHg=()=>{const H=D.hogar;return{ts:H.ts||0,sa:H.sa?1:0,ex:H.ex?1:0,ok:H.spOk?1:0,adm:H.adm||{},fuera:H.fuera||{},sp:H.sp||{}}};
+const hgMiHg=()=>{const H=D.hogar;return{ts:H.ts||0,sa:H.sa?1:0,ex:H.ex?1:0,ok:H.spOk?1:0,adm:H.adm||{},fuera:H.fuera||{},sp:H.sp||{},cu:H.cu||{}}};
 /* lo que comparto: mis series, películas, mi ritmo, las plataformas que tenía antes de sumarme y lo que decidí del hogar (nada de la tele, los avisos ni lo que se anota por día) */
 const hgDatos=()=>{const H=D.hogar;return JSON.stringify({w:D.watch.filter(w=>!w.prov),s:D.series,p:pelTrue(),sub:Array.isArray(H.mis)?H.mis:H.spAp==null?D.subs:[],r:{sim:simEff(),ritmo:rEff(),dos:PL().dos||{}},e:D.espera||{},o:D.noOpt||{},c:D.cortar||{},nc:D.noCortar||{},dp:{d:D.dep||[],o:D.depOp||{},n:D.depNo||{}},hg:hgMiHg()})};
 /* quiénes están: yo y los que se sincronizaron alguna vez */
@@ -4115,7 +4208,7 @@ V.addEventListener('input',e=>{const t=e.target,d=t.dataset;
   if(d.pf&&S.pf){S.pf[d.pf]=t.value;const x=D.subs[S.pf.i],el=$('#pfv');if(x&&el)el.innerHTML=pfVerdict(x);return}
   if(d.wv!=null){D.watch[+d.wv].visto=t.checked;save();render();return}
   if(d.subrot!=null){const x=D.subs[+d.subrot];if(!x)return;x.rot=t.checked;/* las fechas se guardan: si la volvés a rotar, siguen */if(x.rot&&!x.pausa&&!x.alta&&!x.renueva&&!x.prueba)S.subOpen=+d.subrot;save();render();return}
-  if(d.subplan!=null){D.subs[+d.subplan].plan=t.value;save();render();return}
+  if(d.subplan!=null){D.subs[+d.subplan].plan=t.value;save();render();return} if(d.curep){if(!hgRoles().yoAdm){render();return}const [svc,v]=d.curep.split('|'),x=D.subs.find(z=>z.svc===svc);if(x){x.rep=v;if(x.repMes)delete x.repMes[nowK()];save();render()}return}
   if(d.cfg){D[d.cfg]=pn(t.value);save();return}
   if(d.ser!=null){const x=D.series[+d.ser];x.prox=Object.assign({temp:+x.ult+1,estado:'confirmada'},x.prox||{});x.prox.manual=true;if(d.f==='temp')x.prox.temp=pn(t.value);else if(t.value)x.prox[d.f]=t.value;else delete x.prox[d.f];if(x.prox.f)x.prox.estado='fecha';save();needR=true;return}});
 V.addEventListener('focusout',()=>setTimeout(()=>{const a=document.activeElement;if(needR&&!(a&&a.tagName==='INPUT'&&V.contains(a))){needR=false;render()}},0));
@@ -4127,6 +4220,19 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(d.go){location.hash=d.go;return}
   if(d.act==='gmprev'||d.act==='gmnext'){gmIr((S.gm||0)+(d.act==='gmnext'?1:-1));return}
   if(!V.contains(b)&&!b.closest('#sobh')&&!b.closest('#reth'))return;
+  if(d.pantsolo!=null){const x=D.subs[+d.pantsolo],M=x&&pantMenos(x);if(!M||!hgPuedoT(x))return;x.plan=M.k;save();render();toast('Listo: ahora figura el '+M.p.n+'. Cambialo también en '+svcName(x.svc));return}
+  if(d.pantotros!=null){const x=D.subs[+d.pantotros];if(!x)return;x.pantOtros=1;save();render();return}
+  if(d.pantsub){const [svc,k]=d.pantsub.split('|'),x=D.subs.find(z=>z.svc===svc),sv=catS()[svc];if(!x||!sv||!sv.planes[k]||!hgRoles().yoAdm)return;x.plan=k;save();render();toast('Listo: ahora figura el '+sv.planes[k].n+'. Cambialo también en '+svcName(svc));return}
+  if(d.sevaver){seVaVer(d.sevaver);return}
+  if(d.sevano){const w=D.watch.find(z=>z.id===d.sevano),e=w&&seVaDe(w);if(!e)return;D.seVaNo=D.seVaNo||{};D.seVaNo[w.id]=e.f;save();render();scheduleNotifs();return}
+  if(d.cuplat){S.cuAb=S.cuAb===d.cuplat?null:d.cuplat;render();return}
+  if(d.cuen){if(!hgRoles().yoAdm)return;const [svc,m]=d.cuen.split('|'),x=D.subs.find(z=>z.svc===svc),C=cuentas(),p=C&&C.P.find(q=>q.svc===svc);if(!x||!p)return;const k=C.k;x.repMes=x.repMes||{};x.repMes[k]=x.repMes[k]||{};x.repMes[k][m]=p.en.includes(m)?0:1;
+    Object.keys(x.repMes).forEach(q=>{if(q<k)delete x.repMes[q]});save();render();return}
+  if(d.culisto){const H=D.hogar;if(!H)return;H.cu=H.cu||{};if(H.cu[d.culisto])delete H.cu[d.culisto];else H.cu[d.culisto]=1;const mk=nowK();Object.keys(H.cu).forEach(q=>{if(q.slice(0,7)<addM(mk,-2))delete H.cu[q]});save();render();return}
+  if(d.pantok){D.pantOk=D.pantOk||{};D.pantOk[d.pantok]=1;save();render();return}
+  if(d.tvquien){const [ip,q]=d.tvquien.split('|'),m=(D.teles||{})[ip];if(!m)return;const N=m.nombre||m.marca;
+    if(q==='no'){m.comp=false;await tvDejar(ip);regDatosEnviar();return}
+    m.comp=q==='comp';if(!(m.usar&&!D.regOff))await tvUsar(ip,true);else{save();await regTelesEnviar()}regDatosEnviar();render();toast(q==='comp'?'Listo: en '+N+' te pregunto de quién era lo que se vio':'Listo: lo que veas en '+N+' se anota solo');return}
   if(d.delsub!=null&&!hgPlatOk(null,true))return;
   if(d.delsub!=null){const x=D.subs[+d.delsub];if(!x)return;const N=subInfo(x).n,casa=hgOn()&&hgHayPlats(),otro=casa&&x.paga&&x.paga!==D.hogar.yo?hgNom(x.paga):'',pw=x.svc?pend(x.svc).length:0,
       act=!x.pausa&&(x.rot&&x.svc?(!x.baja||subCorte(x)>=today()):true),baja=x.rot&&x.svc&&x.baja;
@@ -4218,7 +4324,10 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(d.pdos!=null){const P=PL();if(P.dos[d.pdos])delete P.dos[d.pdos];else P.dos[d.pdos]=1;save();render();return}
   if(d.pdif!=null){const w=D.watch.find(z=>z.id===d.pdif);if(w){if(w.diferir)delete w.diferir;else{w.diferir=true;delete w.ahora}}save();render();return}
   if(d.pmov!=null){const F=D.watch.filter(w=>!w.visto&&w.svc&&!w.ahora).sort((a,b)=>(a.ord!=null?a.ord:1e9)-(b.ord!=null?b.ord:1e9));F.forEach((w,i)=>w.ord=i);const i=F.findIndex(w=>w.id===d.pmov),j=i+(+d.d);if(i<0||j<0||j>=F.length)return;[F[i].ord,F[j].ord]=[F[j].ord,F[i].ord];F[i].pin=1;save();render();return}
-  if(d.es!=null){S.dseas=+d.es;render();return}
+  if(d.es!=null){const n=+d.es;S.dseas=S.dseasAb===n?-1:n;render();return}
+  if(d.tcirc!=null){const x=D.watch.find(z=>z.id===S.det),E=x&&EPC[x.tvm]&&EPC[x.tvm].e;if(!E)return;const n=+d.tcirc,ae=aired(E).filter(e=>e.s===n),v=new Set(x.vistos||[]);
+    if(ae.length&&ae.every(e=>v.has(e.id))){ae.forEach(e=>v.delete(e.id));x.vistos=[...v];progUpd(x,E);x.progd=today();save();render();toast('Desmarcaste la temporada '+n);return}
+    S.dseas=n;hastaTemp(x,E,n);return}
   if(d.df!=null){S.df=d.df;S.terr=false;render();return}
   if(d.tp!=null){S.tsel=d.tp;S.terr=false;render();return}
   if(d.subtg!=null){const n=+d.subtg;S.subOpen=S.subOpen===n?null:n;S.bj=null;S.act=null;S.pf=null;S.ofq=null;render();return}
@@ -4251,6 +4360,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     case 'hginvno':S.hgInv=null;render();break;
     case 'hgsync':hgSync();break;
     case 'hgqr':S.hgQR=!S.hgQR;render();break;
+    case 'cuwa':{const t=cuTexto();if(t)abrirUrl('https://wa.me/?text='+encodeURIComponent(t));break}
     case 'hgcompartir':{const u=hgUrl();try{if(NAT&&NAT.SH)await NAT.SH.share({title:'Sumate a mi hogar en Mirá+',text:'Sumate a mi hogar en Mirá+. Abrí Mirá+ › Ajustes › Hogar › Unirme a un hogar y pegá este código:\n'+u});else if(navigator.clipboard){await navigator.clipboard.writeText(u);toast('Copié el código')}}catch(x){}break}
     case 'hgnomed':S.hgNomEd=true;S.hgNom=D.hogar?D.hogar.n:'';render();break;
     case 'hgnomno':S.hgNomEd=false;S.hgNom=null;render();break;
@@ -4767,7 +4877,7 @@ const INTRO_YA=obEs()&&!location.hash;if(INTRO_YA){D.introVisto=0;document.docum
 
 
 const TIPS={lista:{ok:()=>S.route==='paraver'&&S.ptab!=='plan'&&S.pvt!=='p'&&!S.det&&!S.donde&&!S.preg&&!S.wman&&!S.cq&&!!$('#view .grid3 a.gi'),t:()=>$('#view .grid3 a.gi'),tit:'Marcá por dónde vas',txt:'Tocá una serie para marcar los capítulos que viste, o respondé el aviso de cada día. Así el plan sabe cuándo la terminás.'},
-  plataformas:{ok:()=>S.route==='plataformas'&&!S.addPlat,t:()=>{const c=$('#view [data-subtg]');return c?c.closest('.it'):$('[data-act=addplat]')||$('#view .card')},get tit(){return D.subs.length?'Tocá cada plataforma':'Sumá las plataformas que pagás hoy'},get txt(){return D.subs.length?'Ahí cargás hasta cuándo la tenés paga y te llevo a activarla o darte de baja. Si alguna la pagás siempre, destildá Rotar; si la pagás por año, tocá “La pago por año”.':'Los precios ya los tengo: solo decime hasta cuándo tenés paga cada una.'}},
+  plataformas:{ok:()=>S.route==='plataformas'&&!S.addPlat,t:()=>{const c=$('#view [data-subtg]');return c?c.closest('.it'):$('[data-act=addplat]')||$('#view .card')},get tit(){return D.subs.length?'Tocá cada plataforma':'Sumá las plataformas que pagás hoy'},get txt(){return D.subs.length?'Ahí cargás hasta cuándo la tenés paga y te llevo a activarla o darte de baja. Si alguna la pagás siempre, destildá Rotar; si la pagás por año, tocá “La pago por año”. También ves cuántas pantallas te da tu plan.':'Los precios ya los tengo: solo decime hasta cuándo tenés paga cada una.'}},
   plan:{ok:()=>S.route==='paraver'&&S.ptab==='plan'&&!S.det&&!!$('.trow .tdh'),t:()=>{const h=$('.trow .tdh');return h?h.closest('.trow'):null},tit:'Mové series con ⋮⋮',txt:'Arrastrá una serie para cambiar el orden o llevarla a un paso nuevo. Si te sale más caro, te digo cuánto.'},
   sobran:{ok:()=>S.route==='paraver'&&S.ptab==='plan'&&!S.det&&!S.sob&&!!$('.tsob'),t:()=>$('.tsob'),tit:'Tocá “Te sobran”',txt:'Te muestro todas las series que entran en esos días (y películas), sin pagar más.'},
   vuelven:{ok:()=>S.route==='vuelven'&&!S.qr&&!S.ssel&&!S.sres,t:()=>$('#view .qrbtn')||$('#view .qrbtn2')||$('#view .hero2')||$('#view .vsec')||$('#view .vbus'),tit:'Sumá las que esperás',txt:'Las buscás o las elegís entre las más vistas. Te aviso si confirman temporada, cuándo se estrena (con un resumen para refrescar) y si la cancelan.'},

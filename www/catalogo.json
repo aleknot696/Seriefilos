@@ -39,12 +39,14 @@
     "fan": {
      "n": "Fan",
      "m": 7955,
-     "w": 5199
+     "w": 5199,
+     "p": 1
     },
     "megafan": {
      "n": "Mega Fan",
      "m": 9332,
-     "w": 6099
+     "w": 6099,
+     "p": 4
     }
    },
    "baja": {
@@ -71,17 +73,20 @@
    "planes": {
     "anuncios": {
      "n": "Estándar con anuncios",
-     "m": 11999
+     "m": 11999,
+     "p": 2
     },
     "estandar": {
      "n": "Estándar",
      "m": 15999,
-     "a": 129999
+     "a": 129999,
+     "p": 2
     },
     "premium": {
      "n": "Premium",
      "m": 23999,
-     "a": 199999
+     "a": 199999,
+     "p": 4
     }
    },
    "baja": {
@@ -111,19 +116,22 @@
      "n": "Básico con anuncios",
      "m": 15744,
      "w": 10290,
-     "a": 132011
+     "a": 132011,
+     "p": 2
     },
     "estandar": {
      "n": "Estándar",
      "m": 20487,
      "w": 13390,
-     "a": 172403
+     "a": 172403,
+     "p": 2
     },
     "platino": {
      "n": "Platino",
      "m": 24465,
      "w": 15990,
-     "a": 205451
+     "a": 205451,
+     "p": 4
     }
    },
    "baja": {
@@ -156,17 +164,20 @@
     "basico": {
      "n": "Básico",
      "m": 13769,
-     "w": 8999
+     "w": 8999,
+     "p": 1
     },
     "estandar": {
      "n": "Estándar",
      "m": 22949,
-     "w": 14999
+     "w": 14999,
+     "p": 2
     },
     "premium": {
      "n": "Premium",
      "m": 30599,
-     "w": 19999
+     "w": 19999,
+     "p": 4
     }
    },
    "baja": {
@@ -227,7 +238,8 @@
     "unico": {
      "n": "Plan único",
      "m": 12239,
-     "w": 7999
+     "w": 7999,
+     "p": 3
     }
    },
    "baja": {
@@ -653,5 +665,89 @@
   "evAntes": 15,
   "evDespues": 30
  },
- "buzon": "https://miramas-buzon.aleknot-696.workers.dev"
+ "buzon": "https://miramas-buzon.aleknot-696.workers.dev",
+ "seVan": {
+  "actualizado": "01/01/2027",
+  "l": [
+   {
+    "svc": "netflix",
+    "t": "S.W.A.T.",
+    "f": "2027-01-01"
+   },
+   {
+    "svc": "netflix",
+    "t": "LEGO Bionicle: The Journey to One",
+    "f": "2027-01-01"
+   },
+   {
+    "svc": "netflix",
+    "t": "The Following",
+    "f": "2027-01-02"
+   },
+   {
+    "svc": "netflix",
+    "t": "Percy Jackson y los dioses del Olimpo",
+    "a": [
+     "Percy Jackson and the Olympians"
+    ],
+    "f": "2027-01-03"
+   },
+   {
+    "svc": "netflix",
+    "t": "11.22.63",
+    "f": "2027-01-07"
+   },
+   {
+    "svc": "netflix",
+    "t": "Younger",
+    "f": "2027-01-07"
+   },
+   {
+    "svc": "netflix",
+    "t": "Haikyu!!",
+    "a": [
+     "Haikyuu!!",
+     "Haikyu"
+    ],
+    "f": "2027-01-10"
+   },
+   {
+    "svc": "netflix",
+    "t": "Dr. House",
+    "a": [
+     "House",
+     "House M.D."
+    ],
+    "f": "2027-01-14"
+   },
+   {
+    "svc": "netflix",
+    "t": "Veronica Mars",
+    "f": "2027-01-14"
+   },
+   {
+    "svc": "netflix",
+    "t": "Kino’s Journey",
+    "a": [
+     "Kino no Tabi"
+    ],
+    "f": "2027-01-14"
+   },
+   {
+    "svc": "netflix",
+    "t": "Tsurune",
+    "f": "2027-01-14"
+   },
+   {
+    "svc": "netflix",
+    "t": "Full Circle: Crecimiento postraumático",
+    "f": "2027-01-18"
+   },
+   {
+    "svc": "netflix",
+    "t": "High Society",
+    "f": "2027-01-28"
+   }
+  ]
+ }
 }
