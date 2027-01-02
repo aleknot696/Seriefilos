@@ -12,6 +12,12 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.google.android.play.core.appupdate.AppUpdateInfo;
+import com.google.android.play.core.appupdate.AppUpdateManager;
+import com.google.android.play.core.appupdate.AppUpdateManagerFactory;
+import com.google.android.play.core.appupdate.AppUpdateOptions;
+import com.google.android.play.core.install.model.AppUpdateType;
+import com.google.android.play.core.install.model.UpdateAvailability;
 import java.net.DatagramPacket;
 import java.net.InetAddress;
 import java.net.MulticastSocket;
@@ -37,6 +43,54 @@ import org.json.JSONObject;
  */
 @CapacitorPlugin(name = "Teles")
 public class TelesPlugin extends Plugin {
+    /** ¿Hay una versión nueva en la Play Store? (solo responde si la app se instaló desde la Play Store) */
+    @PluginMethod
+    public void actualizacion(PluginCall call) {
+        try {
+            AppUpdateManager m = AppUpdateManagerFactory.create(getContext());
+            m.getAppUpdateInfo().addOnSuccessListener(info -> {
+                JSObject r = new JSObject();
+                int a = info.updateAvailability();
+                boolean hay = (a == UpdateAvailability.UPDATE_AVAILABLE && info.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE))
+                        || a == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS;
+                r.put("hay", hay);
+                r.put("version", info.availableVersionCode());
+                call.resolve(r);
+            }).addOnFailureListener(e -> {
+                JSObject r = new JSObject();
+                r.put("hay", false);
+                call.resolve(r);
+            });
+        } catch (Exception e) {
+            JSObject r = new JSObject();
+            r.put("hay", false);
+            call.resolve(r);
+        }
+    }
+
+    /** Abre la actualización de Google Play encima de la app: baja la versión nueva y la reinicia. */
+    @PluginMethod
+    public void actualizar(PluginCall call) {
+        try {
+            AppUpdateManager m = AppUpdateManagerFactory.create(getContext());
+            m.getAppUpdateInfo().addOnSuccessListener(info -> {
+                int a = info.updateAvailability();
+                if (a != UpdateAvailability.UPDATE_AVAILABLE && a != UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS) {
+                    call.reject("sin versión nueva");
+                    return;
+                }
+                try {
+                    m.startUpdateFlow(info, getActivity(), AppUpdateOptions.defaultOptions(AppUpdateType.IMMEDIATE));
+                    call.resolve();
+                } catch (Exception e) {
+                    call.reject("no se pudo abrir la actualización");
+                }
+            }).addOnFailureListener(e -> call.reject("no se pudo consultar la Play Store"));
+        } catch (Exception e) {
+            call.reject("no se pudo consultar la Play Store");
+        }
+    }
+
     private final Map<String, WebSocket> socks = new HashMap<>();
     private int nId = 0;
 
