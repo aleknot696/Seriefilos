@@ -177,7 +177,25 @@ public class Procesador {
                 JSONArray eps = w != null ? w.optJSONArray("eps") : null;
                 boolean hayEps = w != null && eps != null && eps.length() > 0;
                 String tid = clave(s);
-                /* Roku que avisó qué video se reproducía: se marcan los capítulos que llegaron al final */
+                /* Google TV con una app que dice qué serie, temporada y capítulo es: se marca hasta ese capítulo, en la serie que sea */
+                JSONObject ps = !sam && !comp ? Marcado.porSerie(D, svc, s.optJSONArray("vids")) : null;
+                JSONArray ex = ps != null ? ps.optJSONArray("ex") : null;
+                if (ex != null && (ex.length() > 0 || ps.optInt("ajenos") > 0)) {
+                    for (int k = 0; k < ex.length(); k++) {
+                        JSONObject x = ex.getJSONObject(k), wx = serie(D, x.optString("wid"));
+                        if (wx == null) continue;
+                        res.put(asignarN(D, wx, x.optInt("k") + 1, x.optDouble("parcial", 0), i0, min).put("T", TS).put("tv", tv).put("tid", tid).put("paso", s.optBoolean("paso", false)));
+                        nuevos++;
+                    }
+                    /* lo que no dijo qué era se cuenta como antes; lo que era otra cosa (una serie que no seguís) no se marca */
+                    double[] cs = hayEps ? Marcado.completos(ps.optJSONArray("sin")) : null;
+                    if (cs != null) {
+                        res.put(asignarN(D, w, (int) cs[0], cs[1], i0, min).put("T", TS).put("tv", tv).put("tid", tid).put("paso", s.optBoolean("paso", false)));
+                        nuevos++;
+                    }
+                    continue;
+                }
+                /* Roku (o Google TV) que avisó qué video se reproducía: se marcan los capítulos que llegaron al final */
                 double[] cv = hayEps && !sam ? Marcado.completos(s.optJSONArray("vids")) : null;
                 if (cv != null) {
                     res.put(asignarN(D, w, (int) cv[0], cv[1], i0, min).put("T", TS).put("tv", tv).put("tid", tid).put("paso", s.optBoolean("paso", false)));
@@ -252,6 +270,12 @@ public class Procesador {
             if (p != null) return p.optString("t");
         } catch (Exception e) { }
         return "";
+    }
+
+    private static JSONObject serie(JSONObject D, String id) throws Exception {
+        JSONArray S = D.optJSONArray("series");
+        for (int i = 0; S != null && i < S.length(); i++) if (id.equals(S.getJSONObject(i).optString("id"))) return S.getJSONObject(i);
+        return null;
     }
 
     /** La única serie de esa plataforma con algo por ver; si hay varias (o ninguna) hay que preguntar. */

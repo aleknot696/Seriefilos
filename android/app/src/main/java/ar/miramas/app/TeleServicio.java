@@ -458,7 +458,7 @@ public class TeleServicio extends Service {
     private static String hora(long t) { return new java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(new java.util.Date(t)); }
 
     /** Lo que está abierto ahora en alguna tele. */
-    private static final class Viendo { String tv, app, svc, nom; long desde, rep, base; boolean info, play, paso; }
+    private static final class Viendo { String tv, app, svc, nom, tit = ""; long desde, rep, base; boolean info, play, paso; }
 
     private Viendo viendo(long now) {
         SharedPreferences p = prefs(this);
@@ -474,8 +474,9 @@ public class TeleServicio extends Service {
             v.nom = nombre(svc, app);
             v.paso = t.paso();
             v.desde = p.getLong(t.k("desde"), now);
-            /* LG y Roku que avisan si el video está en play o en pausa */
-            if ((t.lg && p.getBoolean(t.k("md_ok"), false)) || (t.roku && p.getBoolean(t.k("md_ses"), false))) {
+            v.tit = p.getString(t.k("tit"), "");
+            /* LG, Roku y Google TV (con las apps que informan) que avisan si el video está en play o en pausa */
+            if ((t.lg && p.getBoolean(t.k("md_ok"), false)) || ((t.roku || t.google) && p.getBoolean(t.k("md_ses"), false))) {
                 long rd = p.getLong(t.k("rep_desde"), 0), r0 = p.getLong(t.k("rep"), 0);
                 v.info = true;
                 v.play = rd > 0;
@@ -545,7 +546,7 @@ public class TeleServicio extends Service {
         int ic = R.drawable.ic_stat_miramas, fondo = 0, tinta = 0;
         long cuando = 0;
         if (v != null) {
-            String que = queTxt(Procesador.queAnoto(datos(), v.svc)) + (v.paso ? " · tele de paso" : "");
+            String que = (v.tit.isEmpty() ? queTxt(Procesador.queAnoto(datos(), v.svc)) : v.tit) + (v.paso ? " · tele de paso" : "");
             /* "Viendo…" va por su propio canal ("Viendo en la tele"): si apagaste solo "Seguimiento automático", esto se sigue viendo */
             canal = CANAL_VER;
             if (v.info && v.play) {
@@ -1026,7 +1027,7 @@ public class TeleServicio extends Service {
 
     abstract class Tv implements Runnable {
         final String id, tipo;
-        final boolean lg, roku;
+        final boolean lg, roku, google;
         volatile JSONObject cfg;
         volatile boolean seguir = true;
         volatile long miro = -1, abierta = 0;
@@ -1039,6 +1040,7 @@ public class TeleServicio extends Service {
             tipo = t.optString("tipo");
             lg = "lg".equals(tipo);
             roku = "roku".equals(tipo);
+            google = "google".equals(tipo);
         }
 
         String k(String n) { return "t." + id + "." + n; }
@@ -1097,8 +1099,8 @@ public class TeleServicio extends Service {
                 long d = act.isEmpty() && enSondeo(now) && !paso() ? estimado(now) : now;
                 abierta = now;
                 SharedPreferences.Editor e = p.edit().putString(k("app"), app).putLong(k("desde"), d).putLong(k("visto"), now);
-                if (lg || roku) e.putLong(k("rep"), 0).putLong(k("rep_desde"), reproduce ? d : 0).putString(k("tramos"), "[]");
-                if (roku) e.putBoolean(k("md_ses"), false).putString(k("vids"), "[]");
+                if (lg || roku || google) e.putLong(k("rep"), 0).putLong(k("rep_desde"), reproduce ? d : 0).putString(k("tramos"), "[]");
+                if (roku || google) e.putBoolean(k("md_ses"), false).putString(k("vids"), "[]").remove(k("tit"));
                 e.apply();
                 if (esPlat(app)) { tomarLocks(); avisarBucle(); }
                 refrescarNoti();
@@ -1112,20 +1114,20 @@ public class TeleServicio extends Service {
                 if (act.isEmpty()) return;
                 long desde = p.getLong(k("desde"), hasta), rd = p.getLong(k("rep_desde"), 0);
                 SharedPreferences.Editor e = p.edit().remove(k("app")).remove(k("desde")).remove(k("visto")).remove(k("rep")).remove(k("rep_desde")).remove(k("tramos"))
-                    .remove(k("md_ses")).remove(k("vids"));
-                if (roku) reproduce = false;
+                    .remove(k("md_ses")).remove(k("vids")).remove(k("tit"));
+                if (roku || google) reproduce = false;
                 if (hasta - desde >= 60000) {
                     try {
                         JSONObject ses = new JSONObject().put("app", act).put("desde", desde).put("hasta", hasta).put("tid", id);
                         if (!lg) ses.put("tv", tipo);
                         if (paso()) ses.put("paso", true);
-                        /* LG que avisa play o pausa, y Roku cuyo reproductor avisó en esta sesión (con algunas plataformas no avisa) */
-                        if ((lg && p.getBoolean(k("md_ok"), false)) || (roku && p.getBoolean(k("md_ses"), false))) {
+                        /* LG que avisa play o pausa, y Roku o Google TV cuyo reproductor avisó en esta sesión (con algunas plataformas no avisa) */
+                        if ((lg && p.getBoolean(k("md_ok"), false)) || ((roku || google) && p.getBoolean(k("md_ses"), false))) {
                             long repro = p.getLong(k("rep"), 0) + (rd > 0 && hasta > rd ? hasta - rd : 0);
                             String tr = p.getString(k("tramos"), "[]");
                             if (rd > 0 && hasta - rd >= 60000) tr = tramo(tr, rd, hasta);
                             ses.put("rep", repro).put("tramos", new JSONArray(tr));
-                            if (roku) {
+                            if (roku || google) {
                                 JSONArray v = new JSONArray(p.getString(k("vids"), "[]"));
                                 if (v.length() > 0) ses.put("vids", v);
                             }
@@ -1384,7 +1386,9 @@ public class TeleServicio extends Service {
                         GoogleTv.escuchar(ip(), key, cert, huellas(TeleServicio.this), new GoogleTv.Oyente() {
                             public void app(String pk) {
                                 p.edit().putString(k("ult"), pk).remove(k("error")).apply();
+                                if (!pk.equals(TvGoogle.this.app())) reproduce = false;
                                 if (GoogleTv.esSistema(pk)) cerrar(System.currentTimeMillis()); else registrar(pk);
+                                if (esPlat(TvGoogle.this.app())) cast();
                                 if (enSondeo(System.currentTimeMillis())) miroYa(ini);
                             }
                             public void encendida(boolean si) {
@@ -1415,6 +1419,59 @@ public class TeleServicio extends Service {
                 SharedPreferences p = prefs(TeleServicio.this);
                 if (!p.getString(k("app"), "").isEmpty()) p.edit().putLong(k("visto"), System.currentTimeMillis()).apply();
             }
+        }
+
+        private volatile Thread cast;
+
+        /** Con una plataforma abierta se escucha también Google Cast: con las apps que informan, play o pausa y qué capítulo es. */
+        private void cast() {
+            Thread c = cast;
+            if (c != null && c.isAlive()) return;
+            c = new Thread(() -> {
+                for (int i = 0; i < 3 && vivo && seguir && esPlat(app()); i++) {
+                    try {
+                        GoogleCast.escuchar(ip(), new GoogleCast.Oyente() {
+                            public void estado(GoogleCast.Estado e) { medios(e); }
+                            public boolean seguir() { return vivo && TvGoogle.this.seguir && esPlat(TvGoogle.this.app()); }
+                        });
+                    } catch (Exception e) { /* la tele no tiene Cast o se cortó */ }
+                    try { Thread.sleep(15000); } catch (InterruptedException e) { return; }
+                }
+            }, "cast");
+            cast = c;
+            c.start();
+        }
+
+        /** Lo que avisa Cast. Si la app no informa (estado vacío), queda como antes: solo el tiempo con la app abierta. */
+        private void medios(GoogleCast.Estado m) {
+            String st = m.estado;
+            boolean play = "PLAYING".equals(st) || "BUFFERING".equals(st);
+            if (!play && !"PAUSED".equals(st) && !"IDLE".equals(st)) return;
+            synchronized (TeleServicio.this) {
+                SharedPreferences p = prefs(TeleServicio.this);
+                String a = p.getString(k("app"), "");
+                /* tiene que ser la misma plataforma que está en pantalla */
+                String sv = svcDe(a);
+                if (a.isEmpty() || sv.isEmpty() || !sv.equals(svcDe(m.app))) return;
+                long now = System.currentTimeMillis(), rd = p.getLong(k("rep_desde"), 0);
+                SharedPreferences.Editor e = p.edit().putLong(k("visto"), now);
+                if (play) e.putBoolean(k("md_ses"), true);
+                if (play && rd == 0) e.putLong(k("rep_desde"), now - abierta < 30000 ? Math.min(now, p.getLong(k("desde"), now)) : now);
+                else if (!play && rd > 0) {
+                    e.putLong(k("rep"), p.getLong(k("rep"), 0) + now - rd).putLong(k("rep_desde"), 0);
+                    if (now - rd >= 60000) e.putString(k("tramos"), tramo(p.getString(k("tramos"), "[]"), rd, now));
+                }
+                String serie = !m.serie.isEmpty() ? m.serie : "";
+                if (m.dur > 0 && !m.vivo && (play || "PAUSED".equals(st))) {
+                    try { e.putString(k("vids"), Marcado.anotarVid(new JSONArray(p.getString(k("vids"), "[]")), m.dur, m.pos, serie, m.temporada, m.episodio).toString()); }
+                    catch (Exception x) { }
+                }
+                String tit = !serie.isEmpty() && m.temporada > 0 && m.episodio > 0 ? serie + " · T" + m.temporada + "·E" + m.episodio : m.titulo;
+                if (!tit.isEmpty()) e.putString(k("tit"), tit);
+                e.apply();
+                reproduce = play;
+            }
+            refrescarNoti();
         }
     }
 

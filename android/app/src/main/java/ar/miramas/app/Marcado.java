@@ -11,7 +11,8 @@ import org.json.JSONObject;
  * Las cuentas del marcado automático que no dependen de Android (así se pueden probar en la compu).
  *
  * Los capítulos que manda la app vienen como [id, duración en minutos, "T1·E3"], en el orden en que se ven.
- * Los videos que anota la Roku vienen como [duración, hasta dónde llegó, dónde arrancó], en milisegundos.
+ * Los videos que anotan la Roku y la Google TV vienen como [duración, hasta dónde llegó, dónde arrancó] en milisegundos y,
+ * si la app dice qué es (Google TV), también [serie, temporada, capítulo].
  */
 final class Marcado {
     private Marcado() { }
@@ -108,18 +109,34 @@ final class Marcado {
         return m.find() ? m.group(1).trim().toLowerCase() : "";
     }
 
-    /** Distinto video: otra duración, o volvió al principio después de haber llegado al final del anterior. */
-    private static boolean sigue(JSONArray u, long dur, long ini) {
-        return u != null && Math.abs(u.optLong(0) - dur) <= 5000 && (ini + 300000 >= u.optLong(1) || u.optLong(1) < 0.85 * u.optLong(0));
+    /** Qué es el video, si la app lo dijo: "serie|temporada|capítulo" ("" si no se sabe). */
+    static String que(JSONArray x) {
+        if (x == null || x.length() < 6 || x.optString(3, "").isEmpty()) return "";
+        return x.optString(3) + "|" + x.optInt(4) + "|" + x.optInt(5);
+    }
+
+    /** Distinto video: otro capítulo según la app, otra duración, o volvió al principio después de haber llegado al final del anterior. */
+    private static boolean sigue(JSONArray u, long dur, long ini, String q) {
+        if (u == null) return false;
+        String qu = que(u);
+        if (!q.isEmpty() && !qu.isEmpty()) return q.equals(qu) && (ini + 300000 >= u.optLong(1) || u.optLong(1) < 0.85 * u.optLong(0));
+        return Math.abs(u.optLong(0) - dur) <= 5000 && (ini + 300000 >= u.optLong(1) || u.optLong(1) < 0.85 * u.optLong(0));
     }
 
     /** Anota lo que muestra el reproductor ahora en la lista de videos de la sesión. */
-    static JSONArray anotarVid(JSONArray v, long dur, long pos) {
+    static JSONArray anotarVid(JSONArray v, long dur, long pos) { return anotarVid(v, dur, pos, "", 0, 0); }
+
+    static JSONArray anotarVid(JSONArray v, long dur, long pos, String serie, int temporada, int episodio) {
         if (v == null) v = new JSONArray();
         JSONArray u = v.length() > 0 ? v.optJSONArray(v.length() - 1) : null;
+        String q = serie == null || serie.isEmpty() ? "" : serie + "|" + temporada + "|" + episodio;
         try {
-            if (sigue(u, dur, pos)) u.put(1, Math.max(u.optLong(1), pos));
-            else v.put(new JSONArray().put(dur).put(pos).put(pos));
+            if (sigue(u, dur, pos, q)) u.put(1, Math.max(u.optLong(1), pos));
+            else {
+                JSONArray x = new JSONArray().put(dur).put(pos).put(pos);
+                if (!q.isEmpty()) x.put(serie).put(temporada).put(episodio);
+                v.put(x);
+            }
         } catch (Exception x) { }
         if (v.length() <= 40) return v;
         JSONArray w = new JSONArray();
@@ -136,7 +153,7 @@ final class Marcado {
             if (x == null) continue;
             JSONArray u = r.length() > 0 ? r.optJSONArray(r.length() - 1) : null;
             try {
-                if (i == 0 && sigue(u, x.optLong(0), x.optLong(2, x.optLong(1)))) u.put(1, Math.max(u.optLong(1), x.optLong(1)));
+                if (i == 0 && sigue(u, x.optLong(0), x.optLong(2, x.optLong(1)), que(x))) u.put(1, Math.max(u.optLong(1), x.optLong(1)));
                 else r.put(x);
             } catch (Exception e) { r.put(x); }
         }
@@ -148,25 +165,95 @@ final class Marcado {
      * 10 a 100 minutos (los avances y tráileres no). null si no hubo ninguno.
      */
     static double[] completos(JSONArray vids) {
-        if (vids == null) return null;
-        List<long[]> L = new ArrayList<>();
-        for (int i = 0; i < vids.length(); i++) {
+        List<JSONArray> L = juntar(vids);
+        if (L.isEmpty()) return null;
+        int n = 0;
+        double parcial = 0;
+        for (JSONArray v : L) {
+            if (fin(v)) { n++; parcial = 0; } else parcial = v.optLong(1) / 60000.0;
+        }
+        return new double[] { n, parcial };
+    }
+
+    /** ¿Llegó al final? (pasó el 85% o le faltan 4 minutos: los créditos y el "próximo capítulo" no siempre se ven) */
+    static boolean fin(JSONArray v) { return v.optLong(1) >= 0.85 * v.optLong(0) || v.optLong(0) - v.optLong(1) <= 240000; }
+
+    /** Los videos de 10 a 100 minutos, con el mismo capítulo junto aunque haya habido un avance en el medio. */
+    private static List<JSONArray> juntar(JSONArray vids) {
+        List<JSONArray> L = new ArrayList<>();
+        for (int i = 0; vids != null && i < vids.length(); i++) {
             JSONArray x = vids.optJSONArray(i);
             if (x == null) continue;
             long dur = x.optLong(0), max = x.optLong(1), ini = x.optLong(2, max);
             if (dur < 10 * 60000L || dur > 100 * 60000L) continue;
-            long[] u = L.isEmpty() ? null : L.get(L.size() - 1);
-            /* el mismo capítulo con un avance en el medio */
-            if (u != null && Math.abs(u[0] - dur) <= 5000 && (ini + 300000 >= u[1] || u[1] < 0.85 * u[0])) u[1] = Math.max(u[1], max);
-            else L.add(new long[] { dur, max, ini });
+            JSONArray u = L.isEmpty() ? null : L.get(L.size() - 1);
+            try {
+                if (sigue(u, dur, ini, que(x))) u.put(1, Math.max(u.optLong(1), max));
+                else { JSONArray c = new JSONArray(); for (int k = 0; k < x.length(); k++) c.put(x.opt(k)); if (c.length() < 3) c.put(ini); L.add(c); }
+            } catch (Exception e) { }
         }
-        if (L.isEmpty()) return null;
-        int n = 0;
-        double parcial = 0;
-        for (long[] v : L) {
-            boolean fin = v[1] >= 0.85 * v[0] || v[0] - v[1] <= 240000;
-            if (fin) { n++; parcial = 0; } else parcial = v[1] / 60000.0;
+        return L;
+    }
+
+    /* ===== Google TV: la app dice qué serie, temporada y capítulo es ===== */
+
+    /** Para comparar títulos: minúsculas, sin acentos ni signos. */
+    static String norm(String t) {
+        if (t == null) return "";
+        String s = java.text.Normalizer.normalize(t.toLowerCase(), java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "");
+        return s.replaceAll("[^a-z0-9]", "");
+    }
+
+    /** La serie de Mirá+ con ese título en esa plataforma (o null). */
+    static JSONObject serieDe(JSONObject D, String svc, String titulo) {
+        String t = norm(titulo);
+        if (t.length() < 2) return null;
+        JSONArray S = D.optJSONArray("series");
+        JSONObject parecida = null;
+        for (int i = 0; S != null && i < S.length(); i++) {
+            JSONObject w = S.optJSONObject(i);
+            if (w == null || !svc.equals(w.optString("svc"))) continue;
+            String n = norm(w.optString("t").replaceAll("\\s*\\(T\\d+\\)$", ""));
+            if (n.equals(t)) return w;
+            if (parecida == null && Math.min(n.length(), t.length()) >= 5 && (n.startsWith(t) || t.startsWith(n))) parecida = w;
         }
-        return new double[] { n, parcial };
+        return parecida;
+    }
+
+    /** Dónde está el capítulo T·E entre los que te faltan ver (-1 si no está). */
+    static int indice(JSONArray eps, int temporada, int episodio) {
+        String q = "T" + temporada + "·E" + episodio;
+        for (int i = 0; eps != null && i < eps.length(); i++) {
+            JSONArray e = eps.optJSONArray(i);
+            if (e != null && q.equals(e.optString(2, ""))) return i;
+        }
+        return -1;
+    }
+
+    /**
+     * Reparte los videos de una sesión según lo que dijo la app:
+     * "ex": por cada serie de Mirá+ reconocida, hasta qué capítulo se vio entero (índice en los que faltan, -1 ninguno) y
+     * cuánto se vio del siguiente; "sin": los videos que no dijeron qué eran (se cuentan como antes);
+     * "ajenos": cuántos eran otra cosa (una serie que no está en Mirá+, o un capítulo que ya habías visto).
+     */
+    static JSONObject porSerie(JSONObject D, String svc, JSONArray vids) {
+        JSONArray sin = new JSONArray(), ex = new JSONArray();
+        java.util.Map<String, JSONObject> M = new java.util.LinkedHashMap<>();
+        int ajenos = 0;
+        try {
+            for (JSONArray v : juntar(vids)) {
+                if (que(v).isEmpty() || v.optInt(4) <= 0 || v.optInt(5) <= 0) { sin.put(v); continue; }
+                JSONObject w = serieDe(D, svc, v.optString(3));
+                int k = w == null ? -1 : indice(w.optJSONArray("eps"), v.optInt(4), v.optInt(5));
+                if (k < 0) { ajenos++; continue; }
+                String id = w.optString("id");
+                JSONObject r = M.get(id);
+                if (r == null) { r = new JSONObject().put("wid", id).put("k", -1).put("parcial", 0); M.put(id, r); }
+                if (fin(v)) { if (k > r.optInt("k")) r.put("k", k).put("parcial", 0); }
+                else if (k == r.optInt("k") + 1) r.put("parcial", v.optLong(1) / 60000.0);
+            }
+            for (JSONObject r : M.values()) if (r.optInt("k") >= 0 || r.optDouble("parcial") > 0) ex.put(r);
+            return new JSONObject().put("ex", ex).put("sin", sin).put("ajenos", ajenos);
+        } catch (Exception e) { return null; }
     }
 }
