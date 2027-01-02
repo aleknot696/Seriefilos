@@ -64,6 +64,9 @@ def validar(c):
     # la dirección del buzón del hogar (la anota el workflow buzon.yml cuando lo publica)
     if "buzon" in c and not (isinstance(c["buzon"], str) and re.match(r"^https://[\w.-]+(/[\w./-]*)?$", c["buzon"])):
         E.append("buzon: tiene que ser una dirección https:// sin parámetros")
+    # el link de la app en Google Play: con esto la app ofrece «Invitar a alguien» (ponerlo cuando la app sea pública)
+    if "play" in c and not (isinstance(c["play"], str) and re.match(r"^https://play\.google\.com/store/apps/details\?id=[\w.]+$", c["play"])):
+        E.append("play: tiene que ser el link de la app en Google Play (https://play.google.com/store/apps/details?id=...)")
     if "rec" in c and not (_num(c["rec"]) and 0 <= c["rec"] <= 200):
         E.append("rec: tiene que ser un número entre 0 y 200")
 

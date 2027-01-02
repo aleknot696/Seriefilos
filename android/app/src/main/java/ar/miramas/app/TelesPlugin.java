@@ -18,6 +18,9 @@ import com.google.android.play.core.appupdate.AppUpdateManagerFactory;
 import com.google.android.play.core.appupdate.AppUpdateOptions;
 import com.google.android.play.core.install.model.AppUpdateType;
 import com.google.android.play.core.install.model.UpdateAvailability;
+import com.google.android.play.core.review.ReviewInfo;
+import com.google.android.play.core.review.ReviewManager;
+import com.google.android.play.core.review.ReviewManagerFactory;
 import java.net.DatagramPacket;
 import java.net.InetAddress;
 import java.net.MulticastSocket;
@@ -88,6 +91,25 @@ public class TelesPlugin extends Plugin {
             }).addOnFailureListener(e -> call.reject("no se pudo consultar la Play Store"));
         } catch (Exception e) {
             call.reject("no se pudo consultar la Play Store");
+        }
+    }
+
+    /** La ventana de Google Play para calificar la app. La dibuja Google y decide si la muestra (limita cuántas veces);
+     *  solo aparece si la app se instaló desde la Play Store. Responde igual, se haya mostrado o no. */
+    @PluginMethod
+    public void resena(PluginCall call) {
+        try {
+            ReviewManager m = ReviewManagerFactory.create(getContext());
+            m.requestReviewFlow().addOnCompleteListener(t -> {
+                if (!t.isSuccessful() || getActivity() == null) {
+                    call.reject("sin ventana");
+                    return;
+                }
+                ReviewInfo info = t.getResult();
+                m.launchReviewFlow(getActivity(), info).addOnCompleteListener(x -> call.resolve());
+            });
+        } catch (Exception e) {
+            call.reject("sin ventana");
         }
     }
 
