@@ -474,8 +474,8 @@ public class TeleServicio extends Service {
             v.nom = nombre(svc, app);
             v.paso = t.paso();
             v.desde = p.getLong(t.k("desde"), now);
-            /* LG que avisa si el video está en play o en pausa */
-            if (t.lg && p.getBoolean(t.k("md_ok"), false)) {
+            /* LG y Roku que avisan si el video está en play o en pausa */
+            if ((t.lg && p.getBoolean(t.k("md_ok"), false)) || (t.roku && p.getBoolean(t.k("md_ses"), false))) {
                 long rd = p.getLong(t.k("rep_desde"), 0), r0 = p.getLong(t.k("rep"), 0);
                 v.info = true;
                 v.play = rd > 0;
@@ -1026,7 +1026,7 @@ public class TeleServicio extends Service {
 
     abstract class Tv implements Runnable {
         final String id, tipo;
-        final boolean lg;
+        final boolean lg, roku;
         volatile JSONObject cfg;
         volatile boolean seguir = true;
         volatile long miro = -1, abierta = 0;
@@ -1038,6 +1038,7 @@ public class TeleServicio extends Service {
             id = t.optString("id");
             tipo = t.optString("tipo");
             lg = "lg".equals(tipo);
+            roku = "roku".equals(tipo);
         }
 
         String k(String n) { return "t." + id + "." + n; }
@@ -1096,7 +1097,8 @@ public class TeleServicio extends Service {
                 long d = act.isEmpty() && enSondeo(now) && !paso() ? estimado(now) : now;
                 abierta = now;
                 SharedPreferences.Editor e = p.edit().putString(k("app"), app).putLong(k("desde"), d).putLong(k("visto"), now);
-                if (lg) e.putLong(k("rep"), 0).putLong(k("rep_desde"), reproduce ? d : 0).putString(k("tramos"), "[]");
+                if (lg || roku) e.putLong(k("rep"), 0).putLong(k("rep_desde"), reproduce ? d : 0).putString(k("tramos"), "[]");
+                if (roku) e.putBoolean(k("md_ses"), false).putString(k("vids"), "[]");
                 e.apply();
                 if (esPlat(app)) { tomarLocks(); avisarBucle(); }
                 refrescarNoti();
@@ -1109,17 +1111,24 @@ public class TeleServicio extends Service {
                 String act = p.getString(k("app"), "");
                 if (act.isEmpty()) return;
                 long desde = p.getLong(k("desde"), hasta), rd = p.getLong(k("rep_desde"), 0);
-                SharedPreferences.Editor e = p.edit().remove(k("app")).remove(k("desde")).remove(k("visto")).remove(k("rep")).remove(k("rep_desde")).remove(k("tramos"));
+                SharedPreferences.Editor e = p.edit().remove(k("app")).remove(k("desde")).remove(k("visto")).remove(k("rep")).remove(k("rep_desde")).remove(k("tramos"))
+                    .remove(k("md_ses")).remove(k("vids"));
+                if (roku) reproduce = false;
                 if (hasta - desde >= 60000) {
                     try {
                         JSONObject ses = new JSONObject().put("app", act).put("desde", desde).put("hasta", hasta).put("tid", id);
                         if (!lg) ses.put("tv", tipo);
                         if (paso()) ses.put("paso", true);
-                        if (lg && p.getBoolean(k("md_ok"), false)) {
+                        /* LG que avisa play o pausa, y Roku cuyo reproductor avisó en esta sesión (con algunas plataformas no avisa) */
+                        if ((lg && p.getBoolean(k("md_ok"), false)) || (roku && p.getBoolean(k("md_ses"), false))) {
                             long repro = p.getLong(k("rep"), 0) + (rd > 0 && hasta > rd ? hasta - rd : 0);
                             String tr = p.getString(k("tramos"), "[]");
                             if (rd > 0 && hasta - rd >= 60000) tr = tramo(tr, rd, hasta);
                             ses.put("rep", repro).put("tramos", new JSONArray(tr));
+                            if (roku) {
+                                JSONArray v = new JSONArray(p.getString(k("vids"), "[]"));
+                                if (v.length() > 0) ses.put("vids", v);
+                            }
                         }
                         e.putString("sesiones", Procesador.agregarSesion(p, ses).toString());
                     } catch (Exception x) { }
@@ -1409,28 +1418,72 @@ public class TeleServicio extends Service {
         }
     }
 
-    /* ===== Roku (Noblex Roku TV, sticks Roku): se consulta cada minuto la app activa (ECP, puerto 8060) ===== */
+    /* ===== Roku (Noblex Roku TV, sticks Roku): se consulta cada minuto la app activa (ECP, puerto 8060) y, con una plataforma
+       abierta, cada 20 segundos el reproductor: play o pausa, la duración del video y hasta dónde va ===== */
     final class TvRoku extends Tv {
         TvRoku(JSONObject t) { super(t); }
 
         @Override void bucle() throws InterruptedException {
             while (vivo && seguir) {
+                long espera = 60000;
                 try {
                     long now = System.currentTimeMillis(), ini = sondeoIni;
                     boolean rev = enRevision(now);
                     if (atento(now)) {
-                        String[] st = rokuEstado(clienteTele(TeleServicio.this, ip(), 8060, 5, 0), ip());
+                        OkHttpClient cli = clienteTele(TeleServicio.this, ip(), 8060, 5, 0);
+                        String[] st = rokuEstado(cli, ip());
                         if (st != null) ok(); else revisarIp();
                         if (st == null) cerrar(visto(now));
                         else if (st[0].isEmpty()) cerrar(now);
-                        else registrar(st[0]);
+                        else {
+                            if (!st[0].equals(app())) reproduce = false;
+                            registrar(st[0]);
+                            if (esPlat(st[0]) && st[0].equals(app())) { reproductor(cli); espera = 20000; }
+                        }
                         if (rev) miroYa(ini);
                     } else cerrar(visto(now));
-                    Procesador.procesar(TeleServicio.this);
-                    dormir(60000);
-                } catch (InterruptedException e) { throw e; } catch (Exception e) { dormir(60000); }
+                    if (espera == 60000) Procesador.procesar(TeleServicio.this);
+                } catch (InterruptedException e) { throw e; } catch (Exception e) { espera = 60000; }
+                dormir(espera);
             }
         }
+
+        /** El reproductor de la Roku. Si la plataforma no informa ("none"), queda como antes: solo el tiempo con la app abierta. */
+        private void reproductor(OkHttpClient c) {
+            String[] m = rokuMedia(c, ip());
+            if (m == null) return;
+            String st = m[0];
+            boolean play = "play".equals(st) || "buffer".equals(st);
+            if (!play && !"pause".equals(st) && !"stop".equals(st) && !"close".equals(st)) return;
+            synchronized (TeleServicio.this) {
+                SharedPreferences p = prefs(TeleServicio.this);
+                if (p.getString(k("app"), "").isEmpty()) return;
+                long now = System.currentTimeMillis(), rd = p.getLong(k("rep_desde"), 0);
+                SharedPreferences.Editor e = p.edit().putLong(k("visto"), now);
+                if (play) e.putBoolean(k("md_ses"), true);
+                /* si recién se abrió la plataforma, se estaba reproduciendo desde que se abrió (o desde la hora estimada de la revisión) */
+                if (play && rd == 0) e.putLong(k("rep_desde"), now - abierta < 30000 ? Math.min(now, p.getLong(k("desde"), now)) : now);
+                else if (!play && rd > 0) {
+                    e.putLong(k("rep"), p.getLong(k("rep"), 0) + now - rd).putLong(k("rep_desde"), 0);
+                    if (now - rd >= 60000) e.putString(k("tramos"), tramo(p.getString(k("tramos"), "[]"), rd, now));
+                }
+                long pos = Long.parseLong(m[1]), dur = Long.parseLong(m[2]);
+                if (dur > 0 && !"true".equals(m[3]) && (play || "pause".equals(st))) {
+                    try { e.putString(k("vids"), Marcado.anotarVid(new JSONArray(p.getString(k("vids"), "[]")), dur, pos).toString()); } catch (Exception x) { }
+                }
+                e.apply();
+                reproduce = play;
+            }
+            refrescarNoti();
+        }
+    }
+
+    /** Estado del reproductor de la Roku: {estado, posición en ms, duración en ms, "true" si es en vivo}; null si no contesta. */
+    static String[] rokuMedia(OkHttpClient c, String ip) {
+        try (Response r = c.newCall(new Request.Builder().url("http://" + ip + ":8060/query/media-player").build()).execute()) {
+            if (r.code() != 200 || r.body() == null) return null;
+            return Marcado.rokuMedia(r.body().string());
+        } catch (Exception e) { return null; }
     }
 
     /** {app activa ("" si está en el inicio), estado del reproductor}; null si no contesta. */

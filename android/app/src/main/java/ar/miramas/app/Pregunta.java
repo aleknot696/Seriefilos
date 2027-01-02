@@ -22,7 +22,7 @@ import org.json.JSONObject;
  * la app lo aplica cuando se abre (como el resto del seguimiento).
  */
 public class Pregunta extends BroadcastReceiver {
-    static final String HORA = "ar.miramas.app.PREGUNTA", VI = "ar.miramas.app.VI", PELI = "ar.miramas.app.PELI";
+    static final String HORA = "ar.miramas.app.PREGUNTA", VI = "ar.miramas.app.VI", PELI = "ar.miramas.app.PELI", CUANTOS = "ar.miramas.app.CUANTOS";
     private static final String CANAL = "pregunta";
     /** la pregunta de la noche es una sola notificación */
     static final int NID = 11;
@@ -52,6 +52,7 @@ public class Pregunta extends BroadcastReceiver {
             if (HORA.equals(a)) { programar(c); preguntar(c); }
             else if (VI.equals(a)) marcar(c, i.getStringExtra("wid"), i.getIntExtra("n", 1), i.getIntExtra("nid", 0));
             else if (PELI.equals(a)) marcarPeli(c, i.getLongExtra("pid", 0), i.getStringExtra("t"), i.getIntExtra("nid", 0));
+            else if (CUANTOS.equals(a)) cuantos(c, i.getStringExtra("qid"), i.getStringExtra("wid"), i.getIntExtra("n", 0), i.getLongExtra("min", 0), i.getStringExtra("tid"));
             else programar(c);
         } catch (Exception e) { }
     }
@@ -180,6 +181,51 @@ public class Pregunta extends BroadcastReceiver {
         }
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null && nid != 0) nm.cancel(nid);
+    }
+
+    /** Botón de la notificación del seguimiento: "n capítulos" de esa serie (0: era otra cosa). */
+    static Intent cuantosIntent(Context c, JSONObject q, int n) {
+        return new Intent(c, Pregunta.class).setAction(CUANTOS).putExtra("qid", q.optString("qid")).putExtra("wid", q.optString("wid"))
+            .putExtra("n", n).putExtra("min", q.optLong("min")).putExtra("tid", q.optString("tid"));
+    }
+
+    /**
+     * La respuesta a "¿Cuántos capítulos de X viste?": saca la pregunta (o le avisa a la app que ya se contestó) y marca los
+     * capítulos. Con cuánto tiempo estuvo abierta la plataforma y cuánto duran esos capítulos, la app aprende de esa tele.
+     */
+    static void cuantos(Context c, String qid, String wid, int n, long min, String tid) throws Exception {
+        synchronized (Procesador.class) {
+            SharedPreferences p = TeleServicio.prefs(c);
+            JSONArray res = new JSONArray(p.getString("resultados", "[]")), q = new JSONArray();
+            for (int i = 0; i < res.length(); i++) {
+                JSONObject r = res.getJSONObject(i);
+                if (!("preg".equals(r.optString("tipo")) && qid != null && qid.equals(r.optString("qid")))) q.put(r);
+            }
+            JSONObject D = new JSONObject(p.getString("datos", "{}"));
+            JSONObject out = new JSONObject().put("tipo", "qno").put("qid", qid).put("t", System.currentTimeMillis());
+            JSONArray S = D.optJSONArray("series");
+            for (int i = 0; n > 0 && S != null && i < S.length(); i++) {
+                JSONObject s = S.getJSONObject(i);
+                if (!s.optString("id").equals(wid)) continue;
+                JSONArray eps = s.optJSONArray("eps"), hechos = new JSONArray(), resto = new JSONArray();
+                String ult = "";
+                double rts = 0, r0 = s.optDouble("resto", 0);
+                for (int k = 0; eps != null && k < eps.length(); k++) {
+                    if (k < n) { hechos.put(eps.getJSONArray(k).get(0)); ult = eps.getJSONArray(k).optString(2, ""); rts += Marcado.rt(eps, k); }
+                    else resto.put(eps.get(k));
+                }
+                if (hechos.length() == 0) break;
+                s.put("eps", resto).put("resto", 0);
+                out = new JSONObject().put("tipo", "hecho").put("manual", true).put("tq", true).put("qid", qid).put("wid", wid).put("t_", s.optString("t"))
+                    .put("eps", hechos).put("min", 0).put("t", System.currentTimeMillis()).put("sam", false).put("ult", ult).put("resto", 0)
+                    .put("tid", tid == null ? "" : tid).put("rat", rts - r0 > 1 ? min / (rts - r0) : 0);
+                break;
+            }
+            q.put(out);
+            p.edit().putString("datos", D.toString()).putString("resultados", q.toString()).apply();
+        }
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) nm.cancel(8);
     }
 
     /** Marca los próximos n episodios de esa serie, igual que lo haría el seguimiento. */

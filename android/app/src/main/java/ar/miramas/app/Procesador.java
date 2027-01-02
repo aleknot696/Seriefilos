@@ -47,6 +47,8 @@ public class Procesador {
                 }
                 u.put("tramos", t);
             }
+            JSONArray v2 = ses.optJSONArray("vids");
+            if (v2 != null) u.put("vids", Marcado.unirVids(u.optJSONArray("vids"), v2));
             u.put("unida", u.optInt("unida", 0) + 1);
             return a;
         }
@@ -110,8 +112,9 @@ public class Procesador {
                 long sh = s.getLong("hasta");
                 if (sh <= hasta) continue;
                 String tv = s.optString("tv", "");
-                /* Samsung, Google TV y Roku (y las LG que no avisan si el video está en play): solo se sabe el tiempo con la app abierta */
-                boolean sam = !tv.isEmpty() || !s.has("rep");
+                /* Samsung, Google TV, las LG que no avisan si el video está en play y las Roku con plataformas que no informan:
+                   solo se sabe el tiempo con la app abierta */
+                boolean sam = !s.has("rep");
                 // todavía se puede unir con lo que sigue: esperar
                 if (now - sh <= corte) break;
                 /* lo que esa tele tiene abierto ahora puede unirse con esta sesión: esperar */
@@ -131,7 +134,12 @@ public class Procesador {
                         if (b - a >= D.optDouble("tramoMin", 5) * 60000) T.add(new long[] { a, b });
                     }
                 }
-                if (T.isEmpty()) continue;
+                if (T.isEmpty()) {
+                    /* Roku: capítulos que llegaron al final aunque con tantas pausas que ningún rato seguido pasó el mínimo */
+                    double[] cv0 = sam ? null : Marcado.completos(s.optJSONArray("vids"));
+                    if (cv0 == null || cv0[0] < 1) continue;
+                    T.add(new long[] { s.getLong("desde"), sh });
+                }
                 long serie = 0, i0 = 0;
                 JSONArray TS = new JSONArray();
                 for (long[] t : T) {
@@ -167,10 +175,25 @@ public class Procesador {
                 }
                 JSONObject w = comp ? null : unica(D, svc);
                 JSONArray eps = w != null ? w.optJSONArray("eps") : null;
-                long mm = 0;
-                if (w != null && eps != null && eps.length() > 0) mm = sam ? samMin(D, eps, min) : min;
-                if (mm > 0) res.put(asignar(D, w, mm, i0, sam, min).put("T", TS).put("tv", tv).put("tid", clave(s)).put("paso", s.optBoolean("paso", false)));
-                else res.put(new JSONObject().put("tipo", "preg").put("svc", svc).put("min", min).put("t", i0).put("T", TS).put("sam", sam).put("tv", tv).put("tid", clave(s)).put("paso", s.optBoolean("paso", false)));
+                boolean hayEps = w != null && eps != null && eps.length() > 0;
+                String tid = clave(s);
+                /* Roku que avisó qué video se reproducía: se marcan los capítulos que llegaron al final */
+                double[] cv = hayEps && !sam ? Marcado.completos(s.optJSONArray("vids")) : null;
+                if (cv != null) {
+                    res.put(asignarN(D, w, (int) cv[0], cv[1], i0, min).put("T", TS).put("tv", tv).put("tid", tid).put("paso", s.optBoolean("paso", false)));
+                    nuevos++;
+                    continue;
+                }
+                double f = Marcado.factor(D, tid), r0 = w != null ? w.optDouble("resto", 0) : 0;
+                long mm = !hayEps ? 0 : sam ? Marcado.samMin(D, eps, min, f, r0) : min;
+                if (mm > 0) res.put(asignar(D, w, mm, i0, sam, min).put("T", TS).put("tv", tv).put("tid", tid).put("paso", s.optBoolean("paso", false)));
+                else {
+                    JSONObject q = new JSONObject().put("tipo", "preg").put("qid", tid + "." + i0).put("svc", svc).put("min", min).put("t", i0).put("T", TS).put("sam", sam)
+                        .put("tv", tv).put("tid", tid).put("paso", s.optBoolean("paso", false));
+                    /* si se sabe qué serie era, se pregunta cuántos capítulos, con los que mejor cierran como opciones */
+                    if (hayEps && sam) q.put("wid", w.optString("id")).put("wt", w.optString("t")).put("sug", Marcado.sugerir(eps, min, f, r0));
+                    res.put(q);
+                }
                 nuevos++;
             }
             SharedPreferences.Editor e = p.edit().putLong("p_hasta", maxH).putString("datos", D.toString());
@@ -265,12 +288,24 @@ public class Procesador {
         return bo >= Math.min(15 * 60000L, (b - a) / 2) ? best : null;
     }
 
-    /** Samsung: el tiempo en pantalla incluye menús; solo se marca si cierra con un número entero de episodios. */
-    private static long samMin(JSONObject D, JSONArray eps, long min) throws Exception {
-        double rt = eps.getJSONArray(0).optDouble(1, 45);
-        if (rt <= 0) rt = 45;
-        long n = Math.round(min / rt);
-        return n >= 1 && Math.abs(min - n * rt) <= Math.max(10, D.optDouble("samTol", 0.25) * rt) ? Math.round(n * rt) : 0;
+    /** Roku con el reproductor: marca los capítulos que llegaron al final; lo que quedó a medias es lo visto del siguiente. */
+    private static JSONObject asignarN(JSONObject D, JSONObject w, int n, double parcial, long t, long minReal) throws Exception {
+        JSONArray eps = w.getJSONArray("eps"), hechos = new JSONArray(), resto = new JSONArray();
+        String ult = "";
+        double rts = 0;
+        for (int k = 0; k < eps.length(); k++) {
+            JSONArray e = eps.getJSONArray(k);
+            if (k < n) { hechos.put(e.get(0)); ult = e.optString(2, ""); rts += Marcado.rt(eps, k); }
+            else resto.put(e);
+        }
+        boolean mas = w.optBoolean("mas", false);
+        double c = parcial > 0 ? parcial : hechos.length() > 0 ? 0 : w.optDouble("resto", 0);
+        if (resto.length() == 0 && !mas) c = 0;
+        else if (resto.length() > 0) c = Math.min(c, Marcado.rt(resto, 0) * 0.9);
+        w.put("eps", resto).put("resto", c);
+        boolean fin = resto.length() == 0 && !mas && !w.optBoolean("sigue", false) && hechos.length() > 0;
+        return new JSONObject().put("tipo", "hecho").put("wid", w.optString("id")).put("t_", w.optString("t")).put("eps", hechos)
+            .put("min", minReal).put("t", t).put("sam", false).put("ult", ult).put("resto", c).put("fin", fin).put("rts", Math.round(rts)).put("exacto", true);
     }
 
     private static JSONObject asignar(JSONObject D, JSONObject w, long min, long t, boolean sam, long minReal) throws Exception {
@@ -278,6 +313,7 @@ public class Procesador {
         double c = w.optDouble("resto", 0) + min, frac = D.optDouble("epFrac", 0.2);
         int k = 0;
         String ult = "";
+        double rts = 0;
         for (; k < eps.length(); k++) {
             JSONArray e = eps.getJSONArray(k);
             double rt = e.optDouble(1, 45);
@@ -285,6 +321,7 @@ public class Procesador {
             if (c + rt * frac < rt) break;
             hechos.put(e.get(0));
             ult = e.optString(2, "");
+            rts += rt;
             c = Math.max(0, c - rt);
         }
         JSONArray resto = new JSONArray();
@@ -298,7 +335,7 @@ public class Procesador {
         w.put("eps", resto).put("resto", c);
         boolean fin = resto.length() == 0 && !mas && !w.optBoolean("sigue", false) && hechos.length() > 0;
         return new JSONObject().put("tipo", "hecho").put("wid", w.optString("id")).put("t_", w.optString("t")).put("eps", hechos)
-            .put("min", minReal).put("t", t).put("sam", sam).put("ult", ult).put("resto", c).put("fin", fin);
+            .put("min", minReal).put("t", t).put("sam", sam).put("ult", ult).put("resto", c).put("fin", fin).put("rts", Math.round(rts));
     }
 
     private static void avisar(Context c, JSONObject D, JSONArray res) {
@@ -307,6 +344,7 @@ public class Procesador {
             if (no != null && !no.optBoolean("marc", true)) return;  // apagado en Ajustes > Notificaciones
             List<String> L = new ArrayList<>();
             int preg = 0;
+            JSONObject cuantos = null;
             JSONObject nom = D.optJSONObject("nombres");
             for (int i = 0; i < res.length(); i++) {
                 JSONObject r = res.getJSONObject(i);
@@ -318,6 +356,10 @@ public class Procesador {
                 } else {
                     preg++;
                     String sv = nom != null ? nom.optString(r.optString("svc"), r.optString("svc")) : r.optString("svc");
+                    if (!r.has("ev") && !r.has("peliT") && r.has("sug")) {
+                        L.add("¿Cuántos capítulos de " + r.optString("wt") + " viste? (" + sv + ", " + r.optLong("min") + " min)");
+                        cuantos = r;
+                    } else
                     L.add(r.has("ev") ? "¿Viste " + r.optString("ev") + "?" : r.has("peliT") ? "¿Viste " + r.optString("peliT") + "? (" + sv + ", " + r.optLong("min") + " min)" : "¿Qué viste en " + sv + "? (" + r.optLong("min") + " min)");
                 }
             }
@@ -332,14 +374,24 @@ public class Procesador {
             String tit = preg > 0 && preg == L.size() ? "Tengo una pregunta sobre lo que viste" : "¿Está bien lo que anoté?";
             NotificationCompat.InboxStyle st = new NotificationCompat.InboxStyle();
             for (String s : L) st.addLine(s);
-            nm.notify(8, new NotificationCompat.Builder(c, CANAL)
+            NotificationCompat.Builder b = new NotificationCompat.Builder(c, CANAL)
                 .setSmallIcon(R.drawable.ic_stat_miramas)
                 .setContentTitle(tit)
                 .setContentText(L.size() == 1 ? L.get(0) : L.get(0) + " y " + (L.size() - 1) + " más")
                 .setStyle(st)
                 .setContentIntent(abrir)
-                .setAutoCancel(true)
-                .build());
+                .setAutoCancel(true);
+            /* una sola pregunta de cuántos capítulos: se contesta desde la notificación */
+            if (L.size() == 1 && cuantos != null) {
+                JSONArray sug = cuantos.optJSONArray("sug");
+                for (int i = 0; sug != null && i < sug.length() && i < 2; i++) {
+                    int n = sug.optInt(i);
+                    if (n < 1) continue;
+                    b.addAction(0, n == 1 ? "1 capítulo" : n + " capítulos", PendingIntent.getBroadcast(c, 80 + i, Pregunta.cuantosIntent(c, cuantos, n), fl));
+                }
+                b.addAction(0, "Otra cosa", PendingIntent.getBroadcast(c, 83, Pregunta.cuantosIntent(c, cuantos, 0), fl));
+            }
+            nm.notify(8, b.build());
         } catch (Exception e) { }
     }
 }

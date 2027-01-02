@@ -432,7 +432,7 @@ public class TelesPlugin extends Plugin {
                 vivos.put(new JSONObject().put("id", t.optString("id")).put("tipo", t.optString("tipo")).put("ip", t.optString("ip"))
                     .put("act", t.optInt("act", 1)).put("paso", t.optInt("paso")).put("uu", t.optJSONArray("uu") != null ? t.optJSONArray("uu") : new JSONArray())
                     .put("app", p.getString(k + "app", "")).put("desde", p.getLong(k + "desde", 0)).put("visto", p.getLong(k + "visto", 0))
-                    .put("rep", p.getLong(k + "rep", 0)).put("repDesde", p.getLong(k + "rep_desde", 0)).put("mdOk", p.getBoolean(k + "md_ok", false))
+                    .put("rep", p.getLong(k + "rep", 0)).put("repDesde", p.getLong(k + "rep_desde", 0)).put("mdOk", p.getBoolean(k + "md_ok", false) || p.getBoolean(k + "md_ses", false))
                     .put("ok", p.getLong(k + "ok", 0)).put("error", p.getString(k + "error", "")).put("ult", p.getString(k + "ult", "")).put("equipo", p.getString(k + "equipo", "")));
             } catch (Exception e) { }
         }
