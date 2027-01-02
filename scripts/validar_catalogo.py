@@ -106,6 +106,21 @@ def validar(c):
                     E.append(f"{r}.planes.{pid}.a: el precio anual tiene que ser mayor que un mes y menor que 12")
                 elif not v.get("anual"):
                     E.append(f"{r}.planes.{pid}.a: hay precio anual pero la plataforma no tiene \"anual\"")
+            # aumento anunciado: {"m": precio nuevo con impuestos, "desde": "aaaa-mm-dd"} (y opcional "w" y "a").
+            # La app avisa antes a quien la paga o la tiene en el plan, y desde esa fecha usa el precio nuevo.
+            if "sube" in p:
+                u = p["sube"]
+                if not isinstance(u, dict):
+                    E.append(f"{r}.planes.{pid}.sube: tiene que ser un objeto")
+                else:
+                    if not (_num(u.get("m")) and _num(p.get("m")) and u["m"] > p["m"]):
+                        E.append(f"{r}.planes.{pid}.sube.m: el precio nuevo tiene que ser mayor que el de hoy")
+                    if not (isinstance(u.get("desde"), str) and re.match(r"^\d{4}-\d{2}-\d{2}$", u["desde"]) and _fecha(u["desde"])):
+                        E.append(f"{r}.planes.{pid}.sube.desde: tiene que ser aaaa-mm-dd")
+                    elif _fecha(u["desde"]).date() <= dt.date.today():
+                        A.append(f"{r}.planes.{pid}.sube: la fecha ya pasó (la app ya usa el precio nuevo): pasalo a \"m\" y borrá \"sube\"")
+                    if "w" in u and not (_num(u["w"]) and 0 < u["w"] < u.get("m", 0)):
+                        E.append(f"{r}.planes.{pid}.sube.w: el precio de la web tiene que ser mayor que 0 y menor que el precio con impuestos")
         b = v.get("baja")
         if b is not None:
             if not isinstance(b, dict):
